@@ -1,7 +1,7 @@
 import type { EntityId } from '@/shared/api/entityId';
 import type * as React from 'react';
 
-import type { GroupRole } from '@/entities/chat';
+import type { GroupMode, GroupRole } from '@/entities/chat';
 import type { ProfileBackground } from '@/entities/user';
 import type { SetBackgroundBody } from '@/features/profile';
 export type { GroupRole };
@@ -50,6 +50,8 @@ export interface GroupDetails {
   pending_invites?: GroupPendingInvite[];
   background?: ProfileBackground | null;
   public_name?: string | null;
+  group_mode: GroupMode;
+  member_count: number;
 }
 
 export type GroupProfileConfirmState = {

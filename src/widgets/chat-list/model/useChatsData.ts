@@ -152,6 +152,7 @@ export function useChatsData(username: string) {
       pin_position: group.pin_position ?? null,
       is_archived: !!group.is_archived,
       my_role: group.my_role ?? null,
+      group_mode: group.group_mode ?? null,
     }));
 
     return [...oneOnOneChats, ...groupChats]

@@ -142,7 +142,10 @@ export const groupChatModel = (chat: Schema['Chat']) => ({
   chat_id: chat.id,
 });
 
-export const groupModel = (group: Omit<Schema['Group'], 'public_name'> & { public_name?: string | null }) => {
+type GroupInput = Omit<Schema['Group'], 'public_name' | 'group_mode' | 'member_count'>
+  & { public_name?: string | null; group_mode?: Schema['GroupMode']; member_count?: number };
+
+export const groupModel = (group: GroupInput) => {
   const owner = group.members.find(({ user }) => user.id === group.owner_id)?.user;
   return {
     ...group,

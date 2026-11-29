@@ -108,6 +108,16 @@ describe('ChatListItem layout', () => {
     expect(screen.queryByText(`(${en.group})`)).not.toBeInTheDocument();
   });
 
+  it('marks a channel with a channel icon and hides typing in it', () => {
+    applyTypingFrame({ type: 'typing', event_id: '1', chat_id: '12', data: { user_id: '5', is_typing: true, action: 'typing' } } as ServerEvent);
+    render(<ChatListItem {...base} chat={{ id: '12', name: 'news', display_name: 'News', type: 'group', group_mode: 'channel', last_message: message } as Chat}
+      isOwnLastMessage={() => false} isOwnLastMessageRead={() => false} />);
+    expect(screen.getByTestId('chat-channel-icon')).toHaveAccessibleName(en.channels.channel);
+    expect(screen.queryByLabelText(en.group)).not.toBeInTheDocument();
+    expect(screen.getByText('Hello there')).toBeInTheDocument();
+    clearTypingUsers();
+  });
+
   it('shows a system event in grey italics without a sender or read ticks', () => {
     const event = { ...message, sender_id: '1', system_event: { kind: 'member_added' as const, actor_name: 'You', target_name: 'Bob' } };
     render(<ChatListItem {...base} getLastMessagePreview={() => 'You added Bob'}

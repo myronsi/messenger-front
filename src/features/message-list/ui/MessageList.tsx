@@ -51,7 +51,7 @@ interface MessageListProps {
   isLoadingNewerMessages?: boolean;
   isLoadingInitialMessages?: boolean;
   onMarkMessagesRead?: (messageIds: EntityId[]) => Promise<void>;
-  isGroup?: boolean;
+  isGroup?: boolean; hideTyping?: boolean;
   onOpenReadStatus?: (message: Message) => void;
   onOpenReactionDetails?: (message: Message, reaction: string, reactions: ReactionInfo[]) => void;
   onResendMessage?: (message: Message) => void;
@@ -276,7 +276,7 @@ const MessageList = memo(forwardRef<HTMLDivElement, MessageListProps>((props, re
           );
         })}
         {messageWindow.bottomSpace > 0 && <div aria-hidden="true" data-message-spacer="bottom" style={{ height: messageWindow.bottomSpace }} />}
-        {props.chatId !== undefined && !hasMoreNewerMessages && <TypingBubble chatId={props.chatId} isGroup={isGroup} />}
+        {props.chatId !== undefined && !hasMoreNewerMessages && !props.hideTyping && <TypingBubble chatId={props.chatId} isGroup={isGroup} />}
         {isLoadingNewerMessages && <LoadingPill label={translations.loading} />}
       </div>
     </div>

@@ -11,7 +11,8 @@ const state = vi.hoisted(() => ({
   storeValue: vi.fn(),
 }));
 
-vi.mock('@/entities/chat', () => ({
+vi.mock('@/entities/chat', async () => ({
+  ...await vi.importActual<typeof import('@/entities/chat')>('@/entities/chat'),
   useGetGroupDetailsQuery: () => ({ data: state.latest, error: undefined, refetch: vi.fn() }),
 }));
 vi.mock('@/shared/api/offlineStore', () => ({
@@ -61,5 +62,19 @@ describe('useGroupDetails cache', () => {
     const { result } = render();
     result.current.applyGroupDetails(raw('Renamed'));
     expect(state.storeValue).toHaveBeenCalledWith('group:id:31', expect.objectContaining({ name: 'Renamed' }));
+  });
+});
+
+describe('useGroupDetails channels', () => {
+  it('keeps the mode and the subscriber count of a channel', () => {
+    state.latest = { ...raw('News'), participants: [], current_user_role: 'member', group_mode: 'channel', member_count: 1234 };
+    const { result } = render();
+    expect(result.current.groupDetails).toMatchObject({ group_mode: 'channel', member_count: 1234, participants: [] });
+  });
+
+  it('treats a group without a mode as a group and counts its members', () => {
+    state.latest = raw('Team');
+    const { result } = render();
+    expect(result.current.groupDetails).toMatchObject({ group_mode: 'group', member_count: 1 });
   });
 });

@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import type { GroupProfileDialogProps, GroupParticipant, GroupPendingInvite, GroupRole } from './GroupProfileTypes';
 import { roleLabel, roleTone } from './groupProfileHelpers';
 import { EmojiText } from '@/shared/ui/CustomEmoji';
+import ChannelSubscriberList from './ChannelSubscriberList';
 
 interface ContactSuggestion { username: string; display_name: string; avatar_url?: string | null; }
 interface Props {
@@ -17,11 +18,12 @@ interface Props {
   isDmContactsCollapsed: boolean; setIsDmContactsCollapsed: React.Dispatch<React.SetStateAction<boolean>>;
   dmContactSuggestions: ContactSuggestion[]; sortedParticipants: GroupParticipant[];
   pendingInvites: GroupPendingInvite[];
+  channel?: boolean;
 }
 
 const GroupParticipantsPanel: React.FC<Props> = ({
   model, canManage, canAssignRoles, canTransferOwnership, isDmContactsCollapsed, setIsDmContactsCollapsed,
-  dmContactSuggestions, sortedParticipants, pendingInvites,
+  dmContactSuggestions, sortedParticipants, pendingInvites, channel = false,
 }) => {
   const { translations: rawTranslations } = useLanguage();
   const translations = rawTranslations as unknown as GroupTranslations;
@@ -35,7 +37,7 @@ const GroupParticipantsPanel: React.FC<Props> = ({
     const timer = window.setTimeout(() => setDebounced(query.trim()), 250);
     return () => window.clearTimeout(timer);
   }, [query]);
-  const matches = useGetGroupMembersQuery(debounced ? { chatId: model.chatId, q: debounced } : skipToken).data;
+  const matches = useGetGroupMembersQuery(debounced && !channel ? { chatId: model.chatId, q: debounced } : skipToken).data;
   const matchIds = debounced && matches ? new Set(matches.members.map((member) => String(member.id))) : null;
   const shownParticipants = matchIds ? sortedParticipants.filter((participant) => matchIds.has(String(participant.id))) : sortedParticipants;
   const renderParticipant = (participant: GroupParticipant) => {
@@ -139,7 +141,7 @@ const GroupParticipantsPanel: React.FC<Props> = ({
       {canManage && (
         <section className="rounded-lg border border-border bg-card p-3">
           <div className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {translations.addParticipant || 'Add participant'}
+            {channel ? rawTranslations.channels.addSubscribers : translations.addParticipant || 'Add participant'}
           </div>
           <div className="flex gap-2">
             <input
@@ -208,6 +210,7 @@ const GroupParticipantsPanel: React.FC<Props> = ({
         <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={rawTranslations.profileRework.searchMembers}
           aria-label={rawTranslations.profileRework.searchMembers} className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none [&::-webkit-search-cancel-button]:appearance-none" />
       </label>
+      {channel ? <ChannelSubscriberList key={debounced} chatId={model.chatId} q={debounced} renderParticipant={renderParticipant} /> : (
       <section className="overflow-hidden rounded-2xl border border-border bg-card">
         {shownParticipants.length + (matchIds ? 0 : pendingInvites.length) > 0 ? (
           <>
@@ -220,6 +223,7 @@ const GroupParticipantsPanel: React.FC<Props> = ({
           </div>
         )}
       </section>
+      )}
     </div>
   );
 

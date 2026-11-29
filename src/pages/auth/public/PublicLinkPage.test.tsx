@@ -44,7 +44,7 @@ describe('PublicLinkPage', () => {
 
   it('shows a public group with its member count', async () => {
     vi.mocked(loadPublicName).mockResolvedValue({
-      kind: 'group', group: { name: 'Hikers', public_name: 'hikers', description: 'Weekend trips', avatar_url: null, member_count: 12 },
+      kind: 'group', group: { name: 'Hikers', public_name: 'hikers', description: 'Weekend trips', avatar_url: null, member_count: 12, group_mode: 'group' },
     });
     renderAt({ kind: 'name', name: 'hikers' });
     expect(await screen.findByRole('heading', { name: 'Hikers' })).toBeInTheDocument();
@@ -69,7 +69,7 @@ describe('PublicLinkPage', () => {
 
   it('asks to wait when rate limited and loads again on retry', async () => {
     vi.mocked(loadPublicInvite).mockResolvedValueOnce({ kind: 'limited' }).mockResolvedValueOnce({
-      kind: 'group', group: { name: 'Hikers', public_name: null, description: null, avatar_url: null, member_count: 1 },
+      kind: 'group', group: { name: 'Hikers', public_name: null, description: null, avatar_url: null, member_count: 1, group_mode: 'group' },
     });
     renderAt({ kind: 'invite', token });
     expect(await screen.findByText('Too many requests. Try again in a minute.')).toBeInTheDocument();

@@ -5,7 +5,8 @@ import type { EntityId } from '@/shared/api/entityId';
 import { useMediaPreload } from '@/shared/api/useMediaPreload';
 import { resolveMediaUrl } from '@/shared/lib/resolveMediaUrl';
 import type { Translations } from '@/shared/contexts/LanguageContext';
-import { BellOff, Check, CheckCheck, Pin, Users } from 'lucide-react';
+import { BellOff, Check, CheckCheck, Megaphone, Pin, Users } from 'lucide-react';
+import { isChannelMode } from '@/entities/chat';
 import { isContentLabel, type Chat, type ChatLastMessage } from '@/entities/message';
 import { useChatMuteStatus } from '@/features/chat-mute';
 import { TypingLabel, useTypingUsers } from '@/entities/typing';
@@ -74,7 +75,9 @@ const ChatListItem: React.FC<ChatListItemProps> = ({
   const unreadCount = chat.unread_count || 0;
   const mentionCount = chat.unread_mentions_count || 0;
   const isMuted = !!useChatMuteStatus(chat.id).mute;
-  const typingUsers = useTypingUsers(chat.id);
+  const channel = chat.type === 'group' && isChannelMode(chat.group_mode);
+  const liveTypingUsers = useTypingUsers(chat.id);
+  const typingUsers = channel ? [] : liveTypingUsers;
   const liveDraft = useChatDraft(chat.id);
   const [draft, setDraft] = useState(liveDraft);
   if ((chat.id !== activeChatId || !liveDraft) && draft !== liveDraft) setDraft(liveDraft);
@@ -156,7 +159,8 @@ const ChatListItem: React.FC<ChatListItemProps> = ({
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
           <div className={`flex min-w-0 flex-1 items-center gap-1.5 text-[15px] leading-5 ${unreadCount ? 'font-semibold' : 'font-medium'}`}>
-            {chat.type === 'group' && <Users aria-label={translations.group} className={`h-4 w-4 shrink-0 ${muted}`} />}
+            {channel ? <Megaphone data-testid="chat-channel-icon" aria-label={translations.channels.channel} className={`h-4 w-4 shrink-0 ${muted}`} />
+              : chat.type === 'group' && <Users aria-label={translations.group} className={`h-4 w-4 shrink-0 ${muted}`} />}
             <span className="truncate">
               {saved ? <EmojiText text={selfName(chat.display_name || chat.name, translations)} />
                 : chat.interlocutor_deleted ? translations.deletedUser : <EmojiText text={chat.display_name || chat.name} />}

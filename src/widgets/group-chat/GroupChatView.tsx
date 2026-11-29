@@ -13,8 +13,9 @@ import { useBackToClose } from '@/shared/lib/useBackToClose';
 import GroupProfileDialog from './GroupProfileDialog';
 import GroupChatHeader from './GroupChatHeader';
 import MentionJumpButton from './MentionJumpButton';
+import ChannelFooter from './ChannelFooter';
+import { canPostAs, isChannelMode } from '@/entities/chat';
 import { MessagePins } from '@/features/message-pins';
-
 import type { GroupChatViewModel } from './groupChatTypes';
 import { useElementHeight } from '@/shared/lib/useElementHeight';
 import { ReactionEmoji } from '@/entities/emoji';
@@ -45,6 +46,8 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
      handleRoleChange, handleTransferOwner, handleLeaveGroup, handleDeleteGroup, groupConfirm, setGroupConfirm,
      unreadParticipants, readStatusMessage, reactionDetails, modal, forwardMessage,
   } = model;
+  const channel = isChannelMode(groupDetails?.group_mode);
+  const canPost = canPostAs(groupDetails?.group_mode, groupDetails?.current_user_role);
   const { selection, clear: clearSelection, selectAll, intercept } = useMessageSelection(chatId, messages);
   useBackToClose(selection.active, clearSelection, 'selection');
   useBackToClose(isSearchOpen, () => setIsSearchOpen(false), 'search');
@@ -52,7 +55,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
   const onListMessageClick = useStableCallback(intercept(handleMessageClick));
   const onListAvatarClick = useStableCallback(handleOpenUserProfile);
   const onListReactionMenu = useStableCallback((message: Message, event: React.MouseEvent) => openMenus(message, event));
-  const onListReadStatus = useStableCallback((message: Message) => { if (isOwnMessage(message)) setReadStatusMessage(message); });
+  const onListReadStatus = useStableCallback((message: Message) => { if (!channel && isOwnMessage(message)) setReadStatusMessage(message); });
   const onListReactionDetails = useStableCallback((message: Message, reaction: string, reactions: ReactionInfo[]) => (
     setReactionDetails({ message, reaction, reactions })
   ));
@@ -63,12 +66,12 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
       {isSearchOpen ? (
         <ChatHeaderSearch chatId={chatId} onClose={() => setIsSearchOpen(false)} onJumpToMessage={jumpToSearchResult} />
       ) : (
-      <GroupChatHeader chatId={chatId} name={currentGroupName} avatar={currentGroupAvatar} participantCount={groupDetails?.participants.length}
+      <GroupChatHeader chatId={chatId} name={currentGroupName} avatar={currentGroupAvatar} channel={channel}
+        participantCount={channel ? groupDetails?.member_count : groupDetails?.participants.length}
         description={groupDetails?.description} translations={translations} onBack={onBack} onOpenProfile={openGroupProfile}
         onOpenSearch={isPersistedId(chatId) ? () => setIsSearchOpen(true) : undefined} />
       )}
-      <MessagePins chatId={chatId} onJump={jumpToSearchResult} hideBar={isSearchOpen} context={{ kind: 'group', role: groupDetails?.current_user_role }} />
-
+      <MessagePins chatId={chatId} onJump={jumpToSearchResult} hideBar={isSearchOpen} context={{ kind: 'group', role: groupDetails?.current_user_role, channel }} />
       <ImageDrawingProvider chatId={chatId} enabled={isPersistedId(chatId)} onSent={settleOptimisticUpload}>
       <MessageList
         chatId={chatId}
@@ -104,17 +107,18 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
         isLoadingOlderMessages={isLoadingOlderMessages}
         isLoadingInitialMessages={isLoadingInitialMessages}
         isGroup
+        hideTyping={channel}
         onOpenReadStatus={onListReadStatus}
         onOpenReactionDetails={onListReactionDetails}
         scrollToBottomKey={chatId}
         bottomAction={<MentionJumpButton chatId={chatId} username={username} onJump={jumpToSearchResult} />}
-        selection={selection} onSwipeReply={startReply}
+        selection={selection} onSwipeReply={canPost ? startReply : undefined}
         onScrollStart={onListScrollStart}
       />
       </ImageDrawingProvider>
 
       <div ref={composerRef} className={`pointer-events-none absolute inset-x-0 bottom-0 z-30 motion-composer ${selection.active || isSearchOpen ? 'is-hidden' : ''}`}>
-        <MessageComposer
+        {canPost ? <MessageComposer
           ref={messageInputRef}
           draftRef={composerDraftRef} setReplyTo={setReplyTo} setEditingMessage={setEditingMessage}
           replyTo={replyTo}
@@ -138,7 +142,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
             members: groupDetails.participants,
             canMentionAll: groupDetails.current_user_role === 'owner' || groupDetails.current_user_role === 'admin',
           } : undefined}
-        />
+        /> : <ChannelFooter chatId={chatId} />}
       </div>
 
       {contextMenu && isPersistedId(currentUserId) && (
@@ -152,7 +156,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
           setContextMenu={setContextMenu}
           setEditingMessage={setEditingMessage}
           setMessageInput={setMessageInput}
-          setReplyTo={setReplyTo} onReply={startReply}
+          setReplyTo={setReplyTo} onReply={canPost ? startReply : undefined}
           setModal={setModal}
           wsRef={wsRef}
           isClosing={isClosing}

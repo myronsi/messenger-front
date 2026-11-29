@@ -27,7 +27,8 @@ export const GroupJoinCard = ({ preview, token, name, onDone }: GroupJoinCardPro
   const category = new Intl.PluralRules(localeOf(language)).select(group.member_count) as keyof typeof t.members;
   const members = (t.members[category] ?? t.members.other).replace('{count}', String(group.member_count));
   const messages: Record<JoinError, string> = {
-    not_found: t.inviteNotAvailable, banned: t.joinBanned, restricted: t.joinRestricted, too_many: t.joinTooMany, failed: t.joinFailed,
+    not_found: t.inviteNotAvailable, banned: t.joinBanned, restricted: t.joinRestricted, too_many: t.joinTooMany,
+    full: translations.channels.groupFull, failed: t.joinFailed,
   };
   const submit = async () => {
     setError(null);
@@ -50,7 +51,7 @@ export const GroupJoinCard = ({ preview, token, name, onDone }: GroupJoinCardPro
           <Button type="button" onClick={() => { openChat(chatId, group.name); onDone?.(); }}>{t.openChat}</Button>
         </>
       ) : (
-        <Button type="button" onClick={() => void submit()} disabled={isLoading || error === 'banned' || error === 'not_found'}>
+        <Button type="button" onClick={() => void submit()} disabled={isLoading || error === 'banned' || error === 'not_found' || error === 'full'}>
           {isLoading && <Loader2 className="h-4 w-4 animate-spin" />}{isLoading ? t.joining : t.join}
         </Button>
       )}

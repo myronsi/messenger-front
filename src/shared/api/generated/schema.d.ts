@@ -1516,9 +1516,11 @@ export interface paths {
          *     avatars. Attachments that are not used within 24 hours are deleted.
          *
          *     At most 60 uploads per minute per user (`429` with `Retry-After`, before the body is read). Uploads with the
-         *     `import_id` of the caller's own running import have their own limit of 300 per minute (burst 50). For them a
+         *     `import_id` of the caller's own running import have their own limit of 1,200 per minute (burst 100). For them a
          *     JPEG, PNG or still WebP image is stored with its metadata removed and its size read from the header; the
          *     thumbnail, display copy and placeholder follow in the background (`processing`, then `attachment_updated`).
+         *     A sticker (`purpose: sticker`) that is already a 512×512 WebP within the sticker limits is stored the same
+         *     way, and its smaller copies follow in the background; until then they are served from the original.
          */
         post: operations["uploadAttachment"];
         delete?: never;
@@ -2912,10 +2914,14 @@ export interface paths {
          * Members of a group, page by page
          * @description Owner first, then admins, moderators and members, each by display name. `q` keeps members whose username starts
          *     with it or whose display name contains it (case-insensitive). `total` counts every member that matches.
+         *     In a channel only the owner and admins may list the subscribers (`403` for everyone else).
          */
         get: operations["listGroupMembers"];
         put?: never;
-        /** Add a participant */
+        /**
+         * Add a participant
+         * @description `409` `limit_reached` when the group already has 10,000 members; `409` `conflict` when the user is a member already.
+         */
         post: operations["addGroupParticipant"];
         delete?: never;
         options?: never;
@@ -3059,7 +3065,7 @@ export interface paths {
         };
         /**
          * Role changes of the group's members
-         * @description Who made whom an admin or a member, or transferred ownership, and when. Members only.
+         * @description Who made whom an admin or a member, or transferred ownership, and when. Members only; in a channel only the owner and admins (`403`).
          */
         get: operations["getGroupRoleLog"];
         put?: never;
@@ -3272,10 +3278,10 @@ export interface paths {
         put?: never;
         /**
          * Join a group through an invite link
-         * @description Joins directly and posts a `member_joined` system message. A member gets the chat back without a change.
-         *     `404` for an unknown, revoked, expired or used-up link; `403` `forbidden` when banned from the group; `403`
-         *     `account_restricted` (`join_by_link`) at `restricted` or above. At most 20 joins by link or public name per
-         *     hour (`429`).
+         * @description Joins directly and posts a `member_joined` system message (not in a channel). A member gets the chat back
+         *     without a change. `404` for an unknown, revoked, expired or used-up link; `403` `forbidden` when banned from
+         *     the group; `403` `account_restricted` (`join_by_link`) at `restricted` or above; `409` `limit_reached` when
+         *     the group already has 10,000 members. At most 20 joins by link or public name per hour (`429`).
          */
         post: operations["joinByInvite"];
         delete?: never;
@@ -6779,6 +6785,13 @@ export interface components {
         /** @enum {string} */
         ChatType: "direct" | "group";
         /**
+         * @description `channel`: only the owner and admins post; members (subscribers) read, react and vote. Subscribers do not see
+         *     each other: no member list, no read receipts, no typing, no calls, and joining or leaving writes no system
+         *     line. A channel is not end-to-end encrypted. Unknown values must be treated like `group`.
+         * @enum {string}
+         */
+        GroupMode: "group" | "channel";
+        /**
          * @description A moderator may delete other members' messages; owners and admins also manage the group.
          * @enum {string}
          */
@@ -6831,6 +6844,8 @@ export interface components {
             last_message: components["schemas"]["Message"] | null;
             /** @description Only for groups. */
             my_role?: components["schemas"]["GroupRole"] | null;
+            /** @description Only for groups; `null` for direct chats. */
+            group_mode?: components["schemas"]["GroupMode"] | null;
             /** @description Pinned messages the caller sees (`GET /chats/{chat_id}/pins`); clients show the pinned bar above 0. */
             pinned_message_count: number;
             created_at: components["schemas"]["Timestamp"];
@@ -7015,6 +7030,9 @@ export interface components {
         };
         Group: {
             id: components["schemas"]["Id"];
+            group_mode: components["schemas"]["GroupMode"];
+            /** @description Everyone in the group, the owner included (the subscribers of a channel). */
+            member_count: number;
             name: string;
             description: string | null;
             avatar_url: string | null;
@@ -7022,6 +7040,7 @@ export interface components {
             background: components["schemas"]["ProfileBackground"] | null;
             owner_id: components["schemas"]["Id"];
             my_role: components["schemas"]["GroupRole"];
+            /** @description Always empty for a channel; its owner and admins page through the subscribers with `listGroupMembers`. */
             members: components["schemas"]["GroupMember"][];
             created_at: components["schemas"]["Timestamp"];
             /** @description The group's public name (`/@name`); `null` for a private group. */
@@ -7030,6 +7049,8 @@ export interface components {
         CreateGroupRequest: {
             name: string;
             description?: string | null;
+            /** @description `channel` creates a channel. Defaults to `group`; it cannot be changed later. */
+            mode?: components["schemas"]["GroupMode"];
             member_ids: components["schemas"]["Id"][];
         };
         UpdateGroupRequest: {
@@ -7072,6 +7093,7 @@ export interface components {
         /** @description The card of a group for someone without an account. No members and no messages. */
         PublicGroup: {
             name: string;
+            group_mode: components["schemas"]["GroupMode"];
             /** @description Set for a public group. */
             public_name: components["schemas"]["PublicName"] | null;
             description: string | null;
@@ -12267,6 +12289,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             426: components["responses"]["ClientOutdated"];
         };
@@ -12534,6 +12557,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             426: components["responses"]["ClientOutdated"];
         };
@@ -12879,6 +12903,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             426: components["responses"]["ClientOutdated"];
             429: components["responses"]["TooManyRequests"];
         };
@@ -12979,6 +13004,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             426: components["responses"]["ClientOutdated"];
             429: components["responses"]["TooManyRequests"];
         };

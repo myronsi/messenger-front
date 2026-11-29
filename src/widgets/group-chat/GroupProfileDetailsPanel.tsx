@@ -1,5 +1,6 @@
 import React from 'react';
-import { Trash2 } from 'lucide-react';
+import { ShieldOff, Trash2 } from 'lucide-react';
+import { isChannelMode } from '@/entities/chat';
 import { ProfileBio } from '@/entities/message';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { isGoApi } from '@/shared/api/goSocket';
@@ -27,6 +28,8 @@ const GroupProfileDetailsPanel: React.FC<Props> = ({ model, canDeleteGroup, curr
   const { groupDetails, onDeleteGroup } = model;
   const manages = currentRole === 'owner' || currentRole === 'admin';
   const description = groupDetails?.description?.trim();
+  const channel = isChannelMode(groupDetails?.group_mode);
+  const ct = raw.channels;
   return (
     <div data-testid="group-info-panel" className="min-h-full space-y-5 px-5 py-4 md:py-3">
       {description && (
@@ -38,12 +41,19 @@ const GroupProfileDetailsPanel: React.FC<Props> = ({ model, canDeleteGroup, curr
 
       {manages ? (
         <section className="space-y-2">
-          <Heading>{t.manageGroup}</Heading>
+          <Heading>{channel ? ct.manageChannel : t.manageGroup}</Heading>
           {isGoApi() && <GroupSharingRows publicName={groupDetails?.public_name ?? null} onOpen={onOpenSharing} />}
           <GroupRoleHistoryRow chatId={model.chatId} onOpen={onOpenRoleHistory} />
         </section>
-      ) : (
+      ) : !channel && (
         <GroupRoleHistoryRow chatId={model.chatId} onOpen={onOpenRoleHistory} />
+      )}
+
+      {channel && (
+        <p data-testid="channel-not-encrypted" className="flex items-center gap-2 text-sm text-muted-foreground">
+          <ShieldOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {ct.notEncrypted}
+        </p>
       )}
 
       {canDeleteGroup && (
@@ -53,7 +63,7 @@ const GroupProfileDetailsPanel: React.FC<Props> = ({ model, canDeleteGroup, curr
           className="flex w-full items-center justify-center gap-2 rounded-lg border border-destructive/30 px-4 py-3 text-sm font-medium text-destructive transition-colors hover:bg-destructive-soft"
         >
           <Trash2 className="h-4 w-4" />
-          {t.deleteGroup || 'Delete group'}
+          {channel ? ct.deleteChannel : t.deleteGroup || 'Delete group'}
         </button>
       )}
     </div>

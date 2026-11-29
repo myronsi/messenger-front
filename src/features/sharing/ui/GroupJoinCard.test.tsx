@@ -17,7 +17,7 @@ const Where = () => {
   return <p data-testid="where">{location.pathname} {JSON.stringify(location.state)}</p>;
 };
 
-const group = { name: 'Hikers', public_name: 'hikers', description: 'Weekend trips', avatar_url: null, member_count: 3 };
+const group = { name: 'Hikers', public_name: 'hikers', description: 'Weekend trips', avatar_url: null, member_count: 3, group_mode: 'group' as const };
 const renderCard = (props: Partial<Parameters<typeof GroupJoinCard>[0]> = {}) => render(
   <MemoryRouter initialEntries={['/join/x']}><GroupJoinCard preview={{ group, chat_id: null }} token="tok" {...props} /><Where /></MemoryRouter>,
 );

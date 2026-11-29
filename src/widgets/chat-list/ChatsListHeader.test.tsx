@@ -55,6 +55,25 @@ describe('ChatsListHeader', () => {
     expect(handlers.onOpenSearch).toHaveBeenCalledOnce();
   });
 
+  it('offers New channel right after New group when the server supports channels', async () => {
+    const onNewChannel = vi.fn();
+    render(<ChatsListHeader translations={en} onOpenSearch={vi.fn()} onNewGroup={vi.fn()} onNewChannel={onNewChannel} onScanQr={vi.fn()} />);
+    fireEvent.keyDown(screen.getByRole('button', { name: t.newMenuLabelNoQr }), { key: 'Enter' });
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      `${t.newChat}${t.newChatHint}`, `${t.newGroup}${t.newGroupHint}`, `${en.channels.newChannel}${en.channels.newChannelHint}`,
+    ]);
+    fireEvent.click(items[2]);
+    expect(onNewChannel).toHaveBeenCalledOnce();
+  });
+
+  it('offers no New channel without a handler', async () => {
+    setup();
+    fireEvent.keyDown(screen.getByRole('button', { name: t.newMenuLabelNoQr }), { key: 'Enter' });
+    await screen.findByRole('menuitem', { name: new RegExp(t.newGroup) });
+    expect(screen.queryByRole('menuitem', { name: new RegExp(en.channels.newChannel) })).not.toBeInTheDocument();
+  });
+
   it('offers the QR scanner on touch devices', async () => {
     touch.value = true;
     const handlers = setup();

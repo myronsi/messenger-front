@@ -12,6 +12,7 @@ import { setGroupBackground, type SetBackgroundBody } from '@/features/profile';
 import { hideChatUntilUndo, showChatAgain } from '@/features/chat-cleanup';
 import { showUndoToast } from '@/shared/ui/undoToast';
 import { toast } from '@/shared/ui/sonner';
+import { problemCode } from '@/shared/api/problem';
 
 const BASE_URL = getApiBaseUrl();
 interface Args {
@@ -121,6 +122,10 @@ export const useGroupManagement = ({
         body: JSON.stringify({ username: newUsername }),
       });
       if (response.status === 403 && isAccountRestricted(await response.clone().json().catch(() => null))) return;
+      if (response.status === 409 && problemCode(await response.clone().json().catch(() => null)) === 'limit_reached') {
+        setModal({ type: 'error', message: translations.channels?.groupFull || translations.errorUpdatingGroup });
+        return;
+      }
       if (!response.ok) throw new Error(await response.text());
       const data = await response.json();
       if (data?.participants || data?.pending_invites) {

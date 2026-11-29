@@ -68,7 +68,10 @@ const GroupPeoplePicker: React.FC<GroupPeoplePickerProps> = ({
   const searching = debouncedSearch.length >= 2;
   return (
     <div className="space-y-3">
-      <h3 className="text-base font-semibold">{text.addPeople}</h3>
+      <div>
+        <h3 className="text-base font-semibold">{text.addPeople}</h3>
+        {text.addPeopleHint && <p className="text-sm text-muted-foreground">{text.addPeopleHint}</p>}
+      </div>
       <div className="relative">
         <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input

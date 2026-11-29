@@ -74,6 +74,7 @@ export interface GroupChatResponse {
     pin_position?: number | null;
     is_archived?: boolean;
     my_role?: string | null;
+    group_mode?: GroupMode | null;
     unread_mentions_count?: number;
   }>;
 }
@@ -124,6 +125,7 @@ export interface MarkChatReadResponse {
 }
 
 export type GroupRole = 'owner' | 'admin' | 'moderator' | 'member';
+export type GroupMode = components['schemas']['GroupMode'];
 
 export interface RawGroupParticipant {
   id: EntityId; username: string; display_name?: string; avatar_url?: string; role?: GroupRole;
@@ -136,6 +138,8 @@ export interface RawGroupDetails {
   participants?: RawGroupParticipant[]; pending_invites?: RawGroupPendingInvite[];
   background?: components['schemas']['ProfileBackground'] | null;
   public_name?: string | null;
+  group_mode?: GroupMode;
+  member_count?: number;
 }
 export interface GroupRoleLogUser { id: EntityId; username: string; display_name: string }
 export interface GroupRoleEvent { id: EntityId; actor: GroupRoleLogUser | null; target: GroupRoleLogUser; role: GroupRole; created_at: string }

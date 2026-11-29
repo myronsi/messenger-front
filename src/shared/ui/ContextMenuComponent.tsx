@@ -11,7 +11,7 @@ interface ContextMenuProps {
   onEdit?: () => void;
   onDelete?: () => void;
   onCopy?: () => void;
-  onReply: () => void;
+  onReply?: () => void;
   onForward?: () => void;
   onMakeSticker?: () => void;
   onReport?: () => void;
@@ -121,10 +121,12 @@ const ContextMenuComponent = forwardRef<HTMLDivElement, ContextMenuProps>(
           </div>
         ) : (
           <div key="main" className={slideClass}>
-            <button type="button" className={itemClass} onClick={onReply}>
-              <Reply className="w-4 h-4 mr-2" />
-              <span className="truncate">{translations.replyToMessage}</span>
-            </button>
+            {onReply && (
+              <button type="button" className={itemClass} onClick={onReply}>
+                <Reply className="w-4 h-4 mr-2" />
+                <span className="truncate">{translations.replyToMessage}</span>
+              </button>
+            )}
             {onCopy && (
               <button type="button" className={itemClass} onClick={onCopy}>
                 <Copy className="w-4 h-4 mr-2" />

@@ -30,6 +30,15 @@ describe('pin scopes', () => {
     expect(pinScopes({ kind: 'group', role })).toEqual(scopes);
     expect(asksBeforePin({ kind: 'group', role })).toBe(scopes.length > 1);
   });
+
+  it.each([
+    ['owner', ['me', 'everyone']],
+    ['admin', ['me', 'everyone']],
+    ['moderator', ['me']],
+    ['member', ['me']],
+  ])('lets only the owner and admins of a channel pin for everyone (%s)', (role, scopes) => {
+    expect(pinScopes({ kind: 'group', role, channel: true })).toEqual(scopes);
+  });
 });
 
 describe('unpin scopes', () => {
