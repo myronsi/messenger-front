@@ -6424,6 +6424,10 @@ export interface components {
             emoji: string;
             user_id: components["schemas"]["Id"];
         };
+        ReactionCount: {
+            emoji: string;
+            count: number;
+        };
         ReadReceipt: {
             user_id: components["schemas"]["Id"];
             read_at: components["schemas"]["Timestamp"];
@@ -6507,7 +6511,21 @@ export interface components {
             sticker?: components["schemas"]["Sticker"];
             /** @description Ordered images and videos of an album. The first item is also returned as attachment for older clients. */
             attachments?: components["schemas"]["Attachment"][];
+            /**
+             * @description One item per user and emoji. In a channel only the caller's own reactions; `reaction_counts` has the
+             *     totals.
+             */
             reactions: components["schemas"]["Reaction"][];
+            /**
+             * @description Channels only (`null` elsewhere): how many subscribers reacted with each emoji, most first. Nobody sees
+             *     who reacted. `post_stats` events update it.
+             */
+            reaction_counts?: components["schemas"]["ReactionCount"][] | null;
+            /**
+             * @description Channels only (`null` elsewhere): how many subscribers have read up to this post at least once; the
+             *     author's own reads do not count. `post_stats` events update it.
+             */
+            view_count?: number | null;
             read_by: components["schemas"]["ReadReceipt"][];
             /** @description When the message was sent; for an imported message, when it was sent in the other messenger. */
             created_at: components["schemas"]["Timestamp"];

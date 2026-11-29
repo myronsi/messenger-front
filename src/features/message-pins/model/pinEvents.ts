@@ -7,6 +7,13 @@ export interface PinEventEffect {
   reload: boolean;
 }
 
+const editedPin = (raw: Parameters<typeof messageModel>[0]) => {
+  const message = messageModel(raw) as unknown as Message;
+  if (message.reaction_counts == null) return message;
+  const { reactions: _own, ...rest } = message;
+  return rest as Message;
+};
+
 const withCount = (state: PinnedMessages, count: number | undefined) => (count === undefined ? state : { ...state, count });
 
 export const applyPinEvent = (state: PinnedMessages, event: ServerEvent, chatId: string): PinEventEffect | null => {
@@ -18,7 +25,7 @@ export const applyPinEvent = (state: PinnedMessages, event: ServerEvent, chatId:
       const known = findPin(state, messageId);
       return { next: withCount(state, count), reload: !known || known.scope !== scope };
     }
-    case 'edit': return { next: updatePinnedMessage(state, messageModel(event.data.message) as unknown as Message), reload: false };
+    case 'edit': return { next: updatePinnedMessage(state, editedPin(event.data.message)), reload: false };
     case 'delete': return { next: removePin(state, event.data.message_id), reload: false };
     case 'history_cleared': return { next: clearPinsUpTo(state, event.data.before_message_id), reload: false };
     default: return null;

@@ -2,8 +2,8 @@ import type { SocketSender } from '@/shared/api/realtime';
 import type { EntityId } from '@/shared/api/entityId';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ReactionInfo } from '../model/types';
-import { ReactionGroup, groupAndSortReactions, splitVisibleReactions } from '../model/reactions';
+import type { ReactionInfo } from '../model/types';
+import { ReactionGroup, type ReactionCountInfo, channelReactionGroups, groupAndSortReactions, splitVisibleReactions } from '../model/reactions';
 import { ReactionCount } from './ReactionCount';
 import { ReactionEmoji } from '@/entities/emoji';
 import { toggleReaction as sendToggle } from '../model/reactionToggle';
@@ -12,6 +12,7 @@ import { useLeavingReactions } from '../model/useLeavingReactions';
 
 interface ReactionListProps {
   reactions?: ReactionInfo[];
+  counts?: ReactionCountInfo[] | null;
   messageId: EntityId;
   userId: EntityId;
   isMine: boolean;
@@ -33,6 +34,7 @@ interface PopoverPosition {
 
 const ReactionList: React.FC<ReactionListProps> = ({
   reactions = NO_REACTIONS,
+  counts,
   messageId,
   userId,
   isMine,
@@ -42,8 +44,8 @@ const ReactionList: React.FC<ReactionListProps> = ({
 }) => {
   // Same ordering for one-on-one and group chats: count desc, then most recently added first.
   const { visible, hidden } = useMemo(
-    () => splitVisibleReactions(groupAndSortReactions(reactions)),
-    [reactions]
+    () => splitVisibleReactions(counts ? channelReactionGroups(counts, reactions) : groupAndSortReactions(reactions)),
+    [counts, reactions]
   );
   const shown = useLeavingReactions(visible, hidden);
 
@@ -206,7 +208,7 @@ const ReactionList: React.FC<ReactionListProps> = ({
               {...detailHandlers(group)}
             >
               <span><ReactionEmoji reaction={group.reaction} /></span>
-              {group.count > 1 && <ReactionCount count={group.count} />}
+              {(counts || group.count > 1) && <ReactionCount count={group.count} />}
             </button>
           );
         })}

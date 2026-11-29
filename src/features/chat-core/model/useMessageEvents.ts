@@ -6,7 +6,7 @@ import { useCallback } from 'react';
 import type { MutableRefObject } from 'react';
 import { SERVER_KEPT_ERRORS, useLocalMessageDeletion, removeMessageAnimated, applyModerationRemoval, applyPollUpdate, usePollUpdates } from '@/entities/message';
 import {
-  addReaction, addReadReceipts, applyAttachmentUpdate, applyMessageEdit, buildMessageFromSocketEvent, mergeIncomingMessage, removeReaction,
+  addReaction, addReadReceipts, applyAttachmentUpdate, applyMessageEdit, applyPostStats, buildMessageFromSocketEvent, mergeIncomingMessage, removeReaction,
 } from './messageUpdates';
 import { closeForGood } from '@/shared/api/reconnect';
 import { markServerKept } from './serverOutbox';
@@ -83,6 +83,9 @@ export const useMessageEvents = ({
         return;
       case 'poll_updated':
         setMessages((previous) => applyPollUpdate(previous, event.message_id, event.poll));
+        return;
+      case 'post_stats':
+        setMessages((previous) => applyPostStats(previous, event.items));
         return;
       case 'history_cleared':
         setMessages((previous) => previous.filter((message) => !isPersistedId(message.id) || BigInt(message.id) > BigInt(event.before_message_id)));

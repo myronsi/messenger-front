@@ -45,4 +45,16 @@ describe('applyPinEvent', () => {
     const cleared = { type: 'history_cleared', event_id: '1', chat_id: '5', data: { before_message_id: '15' } } as unknown as ServerEvent;
     expect(applyPinEvent(state, cleared, '5')?.next.items.map((item) => item.message.id)).toEqual(['20']);
   });
+
+  it('keeps my own reactions on a pinned channel post when an edit carries none', () => {
+    const own = { ...pin('20'), message: { ...pin('20').message, reactions: [{ user_id: '3', reaction: '👍' }] } };
+    const channelState: PinnedMessages = { items: [own], next_cursor: null, count: 1 };
+    const edit = {
+      type: 'edit', event_id: '1', chat_id: '5',
+      data: { message: { id: '20', type: 'text', content: 'edited', created_at: '', reactions: [], reaction_counts: [{ emoji: '👍', count: 4 }],
+        view_count: 12, sender: { id: '2', display_name: 'Anna' } } },
+    } as unknown as ServerEvent;
+    const message = applyPinEvent(channelState, edit, '5')?.next.items[0].message;
+    expect(message).toMatchObject({ content: 'edited', reactions: [{ user_id: '3', reaction: '👍' }], view_count: 12 });
+  });
 });

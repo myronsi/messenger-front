@@ -27,4 +27,20 @@ describe('MessageTime', () => {
     expect(screen.queryByTestId('message-pending')).not.toBeInTheDocument();
     expect(screen.getByTitle('Uploading...')).toBeInTheDocument();
   });
+
+  it('shows the compact view count of a channel post', () => {
+    renderTime(message('42', { view_count: 1284 }));
+    expect(screen.getByTestId('post-views')).toHaveTextContent('1.2K');
+    expect(screen.getByTitle('1.2K views')).toBeInTheDocument();
+  });
+
+  it('uses the singular for one view', () => {
+    renderTime(message('42', { view_count: 1 }));
+    expect(screen.getByTitle('1 view')).toBeInTheDocument();
+  });
+
+  it('shows no views outside channels', () => {
+    renderTime(message('42', { view_count: null }));
+    expect(screen.queryByTestId('post-views')).not.toBeInTheDocument();
+  });
 });

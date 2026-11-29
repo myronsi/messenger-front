@@ -1,8 +1,8 @@
 import { isPersistedId } from '@/shared/api/entityId';
 import type { EntityId } from '@/shared/api/entityId';
-import { sortMessages, type FileMessageContent, type Message, type MessageAttachment, type ReactionInfo } from '@/entities/message';
+import { sortMessages, withCountChange, type FileMessageContent, type Message, type MessageAttachment, type ReactionInfo } from '@/entities/message';
 import { resolveMediaUrl } from '@/shared/lib/resolveMediaUrl';
-import type { NewMessageEvent } from './socketEvents';
+import type { NewMessageEvent, PostStatsItem } from './socketEvents';
 
 export interface ReaderInfo {
   username?: string;
@@ -41,6 +41,8 @@ export const buildMessageFromSocketEvent = (
   forwarded_from: event.forwarded_from || null,
   type: event.type,
   reactions: event.reactions || [],
+  reaction_counts: event.reaction_counts ?? null,
+  view_count: event.view_count ?? null,
   read_by: event.read_by || [],
 });
 
@@ -106,15 +108,31 @@ export const addReaction = (previous: Message[], messageId: EntityId, reaction: 
     if (message.id !== messageId) return message;
     const reactions = message.reactions || [];
     if (reactions.some((item) => item.user_id === reaction.user_id && item.reaction === reaction.reaction)) return message;
-    return { ...message, reactions: [...reactions, reaction] };
+    const counts = message.reaction_counts ? { reaction_counts: withCountChange(message.reaction_counts, reaction.reaction, 1) } : {};
+    return { ...message, reactions: [...reactions, reaction], ...counts };
   });
 
 export const removeReaction = (previous: Message[], messageId: EntityId, userId: EntityId, reaction: string): Message[] =>
-  previous.map((message) => (
-    message.id === messageId
-      ? { ...message, reactions: (message.reactions || []).filter((item) => !(item.user_id === userId && item.reaction === reaction)) }
-      : message
-  ));
+  previous.map((message) => {
+    if (message.id !== messageId) return message;
+    const reactions = message.reactions || [];
+    const kept = reactions.filter((item) => !(item.user_id === userId && item.reaction === reaction));
+    if (kept.length === reactions.length) return message;
+    const counts = message.reaction_counts ? { reaction_counts: withCountChange(message.reaction_counts, reaction, -1) } : {};
+    return { ...message, reactions: kept, ...counts };
+  });
+
+export const applyPostStats = (previous: Message[], items: PostStatsItem[]): Message[] => {
+  const byId = new Map(items.map((item) => [String(item.message_id), item]));
+  let changed = false;
+  const next = previous.map((message) => {
+    const stats = byId.get(String(message.id));
+    if (!stats || message.is_deleted) return message;
+    changed = true;
+    return { ...message, view_count: stats.view_count, reaction_counts: stats.reaction_counts };
+  });
+  return changed ? next : previous;
+};
 
 export const addReadReceipts = (
   previous: Message[],
