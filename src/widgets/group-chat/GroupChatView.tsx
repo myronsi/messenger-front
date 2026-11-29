@@ -140,7 +140,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
           onVoiceUploadComplete={settleOptimisticUpload}
           mentions={groupDetails ? {
             members: groupDetails.participants,
-            canMentionAll: groupDetails.current_user_role === 'owner' || groupDetails.current_user_role === 'admin',
+            canMentionAll: !channel && (groupDetails.current_user_role === 'owner' || groupDetails.current_user_role === 'admin'),
           } : undefined}
         /> : <ChannelFooter chatId={chatId} />}
       </div>
