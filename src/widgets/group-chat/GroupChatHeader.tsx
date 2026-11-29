@@ -7,7 +7,8 @@ import { useLongPress } from '@/shared/lib/useLongPress';
 import type { GroupTranslations } from './groupChatTypes';
 import { isPersistedId, type EntityId } from '@/shared/api/entityId';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu';
-import { useGetGroupDetailsQuery } from '@/entities/chat';
+import { countLabel, useGetGroupDetailsQuery } from '@/entities/chat';
+import { localeOf } from '@/shared/lang/languages';
 import { ImportConfirmBanner, ImportStatusBanner, useChatImportMenu } from '@/features/chat-import';
 import { useChatWallpaperAction } from '@/features/chat-wallpaper';
 import { isGoApi } from '@/shared/api/goSocket';
@@ -21,6 +22,7 @@ interface GroupChatHeaderProps {
   name: string;
   avatar: string;
   participantCount?: number;
+  channel?: boolean;
   description?: string;
   translations: GroupTranslations;
   onBack: () => void;
@@ -29,7 +31,7 @@ interface GroupChatHeaderProps {
 }
 
 const GroupChatHeader: React.FC<GroupChatHeaderProps> = ({
-  chatId, name, avatar, participantCount, description, translations, onBack, onOpenProfile, onOpenSearch,
+  chatId, name, avatar, participantCount, channel = false, description, translations, onBack, onOpenProfile, onOpenSearch,
 }) => {
   const longPress = useLongPress(onOpenSearch);
   const { language, translations: appTranslations } = useLanguage();
@@ -57,14 +59,16 @@ const GroupChatHeader: React.FC<GroupChatHeaderProps> = ({
             <span className="motion-header-text flex min-w-0 flex-col items-start">
               <span className="max-w-full truncate text-base font-semibold leading-tight sm:text-lg"><EmojiText text={name} /></span>
               <span className="max-w-full truncate text-xs font-normal text-muted-foreground">
-                {participantCount === undefined ? String.fromCharCode(160) : participantCountLabel(participantCount, translations, language)}
+                {participantCount === undefined ? String.fromCharCode(160)
+                  : channel ? countLabel(appTranslations.channels.subscribers, participantCount, localeOf(language))
+                    : participantCountLabel(participantCount, translations, language)}
                 {participantCount !== undefined && description ? ` - ${description}` : ''}
               </span>
             </span>
           </button>
         </div>
         <div className="ml-2 flex shrink-0 items-center gap-1">
-          <CallButton chatId={chatId} />
+          {!channel && <CallButton chatId={chatId} />}
           {onOpenSearch && (
             <button
               type="button"
@@ -97,7 +101,7 @@ const GroupChatHeader: React.FC<GroupChatHeaderProps> = ({
         </div>
       </div>
       <AudioPlayerBar />
-      <OngoingCallBanner chatId={chatId} />
+      {!channel && <OngoingCallBanner chatId={chatId} />}
       {imports.dialogs}
       {wallpaper.dialog}
       {persisted !== undefined && <ImportStatusBanner chat={{ ...importChat, chatId: persisted }} />}

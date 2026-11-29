@@ -5,6 +5,7 @@ import ConfirmModal from '@/shared/ui/ConfirmModal';
 import { toast } from '@/shared/ui/sonner';
 import { useGetCurrentUserQuery } from '@/features/profile';
 import { GroupCreateModal, useCreateGroup } from '@/features/groups';
+import type { GroupMode } from '@/entities/chat';
 import { QrScannerDialog } from '@/features/auth';
 import { useAppWorkerRegistration } from '@/shared/lib/useAppWorkerRegistration';
 import { fillTemplate } from '@/shared/lib/fillTemplate';
@@ -40,6 +41,8 @@ const ChatsListComponent: React.FC<ChatsListComponentProps> = (props) => {
   const [importing, setImporting] = useState(false);
   const importMe = useImportMe();
   const groupModal = useDelayedUnmount(creatingGroup, GROUP_EXIT_MS);
+  const [modalMode, setModalMode] = useState<GroupMode>('group');
+  const openCreate = (mode: GroupMode) => { setModalMode(mode); setCreatingGroup(true); };
   const createGroup = useCreateGroup((message, groupName, chatId) => {
     setCreatingGroup(false);
     if (chatId) {
@@ -90,7 +93,8 @@ const ChatsListComponent: React.FC<ChatsListComponentProps> = (props) => {
     <ChatsListHeader
       translations={model.translations}
       onOpenSearch={model.handleOpenSearch}
-      onNewGroup={() => setCreatingGroup(true)}
+      onNewGroup={() => openCreate('group')}
+      onNewChannel={isGoApi() ? () => openCreate('channel') : undefined}
       onScanQr={() => setScanning(true)}
       onOpenSaved={openSaved}
       onImportChat={importMe && isGoApi() ? () => setImporting(true) : undefined}
@@ -175,7 +179,8 @@ const ChatsListComponent: React.FC<ChatsListComponentProps> = (props) => {
       {actions.reporting && <ReportUserDialog userId={actions.reporting.userId} name={actions.reporting.name} onClose={actions.closeReport} />}
 
       {groupModal.mounted && (
-        <GroupCreateModal currentUsername={model.username} closing={groupModal.closing} onClose={() => setCreatingGroup(false)} onCreate={createGroup} />
+        <GroupCreateModal key={modalMode} mode={modalMode} currentUsername={model.username} closing={groupModal.closing}
+          onClose={() => setCreatingGroup(false)} onCreate={createGroup} />
       )}
       <QrScannerDialog open={scanning} onClose={() => setScanning(false)} />
       {importMe && <ImportChatDialog open={importing} onOpenChange={setImporting} me={importMe} />}

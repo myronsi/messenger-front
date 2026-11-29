@@ -5,8 +5,14 @@ import GroupChatHeader from './GroupChatHeader';
 import type { GroupTranslations } from './groupChatTypes';
 
 vi.mock('@/shared/ui/AuthenticatedImage', () => ({ AuthenticatedImage: () => <img alt="" /> }));
-vi.mock('@/shared/contexts/LanguageContext', () => ({ useLanguage: () => ({ language: 'en', translations: { search: 'Search', back: 'Back' } }) }));
-vi.mock('@/entities/chat', () => ({ useGetGroupDetailsQuery: () => ({ data: undefined }) }));
+vi.mock('@/shared/contexts/LanguageContext', () => ({ useLanguage: () => ({ language: 'en', translations: {
+  search: 'Search', back: 'Back', channels: { subscribers: { one: '{count} subscriber', few: '{count} subscribers', many: '{count} subscribers', other: '{count} subscribers' } },
+} }) }));
+vi.mock('@/entities/chat', async () => ({
+  ...await vi.importActual<typeof import('@/entities/chat')>('@/entities/chat'),
+  useGetGroupDetailsQuery: () => ({ data: undefined }),
+}));
+vi.mock('@/features/calls', () => ({ CallButton: () => <button type="button">Call</button>, OngoingCallBanner: () => <div>Ongoing call</div> }));
 vi.mock('@/features/chat-import', () => ({ useChatImportMenu: () => ({ items: null, dialogs: null }), ImportConfirmBanner: () => null, ImportStatusBanner: () => null }));
 
 beforeEach(() => vi.useFakeTimers());
@@ -37,4 +43,17 @@ it('shows no participant count until the group details are loaded', () => {
   render(<GroupChatHeader name="Team" avatar="/a.png" description="Weekly sync" translations={translations} onBack={vi.fn()} onOpenProfile={vi.fn()} />);
   expect(screen.queryByText(/participants?/)).not.toBeInTheDocument();
   expect(screen.queryByText(/Weekly sync/)).not.toBeInTheDocument();
+});
+
+it('shows the subscriber count of a channel and no call button', () => {
+  const translations = { participantsCountOther: '{count} participants' } as GroupTranslations;
+  render(<GroupChatHeader name="News" avatar="/a.png" participantCount={1500} channel translations={translations} onBack={vi.fn()} onOpenProfile={vi.fn()} />);
+  expect(screen.getByText('1500 subscribers')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Call' })).not.toBeInTheDocument();
+  expect(screen.queryByText('Ongoing call')).not.toBeInTheDocument();
+});
+
+it('keeps the call button in a group', () => {
+  render(<GroupChatHeader name="Team" avatar="/a.png" participantCount={3} translations={{} as GroupTranslations} onBack={vi.fn()} onOpenProfile={vi.fn()} />);
+  expect(screen.getByRole('button', { name: 'Call' })).toBeInTheDocument();
 });

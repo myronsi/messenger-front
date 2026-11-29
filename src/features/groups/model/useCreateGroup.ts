@@ -14,11 +14,11 @@ interface CreateGroupResponse {
 export const useCreateGroup = (onCreated: (message: string, groupName: string, chatId?: EntityId) => void) => {
   const { translations } = useLanguage();
 
-  return async ({ groupName, description, participants, avatarFile, setRejectedParticipants }: GroupCreatePayload) => {
+  return async ({ groupName, description, participants, avatarFile, setRejectedParticipants, mode = 'group' }: GroupCreatePayload) => {
     const response = await authFetch(`${BASE_URL}/groups/create`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: groupName, description, participants }),
+      body: JSON.stringify({ name: groupName, description, participants, ...(mode === 'channel' ? { mode } : {}) }),
     });
     if (!response.ok) {
       const data = await response.json() as CreateGroupResponse;
@@ -36,6 +36,6 @@ export const useCreateGroup = (onCreated: (message: string, groupName: string, c
       const avatarResponse = await authFetch(`${BASE_URL}/groups/${createdGroup.chat_id}/avatar`, { method: 'POST', body: formData }).catch(() => undefined);
       if (!avatarResponse?.ok) avatarWarning = ` ${translations.avatarUploadFailed || 'Avatar upload failed.'}`;
     }
-    onCreated(`${translations.groupCreated}${avatarWarning}`, groupName, createdGroup.chat_id);
+    onCreated(`${mode === 'channel' ? translations.channels.created : translations.groupCreated}${avatarWarning}`, groupName, createdGroup.chat_id);
   };
 };

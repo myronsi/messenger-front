@@ -1,6 +1,6 @@
 import type { Translations } from '@/shared/contexts/LanguageContext';
 import React, { useRef, useState } from 'react';
-import { Bookmark, FileInput, MessageSquarePlus, PenSquare, QrCode, Search, UsersRound } from 'lucide-react';
+import { Bookmark, FileInput, Megaphone, MessageSquarePlus, PenSquare, QrCode, Search, UsersRound } from 'lucide-react';
 import { TabHeader } from '@/shared/ui/TabHeader';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu';
 import { Drawer, DrawerContent, DrawerTitle } from '@/shared/ui/drawer';
@@ -12,15 +12,18 @@ interface ChatsListHeaderProps {
   translations: Translations;
   onOpenSearch: (rect: DOMRect) => void;
   onNewGroup: () => void;
+  onNewChannel?: () => void;
   onScanQr: () => void;
   onOpenSaved?: () => void;
   onImportChat?: () => void;
 }
 
+const CREATE_KEYS = new Set(['chat', 'group', 'channel']);
+
 type NewAction = { key: string; icon: React.ReactNode; label: string; hint: string; run: () => void };
 
 const ChatsListHeader: React.FC<ChatsListHeaderProps> = ({
-  translations, onOpenSearch, onNewGroup, onScanQr, onOpenSaved, onImportChat,
+  translations, onOpenSearch, onNewGroup, onNewChannel, onScanQr, onOpenSaved, onImportChat,
 }) => {
   const t = translations.appShell;
   const isMobile = useIsMobile();
@@ -33,6 +36,8 @@ const ChatsListHeader: React.FC<ChatsListHeaderProps> = ({
   const actions: NewAction[] = [
     { key: 'chat', icon: <MessageSquarePlus className="h-5 w-5 text-primary" />, label: t.newChat, hint: t.newChatHint, run: () => onOpenSearch(rectOf(newButton.current)) },
     { key: 'group', icon: <UsersRound className="h-5 w-5 text-success" />, label: t.newGroup, hint: t.newGroupHint, run: onNewGroup },
+    ...(onNewChannel ? [{ key: 'channel', icon: <Megaphone className="h-5 w-5 text-warning" />, label: translations.channels.newChannel,
+      hint: translations.channels.newChannelHint, run: onNewChannel }] : []),
     { key: 'qr', icon: <QrCode className="h-5 w-5 text-subtle-foreground" />, label: t.scanQr, hint: t.scanQrHint, run: onScanQr },
     ...(onOpenSaved ? [{ key: 'saved', icon: <Bookmark className="h-5 w-5 text-primary" />, label: translations.chatOrganizer.savedMessages,
       hint: translations.chatOrganizer.savedMessagesHint, run: onOpenSaved }] : []),
@@ -82,7 +87,7 @@ const ChatsListHeader: React.FC<ChatsListHeaderProps> = ({
           <DropdownMenuContent align="end" className="w-64" onCloseAutoFocus={(event) => event.preventDefault()}>
             {actions.map((action, index) => (
               <React.Fragment key={action.key}>
-                {index === 2 && <DropdownMenuSeparator />}
+                {index > 0 && !CREATE_KEYS.has(action.key) && CREATE_KEYS.has(actions[index - 1].key) && <DropdownMenuSeparator />}
                 <DropdownMenuItem onSelect={action.run} className="gap-3 py-2">
                   {action.icon}
                   <span className="flex flex-col"><span className="font-medium">{action.label}</span>

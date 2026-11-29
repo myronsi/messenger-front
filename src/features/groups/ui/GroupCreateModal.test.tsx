@@ -64,6 +64,23 @@ describe('GroupCreateModal', () => {
     })));
   });
 
+  it('creates a channel without subscribers and sends its mode', async () => {
+    const onCreate = vi.fn();
+    render(<GroupCreateModal mode="channel" currentUsername="me" onClose={vi.fn()} onCreate={onCreate} />);
+    expect(screen.getByTestId('channel-create')).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { name: en.channels.createTitle }).length).toBeGreaterThan(0);
+    expect(screen.getByText(en.channels.addSubscribers)).toBeInTheDocument();
+    expect(screen.getByText(en.channels.subscribersOptional)).toBeInTheDocument();
+    const create = screen.getByRole('button', { name: en.channels.create });
+    expect(create).toBeDisabled();
+    fireEvent.change(screen.getByPlaceholderText(en.channels.channelNamePlaceholder), { target: { value: 'Release notes' } });
+    expect(create).toBeEnabled();
+    fireEvent.click(create);
+    await waitFor(() => expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({
+      groupName: 'Release notes', participants: [], mode: 'channel',
+    })));
+  });
+
   it('limits the name and description to what the server accepts', () => {
     render(<GroupCreateModal currentUsername="me" onClose={vi.fn()} onCreate={vi.fn()} />);
     expect(screen.getByPlaceholderText(text.groupNamePlaceholder)).toHaveAttribute('maxLength', '64');

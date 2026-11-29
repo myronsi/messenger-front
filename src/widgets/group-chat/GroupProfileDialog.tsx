@@ -1,7 +1,7 @@
 import { isPersistedId } from '@/shared/api/entityId';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useGetChatAudiosQuery, useGetChatFilesQuery, useGetChatLinksQuery, useGetChatPhotosQuery, ProfileLinksPanel } from '@/entities/message';
-import { useGetOneOnOneChatsQuery } from '@/entities/chat';
+import { isChannelMode, useGetOneOnOneChatsQuery } from '@/entities/chat';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { useBackToClose } from '@/shared/lib/useBackToClose';
 import { useDelayedUnmount } from '@/shared/lib/useDelayedUnmount';
@@ -91,6 +91,7 @@ const GroupProfileDialog: React.FC<GroupProfileDialogProps> = (model) => {
   const permissions = groupDetails?.permissions;
   const canEdit = !!permissions?.can_edit_group;
   const canManage = !!permissions?.can_manage_participants;
+  const channel = isChannelMode(groupDetails?.group_mode);
   const { data: groupEmoji } = useGetGroupEmojiQuery(String(chatId), { skip: !open || !isPersistedId(chatId) });
   const showGroupEmoji = isPersistedId(chatId) && (canEdit || !!groupEmoji?.is_mine || !!groupEmoji?.emoji.length);
   const canAssignRoles = !!permissions?.can_assign_roles;
@@ -151,7 +152,7 @@ const GroupProfileDialog: React.FC<GroupProfileDialogProps> = (model) => {
   const canShowFilesAction = files.length > 0;
   const visiblePanelOrder: GroupProfileView[] = [
     'details',
-    'participants',
+    ...(!channel || canManage ? (['participants'] as const) : []),
     ...(canShowPhotosAction ? (['photos'] as const) : []),
     ...(canShowAudiosAction ? (['audios'] as const) : []),
     ...(canShowFilesAction ? (['files'] as const) : []),
@@ -207,7 +208,7 @@ const GroupProfileDialog: React.FC<GroupProfileDialogProps> = (model) => {
         <GroupParticipantsPanel
           model={model} canManage={canManage} canAssignRoles={canAssignRoles} canTransferOwnership={canTransferOwnership}
           isDmContactsCollapsed={isDmContactsCollapsed} setIsDmContactsCollapsed={setIsDmContactsCollapsed}
-          dmContactSuggestions={dmContactSuggestions} sortedParticipants={sortedParticipants} pendingInvites={pendingInvites}
+          dmContactSuggestions={dmContactSuggestions} sortedParticipants={sortedParticipants} pendingInvites={pendingInvites} channel={channel}
         />
       );
     }
@@ -220,7 +221,7 @@ const GroupProfileDialog: React.FC<GroupProfileDialogProps> = (model) => {
   };
 
   return <GroupProfileDialogShell
-    chatId={chatId} canMute={canMute}
+    chatId={chatId} canMute={canMute} channel={channel} memberCount={groupDetails?.member_count}
     open={open} isClosing={isClosing} onOpenChange={onOpenChange}
     currentGroupName={currentGroupName} currentGroupAvatar={currentGroupAvatar}
     participants={participants} visibleViews={visiblePanelOrder} description={groupDetails?.description} currentRole={currentRole}

@@ -11,8 +11,8 @@ vi.mock('@/shared/api/goSocket', () => ({ isGoApi: () => true }));
 vi.mock('@/entities/message', () => ({ ProfileBio: ({ text }: { text: string }) => <p data-testid="profile-bio">{text}</p> }));
 vi.mock('./GroupRoleHistoryRow', () => ({ default: ({ onOpen }: { onOpen: () => void }) => <button type="button" onClick={onOpen}>Role history</button> }));
 
-const model = (description: string, onDeleteGroup = vi.fn()) => ({
-  chatId: '31', groupDetails: { description, public_name: 'devteam' }, onDeleteGroup,
+const model = (description: string, onDeleteGroup = vi.fn(), group_mode = 'group') => ({
+  chatId: '31', groupDetails: { description, public_name: 'devteam', group_mode }, onDeleteGroup,
 }) as unknown as GroupProfileDialogProps;
 
 describe('GroupProfileDetailsPanel', () => {
@@ -38,5 +38,21 @@ describe('GroupProfileDetailsPanel', () => {
     expect(screen.getByRole('button', { name: /@devteam/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /delete group/i }));
     expect(onDeleteGroup).toHaveBeenCalledOnce();
+  });
+
+  it('tells a subscriber that a channel is not end-to-end encrypted and hides the role history', () => {
+    render(<GroupProfileDetailsPanel model={model('Daily news', vi.fn(), 'channel')} canDeleteGroup={false} currentRole="member"
+      onOpenRoleHistory={vi.fn()} onOpenSharing={vi.fn()} />);
+    expect(screen.getByTestId('channel-not-encrypted')).toHaveTextContent('Channels are not end-to-end encrypted.');
+    expect(screen.queryByRole('button', { name: 'Role history' })).not.toBeInTheDocument();
+  });
+
+  it('gives the channel owner Manage channel, the role history and Delete channel', () => {
+    render(<GroupProfileDetailsPanel model={model('', vi.fn(), 'channel')} canDeleteGroup currentRole="owner"
+      onOpenRoleHistory={vi.fn()} onOpenSharing={vi.fn()} />);
+    expect(screen.getByText('Manage channel')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Role history' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /delete channel/i })).toBeInTheDocument();
+    expect(screen.getByTestId('channel-not-encrypted')).toBeInTheDocument();
   });
 });

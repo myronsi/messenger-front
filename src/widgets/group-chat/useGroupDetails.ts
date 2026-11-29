@@ -4,7 +4,7 @@ import React, { useCallback, useEffect } from 'react';
 import { DEFAULT_AVATAR, DEFAULT_GROUP_AVATAR } from '@/shared/base/ui';
 import { messengerApi } from '@/shared/api/baseApi';
 import { groupByIdKey, storeValue, useStoredValue } from '@/shared/api/offlineStore';
-import { useGetGroupDetailsQuery } from '@/entities/chat';
+import { isChannelMode, useGetGroupDetailsQuery } from '@/entities/chat';
 import type { GroupDetails, GroupParticipant, GroupPendingInvite, GroupRole } from './GroupProfileTypes';
 import type { RawGroupDetails } from './groupChatTypes';
 import { useAppDispatch } from '@/shared/hooks/redux';
@@ -58,6 +58,8 @@ export const useGroupDetails = ({
       pending_invites: pendingInvites,
       background: raw.background ?? null,
       public_name: raw.public_name ?? null,
+      group_mode: raw.group_mode ?? 'group',
+      member_count: raw.member_count ?? participants.length,
     };
   }, [groupName, username]);
 
@@ -69,6 +71,9 @@ export const useGroupDetails = ({
     setGroupDetails(data);
     setGroupForm({ name: data.name || groupName, description: data.description || '' });
 
+    if (isPersistedId(chatId) && isChannelMode(data.group_mode)) {
+      dispatch(messengerApi.util.invalidateTags([{ type: 'Chat', id: `group-members-${chatId}` }]));
+    }
     if (syncCache && isPersistedId(chatId)) {
       dispatch(Reflect.apply(messengerApi.util.upsertQueryData, messengerApi.util, ['getGroupDetails', chatId, rawDetails]));
       void storeValue(groupByIdKey(String(chatId)), rawDetails);

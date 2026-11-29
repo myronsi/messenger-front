@@ -6,7 +6,7 @@ import GroupProfileDialogShell from './GroupProfileDialogShell';
 
 vi.mock('@/shared/contexts/LanguageContext', async () => {
   const { en } = await vi.importActual<typeof import('@/shared/lang/en')>('@/shared/lang/en');
-  return { useLanguage: () => ({ translations: en }) };
+  return { useLanguage: () => ({ language: 'en', translations: en }) };
 });
 vi.mock('@/shared/ui/AuthenticatedImage', () => ({ AuthenticatedImage: (props: { alt?: string }) => <img alt={props.alt} /> }));
 vi.mock('@/features/chat-mute', () => ({ ChatMuteAction: () => null }));
@@ -88,5 +88,22 @@ describe('GroupProfileDialogShell', () => {
     unmount();
     renderShell(getAvatarSrc(DEFAULT_GROUP_AVATAR), 'member');
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+  });
+
+  it('shows a channel with its subscriber count, no call tile and Leave channel', () => {
+    render(
+      <GroupProfileDialogShell
+        chatId="31" canMute={false} channel memberCount={2} open isClosing={false} onOpenChange={vi.fn()}
+        currentGroupName="News" currentGroupAvatar={getAvatarSrc(DEFAULT_GROUP_AVATAR)} participants={[]} visibleViews={['details', 'participants']}
+        canShowPhotosAction={false} canShowAudiosAction={false} activeView="details" panelTransition={null}
+        onSelectView={vi.fn()} renderPanelContent={() => null} groupConfirm={null} onCloseGroupConfirm={vi.fn()}
+        isAvatarViewerOpen={false} setIsAvatarViewerOpen={vi.fn()} currentRole="member" onLeaveGroup={leave}
+      />,
+    );
+    expect(screen.getByText('2 subscribers')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start call' })).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Subscribers' })).toBeInTheDocument();
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'More' }), { button: 0, ctrlKey: false, pointerType: 'mouse' });
+    expect(screen.getByRole('menuitem', { name: 'Leave channel' })).toBeInTheDocument();
   });
 });

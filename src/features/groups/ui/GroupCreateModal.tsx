@@ -7,24 +7,34 @@ import { GROUP_DESCRIPTION_MAX_LENGTH, GROUP_NAME_MAX_LENGTH } from '../model/gr
 import { useGroupCreateForm, type GroupCreatePayload } from '../model/useGroupCreateForm';
 import GroupAvatarPicker from './GroupAvatarPicker';
 import GroupPeoplePicker from './GroupPeoplePicker';
+import type { GroupMode } from '@/entities/chat';
 
 interface GroupCreateModalProps {
   currentUsername: string;
   onClose: () => void;
   onCreate: (payload: GroupCreatePayload) => Promise<void> | void;
   closing?: boolean;
+  mode?: GroupMode;
 }
 
-const GroupCreateModal: React.FC<GroupCreateModalProps> = ({ currentUsername, onClose, onCreate, closing = false }) => {
-  const form = useGroupCreateForm({ currentUsername, onCreate });
-  const text = form.translations.groupCreate;
+const GroupCreateModal: React.FC<GroupCreateModalProps> = ({ currentUsername, onClose, onCreate, closing = false, mode = 'group' }) => {
+  const form = useGroupCreateForm({ currentUsername, onCreate, mode });
+  const channel = mode === 'channel';
+  const ct = form.translations.channels;
+  const groupText = form.translations.groupCreate;
+  const text = channel
+    ? {
+      ...groupText, title: ct.createTitle, groupName: ct.channelName, groupNamePlaceholder: ct.channelNamePlaceholder,
+      addPeople: ct.addSubscribers, addPeopleHint: ct.subscribersOptional, create: ct.create,
+    }
+    : groupText;
   const [showDescription, setShowDescription] = useState(false);
   const focusName = useFocusOnMount<HTMLInputElement>();
   const focusDescription = useFocusOnMount<HTMLTextAreaElement>();
-  const canCreate = !!form.groupName.trim() && form.selectedUsers.length > 0 && !form.isCreating;
+  const canCreate = !!form.groupName.trim() && (channel || form.selectedUsers.length > 0) && !form.isCreating;
 
   return (
-    <ModalSurface label={text.title} onDismiss={onClose} ownExit data-testid="group-create" data-closing={closing || undefined}
+    <ModalSurface label={text.title} onDismiss={onClose} ownExit data-testid={channel ? 'channel-create' : 'group-create'} data-closing={closing || undefined}
       className={cn('motion-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm sm:p-4', closing && 'is-closing pointer-events-none')}>
       <div
         className={cn('motion-modal-panel relative flex h-dvh w-full flex-col overflow-hidden bg-card sm:h-auto sm:max-h-[90vh] sm:max-w-lg sm:rounded-2xl sm:border sm:border-border sm:shadow-lg',

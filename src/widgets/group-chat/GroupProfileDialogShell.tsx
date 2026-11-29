@@ -26,6 +26,8 @@ import type { GroupTranslations } from './groupChatTypes';
 import GroupAvatarViewer from './GroupAvatarViewer';
 import { DEFAULT_GROUP_AVATAR } from '@/shared/base/ui';
 import { getAvatarSrc } from './groupChatUtils';
+import { countLabel } from '@/entities/chat';
+import { localeOf } from '@/shared/lang/languages';
 import type { GroupProfileConfirmState, GroupParticipant } from './GroupProfileTypes';
 
 type GroupProfileView = 'details' | 'participants' | 'photos' | 'audios' | 'files' | 'links' | 'voice' | 'emoji';
@@ -33,6 +35,8 @@ type GroupProfileTransition = { from: GroupProfileView; to: GroupProfileView; di
 interface Props {
   chatId: EntityId;
   canMute: boolean;
+  channel?: boolean;
+  memberCount?: number;
   open: boolean;
   isClosing: boolean;
   onOpenChange: (open: boolean) => void;
@@ -60,12 +64,13 @@ interface Props {
 }
 
 const GroupProfileDialogShell: React.FC<Props> = ({
-  chatId, canMute, open, isClosing, onOpenChange, currentGroupName, currentGroupAvatar, participants, visibleViews, currentRole,
+  chatId, canMute, channel = false, memberCount, open, isClosing, onOpenChange, currentGroupName, currentGroupAvatar, participants, visibleViews, currentRole,
   activeView, panelTransition, onSelectView, renderPanelContent,
   groupConfirm, onCloseGroupConfirm, isAvatarViewerOpen, setIsAvatarViewerOpen, subPage = null, background, onLeaveGroup, onEdit,
 }) => {
-  const { translations: rawTranslations } = useLanguage();
+  const { translations: rawTranslations, language } = useLanguage();
   const translations = rawTranslations as unknown as GroupTranslations;
+  const ct = rawTranslations.channels;
   const requestClose = () => onOpenChange(false);
   const isMobile = useIsMobile();
   const closeButton = (
@@ -73,12 +78,12 @@ const GroupProfileDialogShell: React.FC<Props> = ({
   );
   const hasCustomAvatar = !!currentGroupAvatar && currentGroupAvatar !== getAvatarSrc(DEFAULT_GROUP_AVATAR);
   const t = rawTranslations.profileRework;
-  const callsAvailable = useCallsAvailable();
+  const callsAvailable = useCallsAvailable() && !channel;
   const cleanup = useChatCleanup(() => toast(rawTranslations.chatCleanup.cleared), (message) => toast(message || rawTranslations.errorLoading));
   const online = participants.filter((participant) => participant.is_online).length;
   const count = String(participants.length);
   const tabLabels: Record<GroupProfileView, string> = {
-    details: t.info, participants: t.members, photos: t.media, audios: t.audio, files: t.files, links: t.links, voice: t.voice,
+    details: t.info, participants: channel ? ct.subscribersTab : t.members, photos: t.media, audios: t.audio, files: t.files, links: t.links, voice: t.voice,
     emoji: rawTranslations.customEmoji.groupEmoji,
   };
   const tiles: ProfileTile[] = [
@@ -99,7 +104,7 @@ const GroupProfileDialogShell: React.FC<Props> = ({
       onSelect: () => requestContentReport({ kind: 'group', chatId, name: currentGroupName }),
     }] : []),
     ...(onLeaveGroup && !isOwner ? [{
-      key: 'leave', label: rawTranslations.leaveGroup || 'Leave group', danger: true, icon: <LogOut className="h-4 w-4" />, onSelect: onLeaveGroup,
+      key: 'leave', label: channel ? ct.leaveChannel : rawTranslations.leaveGroup || 'Leave group', danger: true, icon: <LogOut className="h-4 w-4" />, onSelect: onLeaveGroup,
     }] : []),
   ];
   const groupAvatar = <AuthenticatedImage src={currentGroupAvatar} alt={plainEmoji(currentGroupName)} className="h-full w-full object-cover" />;
@@ -132,7 +137,8 @@ const GroupProfileDialogShell: React.FC<Props> = ({
                   avatar={hasCustomAvatar ? <button type="button" aria-label="View group picture" onClick={() => setIsAvatarViewerOpen(true)} className="block h-full w-full">{groupAvatar}</button> : groupAvatar}
                   actions={tiles.length > 0 && <ProfileActions tiles={tiles} />}
                   title={<h3 className="break-words"><EmojiText text={currentGroupName} /></h3>}
-                  subtitle={<span>{online ? fillTemplate(t.membersHere, { count, online: String(online) }) : fillTemplate(t.membersCount, { count })}</span>}
+                  subtitle={<span>{channel ? countLabel(ct.subscribers, memberCount ?? 0, localeOf(language))
+                    : online ? fillTemplate(t.membersHere, { count, online: String(online) }) : fillTemplate(t.membersCount, { count })}</span>}
                   topLeft={isMobile && closeButton}
                   topRight={<div className="flex items-center">
                     {onEdit && <button type="button" aria-label={editLabel} title={editLabel} onClick={onEdit} className={BANNER_BUTTON}><Pencil className="h-5 w-5" /></button>}

@@ -67,6 +67,20 @@ export const chatApi = messengerApi.injectEndpoints({
       providesTags: (result, error, { chatId }) => [{ type: 'Chat', id: `group-members-${chatId}` }],
     }),
 
+    getGroupMembersPage: builder.query<
+      { members: ReturnType<typeof groupMemberModel>[]; total: number; nextCursor: string | null },
+      { chatId: EntityId; q: string; after: string }
+    >({
+      queryFn: ({ chatId, q, after }, { signal }) => apiTask(async () => {
+        const page = contractData(await apiClient.GET('/groups/{chat_id}/participants', {
+          params: { path: { chat_id: String(chatId) }, query: { limit: 50, ...(q.trim() ? { q: q.trim() } : {}), ...(after ? { after } : {}) } }, signal,
+        }));
+        return { members: page.items.map(groupMemberModel), total: page.total, nextCursor: page.next_cursor ?? null };
+      }),
+      keepUnusedDataFor: 60,
+      providesTags: (result, error, { chatId }) => [{ type: 'Chat', id: `group-members-${chatId}` }],
+    }),
+
     getGroupRoleLog: builder.query<GroupRoleLog, EntityId>({
       queryFn: (id, { signal }) => apiTask(async () => contractData(await apiClient.GET('/groups/{chat_id}/role-log', { params: { path: { chat_id: String(id) } }, signal }))),
       providesTags: (result, error, chatId) => [{ type: 'Chat', id: `group-role-log-${chatId}` }],
@@ -203,6 +217,7 @@ export const {
   useSetChatArchivedMutation,
   useAcceptChatRequestMutation,
   useGetGroupMembersQuery,
+  useGetGroupMembersPageQuery,
   useClearChatHistoryMutation,
   useReorderPinnedChatsMutation,
   useMarkChatReadMutation,

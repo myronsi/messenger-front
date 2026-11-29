@@ -87,3 +87,23 @@ describe('useGroupManagement delete', () => {
     expect(authFetch).not.toHaveBeenCalled();
   });
 });
+
+describe('useGroupManagement add participant', () => {
+  beforeEach(() => authFetch.mockReset());
+
+  it('says the group is full when the server answers limit_reached', async () => {
+    authFetch.mockResolvedValue(new Response(JSON.stringify({ code: 'limit_reached', status: 409 }), { status: 409, headers: { 'Content-Type': 'application/problem+json' } }));
+    const setModal = vi.fn();
+    const applyGroupDetails = vi.fn();
+    const { result } = renderHook(() => useGroupManagement({
+      chatId: '31', token: 't', groupForm: { name: 'News', description: '' }, setModal,
+      translations: en as unknown as GroupTranslations, setIsSavingGroup: vi.fn(), applyGroupDetails,
+      participantInput: 'zed', setParticipantInput: vi.fn(), refreshGroupDetails: vi.fn(), setGroupConfirm: vi.fn(),
+      groupDetails: { name: 'News', current_user_role: 'owner' } as unknown as GroupDetails, onBack: vi.fn(),
+      undoText: { undo: 'Undo', countdown: 'Undo, {seconds} seconds left' },
+    }));
+    await result.current.handleAddParticipant();
+    expect(setModal).toHaveBeenCalledWith({ type: 'error', message: 'This group is full (10,000 members)' });
+    expect(applyGroupDetails).not.toHaveBeenCalled();
+  });
+});

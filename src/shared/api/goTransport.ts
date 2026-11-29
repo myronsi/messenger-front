@@ -139,7 +139,7 @@ export const withGoTransport = (nativeFetch: typeof fetch, baseUrl: string): typ
     if (path === '/groups/create') {
       path = '/groups';
       const memberIds = await Promise.all((data.participants || []).map(async name => (await lookupUser(name)).id));
-      data = { name: data.name, description: data.description, member_ids: memberIds };
+      data = { name: data.name, description: data.description, member_ids: memberIds, ...(data.mode ? { mode: data.mode } : {}) };
     }
     path = path.replace(/^\/(groups|chats)\/delete\/(\d+)$/, '/$1/$2');
     if (/^\/groups\/\d+\/leave$/.test(path)) method = 'POST';

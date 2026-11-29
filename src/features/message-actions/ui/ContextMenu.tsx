@@ -39,7 +39,7 @@ interface ContextMenuProps {
   canDeleteMessage?: (message: Message) => boolean;
   isDirect?: boolean;
   onForward?: (message: Message) => void;
-  onReply: (message: Message) => void;
+  onReply?: (message: Message) => void;
 }
 
 const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
@@ -165,7 +165,7 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
     };
 
     const handleReply = () => {
-      if (message) onReply(message);
+      if (message) onReply?.(message);
       setContextMenu({ ...contextMenu, isClosing: true });
       setReactionMenu(reactionMenu ? { ...reactionMenu, isClosing: true } : null);
       setTimeout(() => onClose(), 200);
@@ -190,7 +190,7 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
         {...(canEdit && { onEdit: handleEdit })}
         onDelete={handleDelete}
         {...(!isFile && { onCopy: handleCopy })}
-        onReply={handleReply}
+        onReply={onReply ? handleReply : undefined}
         onForward={onForward && message ? handleForward : undefined}
         onTogglePin={canPin && message ? () => { closeMenu(); requestPinChange({ chatId, message, pin }); } : undefined}
         pinned={!!pin}

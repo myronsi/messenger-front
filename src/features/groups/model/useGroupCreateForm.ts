@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useGetOneOnOneChatsQuery } from '@/entities/chat';
+import { useGetOneOnOneChatsQuery, type GroupMode } from '@/entities/chat';
 import { useSearchUsersQuery } from '@/entities/user';
 import type { User } from '@/entities/user';
 import { DEFAULT_AVATAR } from '@/shared/base/ui';
@@ -12,16 +12,18 @@ export interface GroupCreatePayload {
   participants: string[];
   avatarFile: File | null;
   setRejectedParticipants: (rejected: Record<string, string>) => void;
+  mode?: GroupMode;
 }
 
 interface UseGroupCreateFormOptions {
   currentUsername: string;
+  mode?: GroupMode;
   onCreate: (payload: GroupCreatePayload) => Promise<void> | void;
 }
 
 export const getAvatarSrc = (avatarUrl?: string | null, fallback = DEFAULT_AVATAR) => resolveMediaUrl(avatarUrl, fallback);
 
-export const useGroupCreateForm = ({ currentUsername, onCreate }: UseGroupCreateFormOptions) => {
+export const useGroupCreateForm = ({ currentUsername, onCreate, mode = 'group' }: UseGroupCreateFormOptions) => {
   const { translations } = useLanguage();
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const [groupName, setGroupName] = useState('');
@@ -129,7 +131,7 @@ export const useGroupCreateForm = ({ currentUsername, onCreate }: UseGroupCreate
   };
 
   const handleCreate = async () => {
-    if (!groupName.trim() || selectedUsers.length === 0 || isCreating) return;
+    if (!groupName.trim() || (mode !== 'channel' && selectedUsers.length === 0) || isCreating) return;
     setCreateError(null);
     setRejectedParticipants({});
     setIsCreating(true);
@@ -140,6 +142,7 @@ export const useGroupCreateForm = ({ currentUsername, onCreate }: UseGroupCreate
         participants: selectedUsers.map((user) => user.username),
         avatarFile,
         setRejectedParticipants,
+        mode,
       });
     } catch (error) {
       const errorMessage = error instanceof Error
