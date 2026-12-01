@@ -34,3 +34,12 @@ describe('goServerEvent poll updates', () => {
     expect(goServerEvent(event, '6')).toBeNull();
   });
 });
+
+describe('goServerEvent post stats', () => {
+  it('passes the stats of the chat on', () => {
+    const items = [{ message_id: '7', view_count: 1284, reaction_counts: [{ emoji: '👍', count: 57 }] }];
+    const event = { type: 'post_stats', event_id: '1', chat_id: '5', data: { items } } as ServerEvent;
+    expect(goServerEvent(event, '5')).toEqual({ type: 'post_stats', items });
+    expect(goServerEvent(event, '6')).toBeNull();
+  });
+});

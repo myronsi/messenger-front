@@ -67,6 +67,7 @@ export const goServerEvent = (event: ServerEvent, chatId: EntityId): unknown => 
     case 'history_cleared': return { type: 'history_cleared', before_message_id: event.data.before_message_id };
     case 'attachment_updated': return { type: 'attachment_updated', attachment: attachmentModel(event.data.attachment) };
     case 'poll_updated': return { type: 'poll_updated', message_id: event.data.message_id, poll: event.data.poll };
+    case 'post_stats': return { type: 'post_stats', items: event.data.items };
     default: return null;
   }
 };

@@ -9,6 +9,7 @@ import type { Message } from '../model/types';
 import { IMPORT_SOURCE_NAMES } from '../model/importSourceName';
 import { fillTemplate } from '@/shared/lib/fillTemplate';
 import { History } from 'lucide-react';
+import { PostViews } from './PostViews';
 
 const importedLabel = (message: Message, translations: Translations) => (message.import ? fillTemplate(translations.chatImport.importedFrom, {
   source: IMPORT_SOURCE_NAMES[message.import.source],
@@ -68,6 +69,7 @@ const MessageTime: React.FC<MessageTimeProps> = ({
           <History size={12} aria-hidden="true" /><span className="sr-only">{imported}</span>
         </span>
       )}
+      {message.view_count != null && !message.is_deleted && <PostViews count={message.view_count} translations={translations} />}
       {message.edited_at && <span>{translations.edited}</span>}
       <span>{time}</span>
       {isMine && !message.delivery_error && (interactive && isGroup && !isUploading && !isPending && onOpenReadStatus ? (

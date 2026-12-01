@@ -1,7 +1,8 @@
 import type { EntityId } from '@/shared/api/entityId';
 import { isPersistedId } from '@/shared/api/entityId';
 import type {
-  FileMessageContent, ForwardedFrom, Message, MessageAttachment, MessagePoll, MessageSticker, ReactionInfo, ReadReceiptInfo, RichFields, SystemEventInfo,
+  FileMessageContent, ForwardedFrom, Message, MessageAttachment, MessagePoll, MessageSticker, ReactionCountInfo, ReactionInfo, ReadReceiptInfo, RichFields,
+  SystemEventInfo,
 } from '@/entities/message';
 
 export interface NewMessageEvent extends Omit<RichFields, 'outgoing'> {
@@ -26,6 +27,8 @@ export interface NewMessageEvent extends Omit<RichFields, 'outgoing'> {
   system_event?: SystemEventInfo;
   sticker?: MessageSticker;
   reactions?: ReactionInfo[];
+  reaction_counts?: ReactionCountInfo[] | null;
+  view_count?: number | null;
   read_by?: ReadReceiptInfo[];
 }
 
@@ -131,6 +134,17 @@ export interface PollUpdatedEvent {
   poll: MessagePoll;
 }
 
+export interface PostStatsItem {
+  message_id: EntityId;
+  view_count: number;
+  reaction_counts: ReactionCountInfo[];
+}
+
+export interface PostStatsEvent {
+  type: 'post_stats';
+  items: PostStatsItem[];
+}
+
 export interface AttachmentUpdatedEvent {
   type: 'attachment_updated';
   attachment: MessageAttachment;
@@ -159,13 +173,14 @@ export type ServerEvent =
   | GroupInviteEvent
   | AttachmentUpdatedEvent
   | PollUpdatedEvent
+  | PostStatsEvent
   | UnknownEvent;
 
 const KNOWN_TYPES = new Set<string>([
   'ack',
   'message', 'file', 'edit', 'delete', 'reaction_add', 'reaction_remove', 'is_read', 'chat_list_read',
   'chat_read_batch', 'error', 'chat_deleted', 'presence_update', 'group_updated', 'group_invite_rejected',
-  'group_invite_approved', 'history_cleared', 'attachment_updated', 'poll_updated',
+  'group_invite_approved', 'history_cleared', 'attachment_updated', 'poll_updated', 'post_stats',
 ]);
 
 const isRecord = (value: unknown): value is Record<string, unknown> => (

@@ -106,7 +106,8 @@ const MessageItem: React.FC<MessageItemProps> = ({
   }, [message.is_deleting, messageId, messageRefs]);
   const isOutgoingSend = isMine && (!isPersistedId(message.id) || !!message.client_temp_id);
   const isUploadingMessage = isMine && message.upload_status === 'uploading';
-  const hasReactions = !!message.reactions?.length;
+  const channelCounts = message.reaction_counts ?? null;
+  const hasReactions = !!message.reactions?.length || !!channelCounts?.length;
   const showDateSeparator = !prevMessage || (
     isValidTimestamp(message.timestamp) &&
     isValidTimestamp(prevMessage.timestamp) &&
@@ -264,8 +265,9 @@ const MessageItem: React.FC<MessageItemProps> = ({
                   </div>
                 )}
               </div>
-              <ReactionList reactions={message.reactions} messageId={message.id} userId={userId} isMine={isMine} isImage={isImage} wsRef={wsRef}
-                  onOpenReactionDetails={isGroup && onOpenReactionDetails
+              <ReactionList reactions={message.reactions} counts={channelCounts} messageId={message.id} userId={userId} isMine={isMine}
+                  isImage={isImage} wsRef={wsRef}
+                  onOpenReactionDetails={isGroup && !channelCounts && onOpenReactionDetails
                     ? (reaction, reactions) => onOpenReactionDetails(message, reaction, reactions)
                     : undefined} />
               {!isText && (!isImage || hasImageCaption) && hasTime && (

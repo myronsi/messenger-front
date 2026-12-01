@@ -137,6 +137,11 @@ describe('one user realtime connection', () => {
     expect(parseRealtimeEvent({ type: 'security_notice', event_id: '3', chat_id: null, data: { type: 'password_reset' } })).not.toBeNull();
   });
 
+  it('passes channel post stats on instead of dropping them', () => {
+    const event = { type: 'post_stats', event_id: '4', chat_id: '1', data: { items: [{ message_id: '9', view_count: 3, reaction_counts: [] }] } };
+    expect(parseRealtimeEvent(event)).toEqual(event);
+  });
+
   it('passes poll updates on to the open chat', () => {
     expect(parseRealtimeEvent({ type: 'poll_updated', event_id: '4', chat_id: '1', data: { message_id: '9', poll: { version: 2 } } })).not.toBeNull();
   });

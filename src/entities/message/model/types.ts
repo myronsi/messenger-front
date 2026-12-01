@@ -145,7 +145,7 @@ export interface Message extends RichFields {
   sticker?: MessageSticker;
   delivery_error?: string;
   forwarded_from?: ForwardedFrom | null;
-  reactions?: ReactionInfo[];
+  reactions?: ReactionInfo[]; reaction_counts?: components['schemas']['ReactionCount'][] | null; view_count?: number | null;
   read_by: ReadReceiptInfo[];
   mentions?: EntityId[];
   mentions_all?: boolean;

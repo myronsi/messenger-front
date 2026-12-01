@@ -11,6 +11,7 @@ export const channels = {
     create: "Создать канал",
     created: "Канал создан",
     subscribers: { one: "{count} подписчик", few: "{count} подписчика", many: "{count} подписчиков", other: "{count} подписчика" },
+    views: { one: "{count} просмотр", few: "{count} просмотра", many: "{count} просмотров", other: "{count} просмотра" },
     subscribersTab: "Подписчики",
     noSubscribers: "Подписчики не найдены",
     showMore: "Показать ещё",

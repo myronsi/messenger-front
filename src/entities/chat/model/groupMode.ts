@@ -8,7 +8,7 @@ export const managesGroup = (role: string | null | undefined) => role === 'owner
 
 type CountWords = { one: string; few: string; many: string; other: string };
 
-export const countLabel = (words: CountWords, count: number, locale: string) => {
+export const countLabel = (words: CountWords, count: number, locale: string, shown = String(count)) => {
   const category = new Intl.PluralRules(locale).select(count);
-  return (category in words ? words[category as keyof CountWords] : words.other).replace('{count}', String(count));
+  return (category in words ? words[category as keyof CountWords] : words.other).replace('{count}', shown);
 };
