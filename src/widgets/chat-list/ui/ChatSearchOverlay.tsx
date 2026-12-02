@@ -5,6 +5,7 @@ import type { EntityId } from '@/shared/api/entityId';
 import type { AppLanguage } from '@/shared/lang/languages';
 import { DEFAULT_AVATAR } from '@/shared/base/ui';
 import { GlobalSearchPanel } from '@/features/global-search';
+import { requestCommentThread } from '@/features/channel-comments';
 import { BackToClose } from '@/shared/ui/BackToClose';
 import { resolveMediaUrl } from '@/shared/lib/resolveMediaUrl';
 import type { ChatsListComponentProps } from '../model/types';
@@ -53,7 +54,9 @@ const ChatSearchOverlay = ({
   };
 
   const openHit = (hit: GlobalSearchHit) => {
-    onJumpToMessage?.(hit.chatId, hit.message.id);
+    const root = hit.message.thread_root_id;
+    onJumpToMessage?.(hit.chatId, root ?? hit.message.id);
+    if (root) requestCommentThread(hit.chatId, root, hit.message.id, hit.message.parent_id ?? null);
     const chat = chats.find((candidate) => String(candidate.id) === hit.chatId);
     if (chat && String(chat.id) !== String(activeChatId)) onChatClick(chat);
     onClose();

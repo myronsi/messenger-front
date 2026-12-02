@@ -11,7 +11,7 @@ import { findPin, isPinnableMessage, requestPinChange, richCopyText, useGetPinne
 import { isConfirmedImport, requestImportAction, stickerSourceOf } from '@/entities/message';
 import { usePollMenuActions } from '../model/pollMenuActions';
 import { isPersistedId } from '@/shared/api/entityId';
-import ContextMenuComponent from '@/shared/ui/ContextMenuComponent';
+import ContextMenuComponent, { type MenuAction } from '@/shared/ui/ContextMenuComponent';
 import { makeStickerFrom } from '@/entities/sticker';
 import { isGoApi } from '@/shared/api/goSocket';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
@@ -40,6 +40,7 @@ interface ContextMenuProps {
   isDirect?: boolean;
   onForward?: (message: Message) => void;
   onReply?: (message: Message) => void;
+  messageActions?: (message: Message, closeMenu: () => void) => MenuAction[];
 }
 
 const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
@@ -62,6 +63,7 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
     isDirect = false,
     onForward,
     onReply,
+    messageActions,
   }, ref) => {
     const { translations } = useLanguage();
     const [deleteMessageForMe] = useDeleteMessageForMeMutation();
@@ -200,7 +202,7 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
           requestContentReport({ kind: 'message', chatId, messageId: message.id, name: message.sender });
         } : undefined}
         onMakeSticker={stickerSource && isGoApi() ? () => { closeMenu(); makeStickerFrom(stickerSource, fileContent?.file_name); } : undefined}
-        extraActions={pollActions}
+        extraActions={message && messageActions ? [...pollActions, ...messageActions(message, closeMenu)] : pollActions}
         audioActions={musicTrack ? {
           onPlayNext: () => { closeMenu(); queueNext(musicTrack, translations.audioPlayer.playingNext); },
           onAddToQueue: () => { closeMenu(); queueLast(musicTrack, translations.audioPlayer.addedToQueue); },

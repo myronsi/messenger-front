@@ -129,7 +129,11 @@ export const applyPostStats = (previous: Message[], items: PostStatsItem[]): Mes
     const stats = byId.get(String(message.id));
     if (!stats || message.is_deleted) return message;
     changed = true;
-    return { ...message, view_count: stats.view_count, reaction_counts: stats.reaction_counts };
+    return {
+      ...message, view_count: stats.view_count, reaction_counts: stats.reaction_counts,
+      ...(stats.comment_count === undefined ? {} : { comment_count: stats.comment_count }),
+      ...(stats.comments_enabled === undefined ? {} : { comments_enabled: stats.comments_enabled }),
+    };
   });
   return changed ? next : previous;
 };

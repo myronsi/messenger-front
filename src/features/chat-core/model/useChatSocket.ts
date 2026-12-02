@@ -1,6 +1,6 @@
 import { isPersistedId, type EntityId } from '@/shared/api/entityId';
 import { useEffect, useRef } from 'react';
-import { realtime, type SocketSender } from '@/shared/api/realtime';
+import { commentRootOf, realtime, type SocketSender } from '@/shared/api/realtime';
 import { goClientEvent, goServerEvent } from '@/shared/api/goSocket';
 import type { ChatTransport } from './types';
 import { parseServerEvent, type ServerEvent } from './socketEvents';
@@ -35,6 +35,7 @@ export const useChatSocket = (options: ChatSocketOptions) => {
         else latest.current.onOpened?.();
       },
       onEvent: frame => {
+        if (commentRootOf(frame)) return;
         const raw = goServerEvent(frame, chatId);
         const event = raw ? parseServerEvent(raw) : null;
         if (event) latest.current.onEvent(event, sender);

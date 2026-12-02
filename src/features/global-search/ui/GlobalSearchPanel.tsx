@@ -9,6 +9,7 @@ import { useRecentSearches } from '../model/recentSearches';
 import { SEARCH_TABS, TAB_KIND, sendersOf, toApiFilters, type SearchFilterState, type SearchTab } from '../model/searchFilters';
 import { SearchFilterChips } from './SearchFilterChips';
 import { SearchResults } from './SearchResults';
+import { DiscoverChannels } from './DiscoverChannels';
 import type { HitContext } from '../model/hitDisplay';
 
 const LOAD_MORE_EDGE = 240;
@@ -101,6 +102,10 @@ export const GlobalSearchPanel = (props: GlobalSearchPanelProps) => {
           translations={translations} language={language} />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4" onScroll={onScroll} data-testid="global-search-results">
+        {filterState.channels && tab === 'all' && (
+          <DiscoverChannels query={query} chats={chats} translations={translations} language={language}
+            onOpenChat={(chat) => { recent.remember(query); onOpenChat(chat); }} />
+        )}
         <SearchResults tab={tab} search={search} chats={chats} currentUsername={currentUsername} context={context}
           recent={recent.items} onPickRecent={setQuery} onClearRecent={recent.clear} onTab={setTab}
           onOpenChat={(chat) => { recent.remember(query); onOpenChat(chat); }}

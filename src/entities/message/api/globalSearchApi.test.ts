@@ -88,4 +88,14 @@ describe('server global search', () => {
     await searchMessagesRemote({ q: '', kind: 'visual', filters: {} });
     expect(client.GET.mock.calls[0][1].params.query).toEqual({ kind: 'visual', limit: 30 });
   });
+
+  it('keeps only channels and adds comments when asked', async () => {
+    client.GET.mockResolvedValue({ data: { items: [], next_cursor: null }, response: new Response(null, { status: 200 }) });
+    await searchMessagesRemote({ q: 'trip', filters: { channels: true, includeComments: true } });
+    expect(client.GET.mock.calls[0][1].params.query).toEqual({ q: 'trip', limit: 30, chat_kind: 'channel', include_comments: true });
+  });
+
+  it('does not search the device for channels, which it cannot tell apart', async () => {
+    expect(await searchMessagesLocal({ q: 'trip', filters: { channels: true } })).toEqual([]);
+  });
 });

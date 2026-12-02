@@ -5,6 +5,7 @@ import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { setSearchHighlight } from '@/shared/lib/searchHighlight';
 import { useIsMobile } from '@/shared/hooks/use-mobile';
 import { useSearchChatMessagesQuery } from '../api/messageApi';
+import type { ChatSearchResult } from '../model/types';
 import { ChatSearchResultsList } from './ChatSearchResultsList';
 
 const DEBOUNCE_MS = 250;
@@ -13,9 +14,13 @@ interface ChatHeaderSearchProps {
   chatId: EntityId;
   onClose: () => void;
   onJumpToMessage: (messageId: EntityId) => void;
+  channel?: boolean;
+  onOpenComment?: (comment: ChatSearchResult) => void;
 }
 
-const ChatHeaderSearch: React.FC<ChatHeaderSearchProps> = ({ chatId, onClose, onJumpToMessage }) => {
+type ChannelScope = 'posts' | 'comments';
+
+const ChatHeaderSearch: React.FC<ChatHeaderSearchProps> = ({ chatId, onClose, onJumpToMessage, channel = false, onOpenComment }) => {
   const { translations } = useLanguage();
   const [query, setQuery] = useState('');
   const [searched, setSearched] = useState('');
@@ -23,11 +28,19 @@ const ChatHeaderSearch: React.FC<ChatHeaderSearchProps> = ({ chatId, onClose, on
   const [showList, setShowList] = useState(false);
   const isMobile = useIsMobile();
   const inputRef = useRef<HTMLInputElement>(null);
-  const jumpRef = useRef(onJumpToMessage);
-  jumpRef.current = onJumpToMessage;
-  const { currentData, isFetching, error } = useSearchChatMessagesQuery({ chatId, query: searched }, { skip: !isPersistedId(chatId) || !searched });
+  const [scope, setScope] = useState<ChannelScope>('posts');
+  const jumpRef = useRef<(result: ChatSearchResult) => void>(() => undefined);
+  jumpRef.current = (result: ChatSearchResult) => {
+    if (result.thread_root_id && onOpenComment) onOpenComment(result);
+    else onJumpToMessage(result.id);
+  };
+  const { currentData, isFetching, error } = useSearchChatMessagesQuery(
+    { chatId, query: searched, ...(channel ? { scope } : {}) }, { skip: !isPersistedId(chatId) || !searched },
+  );
   const results = searched ? currentData?.results ?? [] : [];
   const total = results.length;
+  const resultsRef = useRef(results);
+  resultsRef.current = results;
 
   useEffect(() => { inputRef.current?.focus({ preventScroll: true }); }, []);
   useEffect(() => () => setSearchHighlight(''), []);
@@ -38,17 +51,18 @@ const ChatHeaderSearch: React.FC<ChatHeaderSearchProps> = ({ chatId, onClose, on
   useEffect(() => {
     setSearchHighlight(searched);
     setIndex(0);
-  }, [searched]);
-  const first = results[0]?.id;
+  }, [searched, scope]);
+  const firstId = results[0]?.id;
   useEffect(() => {
-    if (first === undefined) return;
+    const first = resultsRef.current[0];
+    if (firstId === undefined || !first) return;
     setIndex(0);
     jumpRef.current(first);
-  }, [first, searched]);
+  }, [firstId, searched, scope]);
 
   const select = (next: number) => {
     setIndex(next);
-    jumpRef.current(results[next].id);
+    jumpRef.current(results[next]);
   };
 
   const go = (step: 1 | -1) => {
@@ -61,7 +75,16 @@ const ChatHeaderSearch: React.FC<ChatHeaderSearchProps> = ({ chatId, onClose, on
     : total ? `${index + 1} / ${total}` : isFetching ? '' : translations.noSearchResults || 'No results';
   const navButton = 'motion-press shrink-0 rounded-full p-2 transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-30';
 
+  const scopeButton = (value: ChannelScope, label: string) => (
+    <button type="button" role="radio" aria-checked={scope === value} data-testid={`chat-search-scope-${value}`} onClick={() => { setScope(value); inputRef.current?.focus({ preventScroll: true }); }}
+      className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+        scope === value ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:bg-accent'}`}>
+      {label}
+    </button>
+  );
+
   return (
+    <>
     <div data-testid="chat-header-search" className="motion-panel-in relative z-[60] flex h-[72px] shrink-0 items-center gap-1 border-b border-border bg-background px-4 sm:px-6">
       {showList && total > 0 && (
         <ChatSearchResultsList results={results} query={searched} activeIndex={index}
@@ -98,6 +121,14 @@ const ChatHeaderSearch: React.FC<ChatHeaderSearchProps> = ({ chatId, onClose, on
         <X className="h-5 w-5" />
       </button>
     </div>
+    {channel && (
+      <div role="radiogroup" aria-label={translations.channelComments.search.scope} data-testid="chat-search-scope"
+        className="motion-panel-in relative z-[59] flex shrink-0 items-center gap-2 border-b border-border bg-background px-4 py-2 sm:px-6">
+        {scopeButton('posts', translations.channelComments.search.posts)}
+        {scopeButton('comments', translations.channelComments.search.comments)}
+      </div>
+    )}
+    </>
   );
 };
 

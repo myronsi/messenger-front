@@ -43,3 +43,10 @@ export interface GroupChangeFields {
   new_name?: string;
   avatar_removed?: boolean;
 }
+
+export interface CommentFields {
+  thread_root_id?: EntityId | null;
+  parent_id?: EntityId | null;
+  comment_count?: number | null;
+  comments_enabled?: boolean | null;
+}

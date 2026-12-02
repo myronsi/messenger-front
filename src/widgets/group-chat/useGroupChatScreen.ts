@@ -113,7 +113,7 @@ export const useGroupChatScreen = ({
   return {
     chatId, username, token, translations, onBack, firstUnreadMessageId,
     currentUserId, groupDetails, currentGroupAvatar, currentGroupName, getAvatarSrc,
-    messages: visibleMessages, wsRef: transport.wsRef, isOwnMessage, canDeleteMessage, getFormattedDateLabel, getMessageTime,
+    messages: visibleMessages, setMessages, wsRef: transport.wsRef, isOwnMessage, canDeleteMessage, getFormattedDateLabel, getMessageTime,
     loadOlderMessages: history.loadOlderMessages,
     hasMoreMessages: history.hasMoreMessages,
     isLoadingOlderMessages: history.isLoadingOlderMessages,

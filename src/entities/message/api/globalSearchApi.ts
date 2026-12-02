@@ -18,6 +18,8 @@ export interface GlobalSearchFilters {
   type?: GlobalSearchType;
   from?: string;
   to?: string;
+  channels?: boolean;
+  includeComments?: boolean;
 }
 
 export interface GlobalSearchHit {
@@ -78,6 +80,7 @@ export const globalSearchFilter = (kind: GlobalSearchKind | undefined, filters: 
 };
 
 export const searchMessagesLocal = async ({ q, kind, filters, limit = 100 }: GlobalSearchArgs): Promise<GlobalSearchHit[] | null> => {
+  if (filters.channels) return [];
   const db = await getOfflineDb();
   if (!db) return null;
   const accept = globalSearchFilter(kind, filters);
@@ -93,6 +96,7 @@ export const searchMessagesRemote = ({ q, kind, filters, after, limit = 30 }: Gl
       ...(q ? { q } : {}), ...(kind ? { kind } : {}), ...(filters.chatId ? { chat_id: filters.chatId } : {}),
       ...(filters.senderId ? { sender_id: filters.senderId } : {}), ...(filters.type ? { type: filters.type } : {}),
       ...(filters.from ? { from: filters.from } : {}), ...(filters.to ? { to: filters.to } : {}), limit, ...(after ? { after } : {}),
+      ...(filters.channels ? { chat_kind: 'channel' as const } : {}), ...(filters.includeComments ? { include_comments: true } : {}),
     } },
     signal,
   });

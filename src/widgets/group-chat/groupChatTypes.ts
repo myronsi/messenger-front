@@ -33,6 +33,7 @@ export interface GroupChatViewModel {
   chatId: EntityId;
   username: string;
   messages: Message[];
+  setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
   onBack: () => void;
   openGroupProfile: () => void;
   currentGroupAvatar: string;

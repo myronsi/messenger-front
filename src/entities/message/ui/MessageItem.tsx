@@ -17,6 +17,7 @@ import ReactionList from './ReactionList';
 import MessageContent from './MessageContent';
 import ForwardedLabel from './ForwardedLabel';
 import MessageTime from './MessageTime';
+import { PostCommentsSlot } from './PostCommentsButton';
 import type { FileTypeConfig } from '@/shared/contexts/fileTypesConfig';
 import { resolveMediaUrl } from '@/shared/lib/resolveMediaUrl';
 import { prefersReducedMotion } from '../model/messageDeletion';
@@ -106,8 +107,7 @@ const MessageItem: React.FC<MessageItemProps> = ({
   }, [message.is_deleting, messageId, messageRefs]);
   const isOutgoingSend = isMine && (!isPersistedId(message.id) || !!message.client_temp_id);
   const isUploadingMessage = isMine && message.upload_status === 'uploading';
-  const channelCounts = message.reaction_counts ?? null;
-  const hasReactions = !!message.reactions?.length || !!channelCounts?.length;
+  const channelCounts = message.reaction_counts ?? null, hasReactions = !!message.reactions?.length || !!channelCounts?.length;
   const showDateSeparator = !prevMessage || (
     isValidTimestamp(message.timestamp) &&
     isValidTimestamp(prevMessage.timestamp) &&
@@ -286,6 +286,7 @@ const MessageItem: React.FC<MessageItemProps> = ({
                 </div>
               )}
             </div>
+            <PostCommentsSlot message={message} isMine={isMine} translations={translations} selecting={!!onToggleSelect} />
             {message.is_deleting && !reducedMotion && <PopRing isMine={isMine} />}
           </div>
         </div>

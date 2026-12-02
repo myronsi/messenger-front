@@ -10,17 +10,20 @@ vi.mock('@/shared/lib/searchHighlight', async (importOriginal) => ({
 vi.mock('@/shared/hooks/use-mobile', () => ({ useIsMobile: () => mobile.value }));
 const mobile = vi.hoisted(() => ({ value: false }));
 vi.mock('@/shared/contexts/LanguageContext', () => ({
-  useLanguage: () => ({ translations: { close: 'Close', olderSearchResult: 'Older match', newerSearchResult: 'Newer match', noSearchResults: 'No results', searchResultsList: 'Results list' }, language: 'en' }),
+  useLanguage: () => ({ translations: { close: 'Close', olderSearchResult: 'Older match', newerSearchResult: 'Newer match', noSearchResults: 'No results', searchResultsList: 'Results list',
+    channelComments: { search: { posts: 'Posts', comments: 'Comments', scope: 'Search in' } } }, language: 'en' }),
 }));
 const results = [
   { id: '9', sender: 'Bob', content: 'old news', timestamp: '2026-11-10T09:30:00Z', type: 'message' },
   { id: '4', sender: 'Ann', content: 'very old', timestamp: '2026-11-09T08:00:00Z', type: 'message' },
 ];
 const served = { results };
+const commentHits = [{ id: '70', sender: 'Cat', content: 'old comment', timestamp: 't', type: 'message', thread_root_id: '9', parent_id: '60' }];
 vi.mock('../api/messageApi', () => ({
   useSearchChatMessagesQuery: (args: { chatId: string; query: string }, options: { skip: boolean }) => {
     search(args, options);
-    return { currentData: options.skip ? undefined : { results: args.query === 'zzz' ? [] : served.results }, isFetching: false, error: undefined };
+    const found = args.query === 'zzz' ? [] : (args as { scope?: string }).scope === 'comments' ? commentHits : served.results;
+    return { currentData: options.skip ? undefined : { results: found }, isFetching: false, error: undefined };
   },
 }));
 
@@ -113,5 +116,24 @@ describe('ChatHeaderSearch', () => {
     fireEvent.click(screen.getByText('Ann'));
     expect(screen.queryByTestId('chat-search-results')).not.toBeInTheDocument();
     mobile.value = false;
+  });
+
+  it('switches between posts and comments in a channel and opens a comment hit in its thread', () => {
+    const onJump = vi.fn();
+    const onOpenComment = vi.fn();
+    render(<ChatHeaderSearch chatId="31" onClose={vi.fn()} onJumpToMessage={onJump} channel onOpenComment={onOpenComment} />);
+    type('old');
+    expect(search).toHaveBeenLastCalledWith({ chatId: '31', query: 'old', scope: 'posts' }, { skip: false });
+    expect(onJump).toHaveBeenLastCalledWith('9');
+    fireEvent.click(screen.getByRole('radio', { name: 'Comments' }));
+    expect(search).toHaveBeenLastCalledWith({ chatId: '31', query: 'old', scope: 'comments' }, { skip: false });
+    expect(onOpenComment).toHaveBeenLastCalledWith(commentHits[0]);
+    expect(screen.getByPlaceholderText('Search in chat')).toHaveFocus();
+    expect(screen.getByRole('radio', { name: 'Comments' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('shows no scope switch outside channels', () => {
+    render(<ChatHeaderSearch chatId="31" onClose={vi.fn()} onJumpToMessage={vi.fn()} />);
+    expect(screen.queryByTestId('chat-search-scope')).not.toBeInTheDocument();
   });
 });

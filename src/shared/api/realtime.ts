@@ -18,6 +18,10 @@ const eventTypes = new Set(['ack', 'approval_request_created', 'call_keys', 'cal
   'delete', 'edit', 'error', 'group_created', 'group_updated', 'hello', 'history_cleared', 'message', 'pin_update', 'poll_updated', 'post_stats', 'presence',
   'reaction_add', 'reaction_remove', 'read', 'security_notice', 'security_alert', 'recovery_request', 'typing', 'user_updated', 'attachment_updated', 'account_status', 'report_outcome',
   'import_update', 'import_sender_update', 'client_settings_updated', 'wallpaper_updated', 'playlists_updated']);
+export const commentRootOf = (frame: ServerEvent): string | null => {
+  if (frame.type !== 'message' && frame.type !== 'edit') return null;
+  return frame.data.message.thread_root_id ?? null;
+};
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 export const parseRealtimeEvent = (raw: unknown): ServerEvent | null => {

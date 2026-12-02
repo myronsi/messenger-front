@@ -96,6 +96,12 @@ export const groupSharingApi = messengerApi.injectEndpoints({
       })).items),
       keepUnusedDataFor: 30,
     }),
+    discoverChannels: builder.query<GroupPreview[], string>({
+      queryFn: (q, { signal }) => apiTask(async () => contractData(await apiClient.GET('/public-groups', {
+        params: { query: { mode: 'channel', limit: 20, ...(q ? { q } : {}) } }, signal,
+      })).items),
+      keepUnusedDataFor: 60,
+    }),
     joinGroup: builder.mutation<JoinedChat, { token?: string; name?: string }>({
       queryFn: ({ token, name }, { signal }) => apiTask(async () => contractData(token
         ? await apiClient.POST('/invites/{token}/join', { params: { path: { token } }, signal })
@@ -116,5 +122,5 @@ export const {
   useGetInviteLinksQuery, useCreateInviteLinkMutation, useRevokeInviteLinkMutation,
   useGetPublicNameAvailabilityQuery, useSetGroupPublicNameMutation, useClearGroupPublicNameMutation,
   useGetGroupBansQuery, useUnbanGroupUserMutation,
-  useGetInviteQuery, useGetPublicGroupQuery, useSearchPublicGroupsQuery, useJoinGroupMutation, useLazyGetUnreadMentionsQuery,
+  useGetInviteQuery, useGetPublicGroupQuery, useSearchPublicGroupsQuery, useDiscoverChannelsQuery, useJoinGroupMutation, useLazyGetUnreadMentionsQuery,
 } = groupSharingApi;

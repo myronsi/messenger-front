@@ -2084,9 +2084,70 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Search messages in a chat */
+        /**
+         * Search messages in a chat
+         * @description In a channel the search covers posts and comments; `in` narrows it. Comment hits carry `thread_root_id`.
+         */
         get: operations["searchMessages"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chats/{chat_id}/messages/{message_id}/comments": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+                message_id: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Comments of a channel post, or replies of a top-level comment
+         * @description For a post: its top-level comments. For a top-level comment: its replies. Items are ordered oldest to newest;
+         *     `after` pages forward (send `after=1` to start at the first comment), `before` backward, `around` opens at a
+         *     comment. Without a cursor the newest comments are returned. Every member of the channel may read them.
+         */
+        get: operations["listComments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chats/{chat_id}/messages/{message_id}/comments-enabled": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+                message_id: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn comments on or off for one channel post
+         * @description Owner and admins only. Existing comments stay readable.
+         */
+        put: operations["setPostComments"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3232,6 +3293,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/groups/{chat_id}/comment-bans": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Subscribers who may not comment in the channel
+         * @description Owner, admins and moderators only. Newest first.
+         */
+        get: operations["listCommentBans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/groups/{chat_id}/comment-bans/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Stop a subscriber from commenting
+         * @description Owner, admins and moderators only. The subscriber keeps reading the channel. Idempotent.
+         */
+        put: operations["banCommenter"];
+        post?: never;
+        /**
+         * Let a subscriber comment again
+         * @description Owner, admins and moderators only. Idempotent.
+         */
+        delete: operations["unbanCommenter"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/groups/{chat_id}/comment-notifications": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Get a push for every new comment on your own posts
+         * @description Off by default. Without it you get pushes only for replies to your comments and for mentions. Only useful
+         *     for the owner and admins, who post.
+         */
+        put: operations["setCommentNotifications"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/invites/{token}": {
         parameters: {
             query?: never;
@@ -3302,7 +3450,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Search public groups by public name or group name */
+        /**
+         * Search public groups by public name or group name
+         * @description Send `q`, `mode` or both. `mode=channel` without `q` lists every public channel, for "Discover".
+         */
         get: operations["searchPublicGroups"];
         put?: never;
         post?: never;
@@ -6526,6 +6677,17 @@ export interface components {
              *     author's own reads do not count. `post_stats` events update it.
              */
             view_count?: number | null;
+            /** @description Set on a comment of a channel post (the post it belongs to); `null` for posts and other messages. */
+            thread_root_id?: components["schemas"]["Id"] | null;
+            /** @description Set on a reply inside a comment thread (the top-level comment it hangs under); `null` otherwise. */
+            parent_id?: components["schemas"]["Id"] | null;
+            /**
+             * @description Channel posts: all comments and replies. Top-level comments: their replies. `null` elsewhere. `post_stats`
+             *     events update it.
+             */
+            comment_count?: number | null;
+            /** @description Channel posts only (`null` elsewhere) - whether new comments are accepted on this post. */
+            comments_enabled?: boolean | null;
             read_by: components["schemas"]["ReadReceipt"][];
             /** @description When the message was sent; for an imported message, when it was sent in the other messenger. */
             created_at: components["schemas"]["Timestamp"];
@@ -6772,6 +6934,13 @@ export interface components {
             attachment_id?: components["schemas"]["AttachmentRef"] | null;
             /** @description Ordered IDs of two to ten image or video uploads for one file message. */
             attachment_ids?: components["schemas"]["AttachmentRef"][];
+            /**
+             * @description Sends a comment on this channel post instead of a post. Every subscriber may comment unless comments are
+             *     off for the channel or the post (`403`), the caller is banned from commenting (`403`), or slow mode holds
+             *     (`429`). `reply_to` may name another comment of the same post: the comment is then a reply, listed under
+             *     that comment's top-level comment. Polls cannot be comments.
+             */
+            thread_root_id?: components["schemas"]["Id"];
             reply_to?: components["schemas"]["Id"] | null;
             /**
              * @description Drawings on images of a `file` message, at most one per image. Each `attachment_id` must be one of the
@@ -7049,6 +7218,11 @@ export interface components {
         Group: {
             id: components["schemas"]["Id"];
             group_mode: components["schemas"]["GroupMode"];
+            /** @description Channels only - whether subscribers may comment on posts. */
+            comments_enabled?: boolean;
+            comment_slow_mode?: components["schemas"]["CommentSlowMode"];
+            /** @description Channels only - whether the caller gets a push for every new comment on their own posts. */
+            notify_comments?: boolean;
             /** @description Everyone in the group, the owner included (the subscribers of a channel). */
             member_count: number;
             name: string;
@@ -7074,6 +7248,27 @@ export interface components {
         UpdateGroupRequest: {
             name?: string;
             description?: string | null;
+            /** @description Channels only - whether subscribers may comment on posts. */
+            comments_enabled?: boolean;
+            comment_slow_mode?: components["schemas"]["CommentSlowMode"];
+        };
+        /**
+         * @description Channels only - seconds a subscriber waits between two comments; 0 is off. Owner, admins and moderators are exempt.
+         * @enum {integer}
+         */
+        CommentSlowMode: 0 | 10 | 30 | 60 | 300 | 900 | 3600;
+        /**
+         * @description Inside a channel - `all` (posts and comments, the default), `posts` or `comments`.
+         * @enum {string}
+         */
+        MessageSearchScope: "all" | "posts" | "comments";
+        /**
+         * @description `channel` keeps only subscribed channels.
+         * @enum {string}
+         */
+        SearchChatKind: "channel";
+        CommentsEnabledRequest: {
+            enabled: boolean;
         };
         AddParticipantRequest: {
             user_id: components["schemas"]["Id"];
@@ -10809,6 +11004,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
             426: components["responses"]["ClientOutdated"];
         };
     };
@@ -10967,6 +11163,7 @@ export interface operations {
         parameters: {
             query: {
                 q: string;
+                in?: components["schemas"]["MessageSearchScope"];
                 /** @description Page size */
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque `next_cursor` of the previous page */
@@ -11000,6 +11197,81 @@ export interface operations {
             422: components["responses"]["ValidationFailed"];
             426: components["responses"]["ClientOutdated"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listComments: {
+        parameters: {
+            query?: {
+                /** @description Page size */
+                limit?: components["parameters"]["Limit"];
+                before?: components["schemas"]["Id"];
+                after?: components["schemas"]["Id"];
+                around?: components["schemas"]["Id"];
+            };
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+                message_id: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of comments */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            426: components["responses"]["ClientOutdated"];
+        };
+    };
+    setPostComments: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+                message_id: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentsEnabledRequest"];
+            };
+        };
+        responses: {
+            /** @description Changed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            426: components["responses"]["ClientOutdated"];
         };
     };
     listChatMedia: {
@@ -11787,6 +12059,10 @@ export interface operations {
             query?: {
                 /** @description Words to find; optional with `kind` */
                 q?: string;
+                /** @description `channel` keeps only posts of subscribed channels. */
+                chat_kind?: components["schemas"]["SearchChatKind"];
+                /** @description Also search the comments of channel posts. Off by default. */
+                include_comments?: boolean;
                 /** @description Only messages with this kind of attachment, or with a web link (`link`) */
                 kind?: components["schemas"]["MediaKind"];
                 /** @description Only this chat */
@@ -12860,6 +13136,139 @@ export interface operations {
             426: components["responses"]["ClientOutdated"];
         };
     };
+    listCommentBans: {
+        parameters: {
+            query?: {
+                /** @description Page size */
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque `next_cursor` of the previous page */
+                after?: components["parameters"]["After"];
+            };
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of comment bans */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupBanPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["ClientOutdated"];
+        };
+    };
+    banCommenter: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Banned from commenting */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["ClientOutdated"];
+        };
+    };
+    unbanCommenter: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lifted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["ClientOutdated"];
+        };
+    };
+    setCommentNotifications: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentsEnabledRequest"];
+            };
+        };
+        responses: {
+            /** @description Changed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
+            426: components["responses"]["ClientOutdated"];
+        };
+    };
     getInvite: {
         parameters: {
             query?: never;
@@ -12928,8 +13337,9 @@ export interface operations {
     };
     searchPublicGroups: {
         parameters: {
-            query: {
-                q: string;
+            query?: {
+                q?: string;
+                mode?: components["schemas"]["GroupMode"];
                 /** @description Page size */
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque `next_cursor` of the previous page */

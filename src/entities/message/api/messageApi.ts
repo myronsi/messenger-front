@@ -111,10 +111,10 @@ export const messageApi = messengerApi.injectEndpoints({
       providesTags: (result, error, chatId) => [{ type: 'Message', id: `${chatId}-files` }],
     }),
 
-    searchChatMessages: builder.query<ChatSearchResponse, { chatId: EntityId; query: string }>({
-      queryFn: async ({ chatId, query }, _api, _extra, baseQuery) => {
-        const result = await baseQuery(`/messages/search/${chatId}?q=${encodeURIComponent(query)}`);
-        if (isUnreachable(result.error)) {
+    searchChatMessages: builder.query<ChatSearchResponse, { chatId: EntityId; query: string; scope?: 'posts' | 'comments' }>({
+      queryFn: async ({ chatId, query, scope }, _api, _extra, baseQuery) => {
+        const result = await baseQuery(`/messages/search/${chatId}?q=${encodeURIComponent(query)}${scope ? `&in=${scope}` : ''}`);
+        if (isUnreachable(result.error) && scope !== 'comments') {
           const local = await localSearch(chatId, query).catch(() => null);
           if (local) return { data: local };
         }

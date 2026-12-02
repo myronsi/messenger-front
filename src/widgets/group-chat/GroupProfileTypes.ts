@@ -52,6 +52,9 @@ export interface GroupDetails {
   public_name?: string | null;
   group_mode: GroupMode;
   member_count: number;
+  comments_enabled?: boolean;
+  comment_slow_mode?: number;
+  notify_comments?: boolean;
 }
 
 export type GroupProfileConfirmState = {
