@@ -138,6 +138,8 @@ export interface PostStatsItem {
   message_id: EntityId;
   view_count: number;
   reaction_counts: ReactionCountInfo[];
+  comment_count?: number;
+  comments_enabled?: boolean;
 }
 
 export interface PostStatsEvent {

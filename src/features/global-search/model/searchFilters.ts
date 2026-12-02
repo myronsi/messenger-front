@@ -21,6 +21,8 @@ export interface SearchFilterState {
   type?: GlobalSearchType;
   fromDate?: string;
   toDate?: string;
+  channels?: boolean;
+  comments?: boolean;
 }
 
 const startOfDay = (day: string) => {
@@ -33,6 +35,8 @@ export const toApiFilters = (state: SearchFilterState): GlobalSearchFilters => {
   if (state.chat) filters.chatId = state.chat.id;
   if (state.sender) filters.senderId = state.sender.id;
   if (state.type) filters.type = state.type;
+  if (state.channels) filters.channels = true;
+  if (state.comments) filters.includeComments = true;
   if (state.fromDate) filters.from = startOfDay(state.fromDate).toISOString();
   if (state.toDate) {
     const end = startOfDay(state.toDate);

@@ -9,11 +9,11 @@ export { isAudioAttachment, isVisualMediaMessage, isVoiceAttachment } from './mo
 export * from './api/messageApi';
 export * from './api/unsentApi';
 export * from './model/messageRemoval'; export { ChatGalleryContext } from './model/chatGallery'; export { requestMediaForward, useMediaForwardRequest } from './model/mediaForward'; export { stickerSourceOf } from './model/stickerSource'; export { useChatGalleryEntries } from './model/useChatGalleryEntries';
-export * from './model/messageListScrollUtils';
+export * from './model/messageListScrollUtils'; export * from './model/richExports';
 export { default as MessageItem } from './ui/MessageItem';
 export * from './ui/profilePanels';
 export { ProfileFilesPanel } from './ui/ProfileFilesPanel'; export { ProfileLinksPanel } from './ui/ProfileLinksPanel';
-export * from './model/richExports';
+export { PostCommentsContext, showsCommentsButton, type PostCommentsHandlers } from './model/postComments';
 export { useGetChatLinksQuery, linkItem, type ChatLinkItem } from './api/chatLinksApi';
 export { default as ChatHeaderSearch } from './ui/ChatHeaderSearch';
 export { analyzeAudio, createAudioContext, formatAudioTime } from './model/audioMessageHelpers';

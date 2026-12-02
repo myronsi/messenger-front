@@ -2,7 +2,7 @@ import type { EntityId } from '@/shared/api/entityId';
 import type { Drawing } from '@/shared/ui/drawing';
 import type { components } from '@/shared/api/generated/schema';
 import type { ImportSummaryInfo, MessageImportInfo } from './importTypes';
-import type { GroupChangeFields, RichFields } from './richTypes';
+import type { CommentFields, GroupChangeFields, RichFields } from './richTypes';
 
 export interface AudioMetadata {
   duration?: number;
@@ -116,7 +116,7 @@ export interface ModerationRemovalReason {
   text: string;
 }
 
-export interface Message extends RichFields {
+export interface Message extends RichFields, CommentFields {
   id: EntityId;
   client_temp_id?: EntityId | null;
   server_kept?: boolean;
@@ -219,7 +219,7 @@ export interface ChatFilesResponse {
   files: ChatFile[];
 }
 
-export interface ChatSearchResult {
+export interface ChatSearchResult extends Pick<CommentFields, 'thread_root_id' | 'parent_id'> {
   id: EntityId;
   sender_id?: EntityId;
   sender: string;

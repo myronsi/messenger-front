@@ -23,6 +23,14 @@ interface SearchFilterChipsProps {
 
 type ChipName = 'chat' | 'sender' | 'type' | 'date';
 
+const ToggleChip = ({ name, label, active, onToggle }: { name: string; label: string; active: boolean; onToggle: () => void }) => (
+  <button type="button" aria-pressed={active} data-testid={`global-search-filter-${name}`} onClick={onToggle}
+    className={`flex shrink-0 items-center rounded-full border px-3 py-1 text-sm ${
+      active ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'}`}>
+    {label}
+  </button>
+);
+
 const optionClass = 'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground';
 
 interface ChipProps {
@@ -94,8 +102,14 @@ export const SearchFilterChips = ({ value, onChange, chats, senders, currentUser
   const dateLabel = [value.fromDate, value.toDate].map((day) => (day ? formatDateOnly(`${day}T12:00:00`, language) : '…')).join(' – ');
   const shared = { setOpen, clearLabel: t.clear };
 
+  const ct = translations.channelComments.discover;
+
   return (
     <div className="flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
+      <ToggleChip name="channels" label={ct.channels} active={!!value.channels}
+        onToggle={() => onChange({ ...value, channels: !value.channels || undefined })} />
+      <ToggleChip name="comments" label={ct.includeComments} active={!!value.comments}
+        onToggle={() => onChange({ ...value, comments: !value.comments || undefined })} />
       <Chip {...shared} name="chat" label={t.inChat} active={value.chat?.name ?? ''} open={open === 'chat'}
         onClear={() => onChange({ ...value, chat: undefined })}>
         <input value={chatQuery} onChange={(event) => setChatQuery(event.target.value)} placeholder={t.searchChats} autoComplete="off"

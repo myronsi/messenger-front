@@ -1,5 +1,5 @@
 import { useChatCovered } from '@/shared/contexts/ChatCoveredContext';
-import { realtime } from '@/shared/api/realtime';
+import { commentRootOf, realtime } from '@/shared/api/realtime';
 import { endSession } from '@/shared/auth/session';
 import { startNotifications, setNotificationLive } from '@/shared/lib/notifications/runtime';
 import { notifyMessageFrame } from '@/shared/lib/notifications/frames';
@@ -92,6 +92,7 @@ export function useChatListWebSocket(params: UseChatListWebSocketParams) {
           endSession(); window.location.assign('/login'); return;
         }
         applyTypingFrame(frame);
+        if (commentRootOf(frame)) return;
         requestChats.observe(frame);
         if (!requestChats.isRequest(frame, chatsByIdRef.current)) notifyMessageFrame(frame, activeChatIdRef.current);
         if (GO_CHAT_LIST_EVENTS.includes(frame.type) && !applyChatListEvent(frame, {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RealtimeClient, parseRealtimeEvent } from './realtime';
+import { RealtimeClient, commentRootOf, parseRealtimeEvent } from './realtime';
 
 class Socket {
   readyState: number = WebSocket.CONNECTING;
@@ -144,5 +144,19 @@ describe('one user realtime connection', () => {
 
   it('passes poll updates on to the open chat', () => {
     expect(parseRealtimeEvent({ type: 'poll_updated', event_id: '4', chat_id: '1', data: { message_id: '9', poll: { version: 2 } } })).not.toBeNull();
+  });
+});
+
+describe('commentRootOf', () => {
+  const frame = (type: string, message: Record<string, unknown>) => parseRealtimeEvent({ type, chat_id: '42', data: { message: { id: '7', reactions: [], ...message } } })!;
+
+  it('names the post of a new or edited comment', () => {
+    expect(commentRootOf(frame('message', { thread_root_id: '100' }))).toBe('100');
+    expect(commentRootOf(frame('edit', { thread_root_id: '100' }))).toBe('100');
+  });
+
+  it('is null for posts and other events', () => {
+    expect(commentRootOf(frame('message', { thread_root_id: null }))).toBeNull();
+    expect(commentRootOf(parseRealtimeEvent({ type: 'delete', chat_id: '42', data: { message_id: '7' } })!)).toBeNull();
   });
 });

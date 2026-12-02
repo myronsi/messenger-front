@@ -240,7 +240,8 @@ const GroupProfileDialog: React.FC<GroupProfileDialogProps> = (model) => {
         onBack={() => setIsRoleHistoryOpen(false)} closing={roleHistoryPage.closing} />
     ) : sharingPage.mounted ? (
       <GroupSharingPage view={sharingView ?? lastSharingView} chatId={chatId} groupName={currentGroupName}
-        publicName={groupDetails?.public_name ?? null} onBack={() => setSharingView(null)} closing={sharingPage.closing} />
+        publicName={groupDetails?.public_name ?? null} role={groupDetails?.current_user_role}
+        onBack={() => setSharingView(null)} closing={sharingPage.closing} />
     ) : null}
   />;
 

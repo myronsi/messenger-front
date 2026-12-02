@@ -140,6 +140,9 @@ export interface RawGroupDetails {
   public_name?: string | null;
   group_mode?: GroupMode;
   member_count?: number;
+  comments_enabled?: boolean;
+  comment_slow_mode?: components['schemas']['CommentSlowMode'];
+  notify_comments?: boolean;
 }
 export interface GroupRoleLogUser { id: EntityId; username: string; display_name: string }
 export interface GroupRoleEvent { id: EntityId; actor: GroupRoleLogUser | null; target: GroupRoleLogUser; role: GroupRole; created_at: string }

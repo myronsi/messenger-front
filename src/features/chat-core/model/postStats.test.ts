@@ -22,6 +22,16 @@ describe('applyPostStats', () => {
     expect(applyPostStats(before, [{ message_id: '99', view_count: 1, reaction_counts: [] }])).toBe(before);
   });
 
+  it('takes comment counts and the per-post comment switch when they are sent', () => {
+    const before = [post('10', { comment_count: 2, comments_enabled: true }), post('11', { comment_count: 4, comments_enabled: true })];
+    const next = applyPostStats(before, [
+      { message_id: '10', view_count: 1, reaction_counts: [], comment_count: 7, comments_enabled: false },
+      { message_id: '11', view_count: 2, reaction_counts: [] },
+    ]);
+    expect(next[0]).toMatchObject({ comment_count: 7, comments_enabled: false });
+    expect(next[1]).toMatchObject({ comment_count: 4, comments_enabled: true });
+  });
+
   it('leaves deleted posts alone', () => {
     const before = [post('10', { is_deleted: true, view_count: null, reaction_counts: null })];
     expect(applyPostStats(before, [{ message_id: '10', view_count: 4, reaction_counts: [] }])).toBe(before);

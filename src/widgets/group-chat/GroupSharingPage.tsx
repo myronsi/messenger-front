@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Ban, Globe, Link2 } from 'lucide-react';
+import { Ban, Globe, Link2, MessageCircle } from 'lucide-react';
 import type { EntityId } from '@/shared/api/entityId';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import {
@@ -8,19 +8,21 @@ import {
 import { PageBackHeader } from '@/shared/ui/PageBackHeader';
 import { windowSlide } from '@/shared/ui/windowMotion';
 import { GroupBansPanel, InviteLinksPanel, PublicNamePanel } from '@/features/sharing';
+import { ChannelCommentSettings, type CommentRole } from '@/features/channel-comments';
 
-export type GroupSharingView = 'invites' | 'public' | 'bans';
+export type GroupSharingView = 'invites' | 'public' | 'bans' | 'comments';
 
 interface Props {
   view: GroupSharingView;
   chatId: EntityId;
   groupName: string;
   publicName: string | null;
+  role?: CommentRole;
   onBack: () => void;
   closing?: boolean;
 }
 
-const GroupSharingPage: React.FC<Props> = ({ view, chatId, groupName, publicName, onBack, closing = false }) => {
+const GroupSharingPage: React.FC<Props> = ({ view, chatId, groupName, publicName, role, onBack, closing = false }) => {
   const { translations } = useLanguage();
   const t = translations.sharing;
   const backButton = useRef<HTMLButtonElement>(null);
@@ -30,8 +32,8 @@ const GroupSharingPage: React.FC<Props> = ({ view, chatId, groupName, publicName
     const frame = window.requestAnimationFrame(() => setEntered(true));
     return () => window.cancelAnimationFrame(frame);
   }, []);
-  const title = { invites: t.inviteLinks, public: t.publicGroup, bans: t.removedMembers }[view];
-  const Icon = { invites: Link2, public: Globe, bans: Ban }[view];
+  const title = { invites: t.inviteLinks, public: t.publicGroup, bans: t.removedMembers, comments: translations.channelComments.settings.title }[view];
+  const Icon = { invites: Link2, public: Globe, bans: Ban, comments: MessageCircle }[view];
   return (
     <section
       aria-label={title}
@@ -65,6 +67,7 @@ const GroupSharingPage: React.FC<Props> = ({ view, chatId, groupName, publicName
         {view === 'invites' && <InviteLinksPanel chatId={chatId} groupName={groupName} />}
         {view === 'public' && <PublicNamePanel chatId={chatId} groupName={groupName} publicName={publicName} />}
         {view === 'bans' && <GroupBansPanel chatId={chatId} />}
+        {view === 'comments' && <ChannelCommentSettings chatId={chatId} role={role} />}
       </div>
     </section>
   );

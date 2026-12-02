@@ -1,7 +1,8 @@
 import { AuthenticatedImage } from '@/shared/ui/AuthenticatedImage';
 import { isPersistedId } from '@/shared/api/entityId';
 import React, { useState } from 'react';
-import { ChatHeaderSearch, type Message, type ReactionInfo } from '@/entities/message';
+import { ChatHeaderSearch, PostCommentsContext, type Message, type ReactionInfo } from '@/entities/message';
+import { CommentThreadPanel } from '@/features/channel-comments';
 import { unescapeCurlyBraces } from '@/features/chat-core';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
 import { MessageList } from '@/features/message-list';
@@ -12,6 +13,8 @@ import { ContextMenu, ReactionMenu, Modal, ForwardMessageDialog, SelectionBar, M
 import { useBackToClose } from '@/shared/lib/useBackToClose';
 import GroupProfileDialog from './GroupProfileDialog';
 import GroupChatHeader from './GroupChatHeader';
+import GroupReadStatusDialog from './GroupReadStatusDialog';
+import { useChannelThread } from './useChannelThread';
 import MentionJumpButton from './MentionJumpButton';
 import ChannelFooter from './ChannelFooter';
 import { canPostAs, isChannelMode } from '@/entities/chat';
@@ -44,10 +47,11 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
      groupForm, setGroupForm, participantInput, setParticipantInput, isSavingGroup, groupAvatarInputRef,
      getAvatarSrc, handleGroupAvatarUpload, handleGroupBackground, handleSaveGroup, saveGroupEdits, handleAddParticipant, handleRemoveParticipant,
      handleRoleChange, handleTransferOwner, handleLeaveGroup, handleDeleteGroup, groupConfirm, setGroupConfirm,
-     unreadParticipants, readStatusMessage, reactionDetails, modal, forwardMessage,
+     unreadParticipants, readStatusMessage, reactionDetails, modal, forwardMessage, setMessages,
   } = model;
   const channel = isChannelMode(groupDetails?.group_mode);
   const canPost = canPostAs(groupDetails?.group_mode, groupDetails?.current_user_role);
+  const comments = useChannelThread({ chatId, channel, groupDetails, messages, setMessages, jumpTo: jumpToSearchResult });
   const { selection, clear: clearSelection, selectAll, intercept } = useMessageSelection(chatId, messages);
   useBackToClose(selection.active, clearSelection, 'selection');
   useBackToClose(isSearchOpen, () => setIsSearchOpen(false), 'search');
@@ -62,9 +66,11 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
   const onListResend = useStableCallback(handleResendMessage);
   const onListScrollStart = useStableCallback(() => { if (contextMenu || reactionMenu) closeMenus(); });
   return (
-    <div data-chat-drop-zone data-chat-id={String(chatId)} className="relative flex h-full flex-col overflow-hidden">
+    <div className="relative flex h-full overflow-hidden">
+    <div data-chat-drop-zone data-chat-id={String(chatId)} className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden">
       {isSearchOpen ? (
-        <ChatHeaderSearch chatId={chatId} onClose={() => setIsSearchOpen(false)} onJumpToMessage={jumpToSearchResult} />
+        <ChatHeaderSearch chatId={chatId} onClose={() => setIsSearchOpen(false)} onJumpToMessage={jumpToSearchResult}
+          channel={channel} onOpenComment={comments.openComment} />
       ) : (
       <GroupChatHeader chatId={chatId} name={currentGroupName} avatar={currentGroupAvatar} channel={channel}
         participantCount={channel ? groupDetails?.member_count : groupDetails?.participants.length}
@@ -73,6 +79,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
       )}
       <MessagePins chatId={chatId} onJump={jumpToSearchResult} hideBar={isSearchOpen} context={{ kind: 'group', role: groupDetails?.current_user_role, channel }} />
       <ImageDrawingProvider chatId={chatId} enabled={isPersistedId(chatId)} onSent={settleOptimisticUpload}>
+      <PostCommentsContext.Provider value={comments.handlers}>
       <MessageList
         chatId={chatId}
         messages={messages}
@@ -115,6 +122,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
         selection={selection} onSwipeReply={canPost ? startReply : undefined}
         onScrollStart={onListScrollStart}
       />
+      </PostCommentsContext.Provider>
       </ImageDrawingProvider>
 
       <div ref={composerRef} className={`pointer-events-none absolute inset-x-0 bottom-0 z-30 motion-composer ${selection.active || isSearchOpen ? 'is-hidden' : ''}`}>
@@ -166,6 +174,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
           messageInputRef={messageInputRef}
           canDeleteMessage={canDeleteMessage}
           onForward={setForwardMessage}
+          messageActions={comments.postActions}
         />
       )}
 
@@ -215,51 +224,8 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
         onCloseGroupConfirm={() => setGroupConfirm(null)}
       />
 
-      <Dialog open={!!readStatusMessage} onOpenChange={(open) => !open && setReadStatusMessage(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{translations.readStatus || 'Read status'}</DialogTitle>
-          </DialogHeader>
-          <div className="max-h-[60vh] overflow-y-auto">
-            <div className="mb-4">
-              <h3 className="mb-2 text-sm font-medium">{translations.readBy || 'Read by'}</h3>
-              {(readStatusMessage?.read_by || []).length > 0 ? (
-                <div className="space-y-2">
-                  {readStatusMessage?.read_by.map((read) => (
-                    <button key={read.user_id} type="button" onClick={() => read.username && handleOpenUserProfile(read.username)} className="flex w-full items-center gap-3 rounded-md p-2 text-left hover:bg-accent">
-                      <AuthenticatedImage src={getAvatarSrc(read.avatar_url)} alt={read.display_name || read.username || ''} className="h-8 w-8 rounded-full object-cover" />
-                      <div className="min-w-0">
-                        <div className="truncate text-sm font-medium"><EmojiText text={read.display_name || read.username} /></div>
-                        {read.username && <div className="truncate text-xs text-muted-foreground">@{read.username}</div>}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">{translations.noReadsYet || 'No reads yet'}</p>
-              )}
-            </div>
-            <div>
-              <h3 className="mb-2 text-sm font-medium">{translations.notReadYet || 'Not read yet'}</h3>
-              {unreadParticipants.length > 0 ? (
-                <div className="space-y-2">
-                  {unreadParticipants.map((participant) => (
-                    <button key={participant.id} type="button" onClick={() => handleOpenUserProfile(participant.username)} className="flex w-full items-center gap-3 rounded-md p-2 text-left hover:bg-accent">
-                      <AuthenticatedImage src={getAvatarSrc(participant.avatar_url)} alt={participant.username} className="h-8 w-8 rounded-full object-cover" />
-                      <div className="min-w-0">
-                        <div className="truncate text-sm font-medium"><EmojiText text={participant.display_name || participant.username} /></div>
-                        <div className="truncate text-xs text-muted-foreground">@{participant.username}</div>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">{translations.everyoneRead || 'Everyone has read this message'}</p>
-              )}
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <GroupReadStatusDialog readStatusMessage={readStatusMessage} unreadParticipants={unreadParticipants} translations={translations}
+        getAvatarSrc={getAvatarSrc} handleOpenUserProfile={handleOpenUserProfile} onClose={() => setReadStatusMessage(null)} />
 
       <Dialog open={!!reactionDetails} onOpenChange={(open) => !open && setReactionDetails(null)}>
         <DialogContent className="max-w-sm">
@@ -292,6 +258,13 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
         message={forwardMessage}
         username={username}
       />
+    </div>
+    {comments.thread && channel && isPersistedId(currentUserId) && (
+      <CommentThreadPanel key={`${comments.thread.postId}:${comments.thread.focusId ?? ''}`} chatId={chatId} postId={comments.thread.postId}
+        post={comments.post} focusId={comments.thread.focusId} focusParentId={comments.thread.focusParentId} currentUserId={currentUserId}
+        role={groupDetails?.current_user_role} channelCommentsEnabled={!comments.channelOff} slowMode={groupDetails?.comment_slow_mode ?? 0}
+        onClose={comments.close} onCountChange={comments.onCountChange} />
+    )}
     </div>
   );
 };

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShieldOff, Trash2 } from 'lucide-react';
+import { ChevronRight, MessageCircle, ShieldOff, Trash2 } from 'lucide-react';
 import { isChannelMode } from '@/entities/chat';
 import { ProfileBio } from '@/entities/message';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
@@ -47,6 +47,20 @@ const GroupProfileDetailsPanel: React.FC<Props> = ({ model, canDeleteGroup, curr
         </section>
       ) : !channel && (
         <GroupRoleHistoryRow chatId={model.chatId} onOpen={onOpenRoleHistory} />
+      )}
+
+      {channel && (manages || currentRole === 'moderator') && (
+        <button type="button" data-testid="channel-comments-row" onClick={() => onOpenSharing('comments')}
+          className="flex min-h-[48px] w-full items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5 text-left transition-colors hover:bg-accent/60">
+          <MessageCircle className="h-5 w-5 shrink-0 text-subtle-foreground" aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate text-sm text-foreground">{raw.channelComments.settings.title}</span>
+          {manages && (
+            <span className="text-sm text-muted-foreground">
+              {groupDetails?.comments_enabled === false ? raw.channelComments.settings.off : raw.channelComments.settings.on}
+            </span>
+          )}
+          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </button>
       )}
 
       {channel && (
