@@ -40,7 +40,7 @@ export const useChannelThread = ({ chatId, channel, groupDetails, messages, setM
   }, [request]);
   useBackToClose(!!thread, () => setThread(null), 'commentThread');
 
-  const channelOff = channel && groupDetails?.comments_enabled === false;
+  const channelOff = channel && (groupDetails?.comments_enabled === false || !!groupDetails?.suspended);
   const patchPost = useStableCallback((postId: EntityId, patch: (message: Message) => Message) => setMessages((previous) => previous.map((message) => (
     String(message.id) === String(postId) ? patch(message) : message
   ))));

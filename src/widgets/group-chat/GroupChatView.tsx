@@ -18,6 +18,7 @@ import { useChannelThread } from './useChannelThread';
 import MentionJumpButton from './MentionJumpButton';
 import ChannelFooter from './ChannelFooter';
 import { canPostAs, isChannelMode } from '@/entities/chat';
+import { ChannelSuspendedBanner, isSuspendedChannel } from '@/entities/group';
 import { MessagePins } from '@/features/message-pins';
 import type { GroupChatViewModel } from './groupChatTypes';
 import { useElementHeight } from '@/shared/lib/useElementHeight';
@@ -50,7 +51,8 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
      unreadParticipants, readStatusMessage, reactionDetails, modal, forwardMessage, setMessages,
   } = model;
   const channel = isChannelMode(groupDetails?.group_mode);
-  const canPost = canPostAs(groupDetails?.group_mode, groupDetails?.current_user_role);
+  const suspended = channel && isSuspendedChannel(groupDetails);
+  const canPost = canPostAs(groupDetails?.group_mode, groupDetails?.current_user_role) && !suspended;
   const shownMessages = useMemo(() => (channel ? asChannelPosts(messages, { name: currentGroupName, avatarUrl: currentGroupAvatar }) : messages),
     [channel, currentGroupAvatar, currentGroupName, messages]);
   const comments = useChannelThread({ chatId, channel, groupDetails, messages, setMessages, jumpTo: jumpToSearchResult });
@@ -79,6 +81,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
         description={groupDetails?.description} translations={translations} onBack={onBack} onOpenProfile={openGroupProfile}
         onOpenSearch={isPersistedId(chatId) ? () => setIsSearchOpen(true) : undefined} />
       )}
+      {suspended && <ChannelSuspendedBanner className="mx-3 mt-2 shrink-0" />}
       <MessagePins chatId={chatId} onJump={jumpToSearchResult} hideBar={isSearchOpen} context={{ kind: 'group', role: groupDetails?.current_user_role, channel }} />
       <ImageDrawingProvider chatId={chatId} enabled={isPersistedId(chatId)} onSent={settleOptimisticUpload}>
       <PostCommentsContext.Provider value={comments.handlers}>

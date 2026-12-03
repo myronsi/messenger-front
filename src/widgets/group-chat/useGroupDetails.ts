@@ -68,6 +68,9 @@ export const useGroupDetails = ({
       sensitive: raw.sensitive ?? false,
       recommendable: raw.recommendable ?? true,
       sign_posts: raw.sign_posts ?? false,
+      sensitive_by_staff: raw.sensitive_by_staff ?? false,
+      suspended: raw.suspended ?? false,
+      public_name_locked: raw.public_name_locked ?? false,
     };
   }, [groupName, username]);
 

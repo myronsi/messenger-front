@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { cleanTag, knownCategory } from './channelTopics';
+import { isAdultChannel, isSuspendedChannel } from './channelFlags';
+
+describe('channel flags', () => {
+  it('labels a channel 18+ when the owner or moderation says so', () => {
+    expect(isAdultChannel({ sensitive: true })).toBe(true);
+    expect(isAdultChannel({ sensitive: false, sensitive_by_staff: true })).toBe(true);
+    expect(isAdultChannel({ sensitive: false })).toBe(false);
+    expect(isAdultChannel(null)).toBe(false);
+  });
+
+  it('knows a suspended channel', () => {
+    expect(isSuspendedChannel({ suspended: true })).toBe(true);
+    expect(isSuspendedChannel(undefined)).toBe(false);
+  });
+});
 
 describe('channel topics', () => {
   it('cleans a tag the way the server does', () => {

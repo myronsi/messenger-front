@@ -36,6 +36,12 @@ export const channelSettings = {
       retry: "Erneut versuchen",
       report: "Beitrag melden",
     },
+    staff: {
+      suspendedTitle: "Kanal gesperrt.",
+      suspended: "Die Moderation hat diesen Kanal gesperrt. Abonnenten können ihn weiter lesen, aber niemand kann posten, kommentieren oder beitreten.",
+      staffSensitive: "Die Moderation hat diesen Kanal als 18+ markiert. Nur die Moderation kann die Markierung entfernen.",
+      publicNameLocked: "Die Moderation hat den öffentlichen Namen dieses Kanals entfernt. Einen neuen kannst du erst setzen, wenn die Moderation es erlaubt.",
+    },
     adultLabel: "Inhalte ab 18",
     errors: {
       blocked: "Einer dieser Tags ist nicht erlaubt. Entferne ihn und versuche es erneut.",

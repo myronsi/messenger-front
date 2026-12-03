@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, Globe, Loader2, QrCode, X } from 'lucide-react';
 import type { EntityId } from '@/shared/api/entityId';
-import { problemCode } from '@/shared/api/problem';
+import { problemCode, problemStatus } from '@/shared/api/problem';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { copyText } from '@/shared/lib/copyText';
 import { fillTemplate } from '@/shared/lib/fillTemplate';
@@ -21,9 +21,17 @@ const useSettled = (value: string, delay = 400) => {
   return settled;
 };
 
-export const PublicNamePanel = ({ chatId, groupName, publicName }: { chatId: EntityId; groupName: string; publicName: string | null }) => {
+interface PublicNamePanelProps {
+  chatId: EntityId;
+  groupName: string;
+  publicName: string | null;
+  locked?: boolean;
+}
+
+export const PublicNamePanel = ({ chatId, groupName, publicName, locked = false }: PublicNamePanelProps) => {
   const { translations } = useLanguage();
   const t = translations.sharing;
+  const lockedText = translations.channelSettings.staff.publicNameLocked;
   const [value, setValue] = useState(publicName ?? '');
   const [error, setError] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -38,7 +46,7 @@ export const PublicNamePanel = ({ chatId, groupName, publicName }: { chatId: Ent
   const { data: available, isFetching } = useGetPublicNameAvailabilityQuery(settled, { skip: !valid || ownName || settled !== name });
   const checking = valid && !ownName && (settled !== name || isFetching);
   const status = !name || ownName ? null : !valid ? 'invalid' : checking ? 'checking' : available === false ? 'taken' : available ? 'free' : null;
-  const canSave = valid && changed && (ownName || status === 'free') && !saving;
+  const canSave = valid && changed && (ownName || status === 'free') && !saving && !locked;
 
   const submit = async () => {
     if (!canSave) return;
@@ -48,7 +56,9 @@ export const PublicNamePanel = ({ chatId, groupName, publicName }: { chatId: Ent
       toast(fillTemplate(t.publicNameSaved, { link: publicNameLink(name) }));
     } catch (caught) {
       const code = problemCode(caught);
-      setError(code === 'already_exists' ? t.nameTaken : code === 'account_restricted' ? t.accountLimited : code === 'validation_failed' ? t.publicNameRules : t.actionFailed);
+      const status = (caught as { status?: unknown } | null)?.status ?? problemStatus(caught);
+      setError(code === 'already_exists' ? t.nameTaken : code === 'account_restricted' ? t.accountLimited
+        : status === 403 ? lockedText : code === 'validation_failed' ? t.publicNameRules : t.actionFailed);
     }
   };
   const makePrivate = async () => {
@@ -77,11 +87,16 @@ export const PublicNamePanel = ({ chatId, groupName, publicName }: { chatId: Ent
           </button>
         </div>
       )}
+      {locked && (
+        <p role="note" data-testid="public-name-locked" className="rounded-lg border border-destructive/30 bg-destructive-soft px-3 py-2 text-sm text-destructive">
+          {lockedText}
+        </p>
+      )}
       <form className="space-y-2 rounded-lg border border-border bg-card p-3" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         <label htmlFor="group-public-name" className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t.publicName}</label>
         <div className="flex items-center rounded-md border border-border bg-card focus-within:ring-2 focus-within:ring-ring">
           <span className="pl-3 text-sm text-muted-foreground">@</span>
-          <input id="group-public-name" value={value} maxLength={32} autoComplete="off" spellCheck={false}
+          <input id="group-public-name" value={value} maxLength={32} autoComplete="off" spellCheck={false} disabled={locked}
             aria-invalid={status === 'invalid' || status === 'taken'} aria-describedby="group-public-name-status"
             onChange={(event) => { setValue(event.target.value); setError(null); }}
             className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm text-foreground outline-none" />

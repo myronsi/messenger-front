@@ -3223,7 +3223,8 @@ export interface paths {
          * @description Owner and admins only. A public group can be found in `GET /public-groups` and joined by anyone through
          *     `/@name`, unless banned. The name shares one name space with usernames, ignoring case: a name in use is
          *     `409` `already_exists`, a reserved name `422`. The old name is free at once. Accounts at `limited` or above
-         *     get `403` `account_restricted` (`share_group`).
+         *     get `403` `account_restricted` (`share_group`). A channel whose public name moderation removed
+         *     (`public_name_locked`) gets `403`.
          */
         put: operations["setGroupPublicName"];
         post?: never;
@@ -7267,10 +7268,19 @@ export interface components {
             tags?: string[];
             /** @description Channels only - posts carry the author's name (`Message.signature`); off shows posts as the channel. Owner and admins change it. */
             sign_posts?: boolean;
-            /** @description Channels only - 18+ content. Set by the owner (staff can set it too); apps label the channel 18+. */
+            /** @description Channels only - the owner's 18+ setting. Apps label the channel 18+ when this or `sensitive_by_staff` is true. */
             sensitive?: boolean;
             /** @description Channels only - whether the channel may be recommended to people who do not follow it. On by default; only the owner changes it. */
             recommendable?: boolean;
+            /** @description Channels only - moderation marked the channel 18+. The owner cannot turn it off. */
+            sensitive_by_staff?: boolean;
+            /**
+             * @description Channels only - moderation suspended the channel. Members still read it, but nobody posts, edits or
+             *     comments (`403`), nobody joins, and it is not found by public name, invite link, search or preview.
+             */
+            suspended?: boolean;
+            /** @description Channels only - moderation removed the public name; setting a new one is `403` until moderation allows it again. */
+            public_name_locked?: boolean;
             /** @description Channels only - whether the caller gets a push for every new comment on their own posts. */
             notify_comments?: boolean;
             /** @description Everyone in the group, the owner included (the subscribers of a channel). */
@@ -7383,7 +7393,7 @@ export interface components {
             /** @description Public channels only - up to 5 tags (lowercase letters and digits, at most 24 characters). */
             tags?: string[];
             group_mode: components["schemas"]["GroupMode"];
-            /** @description Channels only - 18+ content; apps show an 18+ label. */
+            /** @description Channels only - 18+ content, set by the owner or by moderation; apps show an 18+ label. */
             sensitive?: boolean;
             /** @description Set for a public group. */
             public_name: components["schemas"]["PublicName"] | null;
