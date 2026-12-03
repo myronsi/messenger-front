@@ -6,7 +6,7 @@ import { PublicCard } from '@/shared/ui/profile/PublicCard';
 import { fillTemplate } from '@/shared/lib/fillTemplate';
 import { localeOf } from '@/shared/lang/languages';
 import { toast } from '@/shared/ui/sonner';
-import { ChannelTopicChips, useJoinGroupMutation, type GroupPreview } from '@/entities/group';
+import { AdultBadge, ChannelTopicChips, isAdultChannel, useJoinGroupMutation, type GroupPreview } from '@/entities/group';
 import { joinErrorOf, type JoinError } from '../model/joinErrors';
 import { useOpenGroupChat } from '../model/useOpenGroupChat';
 
@@ -43,7 +43,7 @@ export const GroupJoinCard = ({ preview, token, name, onDone }: GroupJoinCardPro
   };
   return (
     <PublicCard signedIn seed={group.public_name || group.name} name={group.name} avatarUrl={group.avatar_url} text={group.description}
-      subtitle={<>{group.public_name && <><span>@{group.public_name}</span><span aria-hidden="true">·</span></>}<span>{members}</span></>}>
+      subtitle={<>{isAdultChannel(group) && <><AdultBadge /><span aria-hidden="true">·</span></>}{group.public_name && <><span>@{group.public_name}</span><span aria-hidden="true">·</span></>}<span>{members}</span></>}>
       <ChannelTopicChips category={group.category} tags={group.tags} />
       {error && <p role="alert" className="text-sm text-destructive">{messages[error]}</p>}
       {chatId ? (

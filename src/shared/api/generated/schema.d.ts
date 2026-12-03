@@ -7226,6 +7226,10 @@ export interface components {
             category?: components["schemas"]["ChannelCategory"] | null;
             /** @description Public channels only - up to 5 tags (lowercase letters and digits, at most 24 characters). */
             tags?: string[];
+            /** @description Channels only - 18+ content. Set by the owner (staff can set it too); apps label the channel 18+. */
+            sensitive?: boolean;
+            /** @description Channels only - whether the channel may be recommended to people who do not follow it. On by default; only the owner changes it. */
+            recommendable?: boolean;
             /** @description Channels only - whether the caller gets a push for every new comment on their own posts. */
             notify_comments?: boolean;
             /** @description Everyone in the group, the owner included (the subscribers of a channel). */
@@ -7267,6 +7271,10 @@ export interface components {
              *     letters or digits; duplicates collapse. A tag on the staff blocklist is `422`.
              */
             tags?: string[];
+            /** @description Channels only - 18+ content. Owner only (`403` for admins); apps label the channel 18+. */
+            sensitive?: boolean;
+            /** @description Channels only - whether the channel may be recommended to people who do not follow it. On by default; only the owner changes it. */
+            recommendable?: boolean;
         };
         /**
          * @description The fixed list of channel categories. Unknown values must be treated like `other`.
@@ -7332,6 +7340,8 @@ export interface components {
             /** @description Public channels only - up to 5 tags (lowercase letters and digits, at most 24 characters). */
             tags?: string[];
             group_mode: components["schemas"]["GroupMode"];
+            /** @description Channels only - 18+ content; apps show an 18+ label. */
+            sensitive?: boolean;
             /** @description Set for a public group. */
             public_name: components["schemas"]["PublicName"] | null;
             description: string | null;

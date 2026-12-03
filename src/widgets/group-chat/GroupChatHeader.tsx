@@ -8,6 +8,7 @@ import type { GroupTranslations } from './groupChatTypes';
 import { isPersistedId, type EntityId } from '@/shared/api/entityId';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu';
 import { countLabel, useGetGroupDetailsQuery } from '@/entities/chat';
+import { AdultBadge, isAdultChannel } from '@/entities/group';
 import { localeOf } from '@/shared/lang/languages';
 import { ImportConfirmBanner, ImportStatusBanner, useChatImportMenu } from '@/features/chat-import';
 import { useChatWallpaperAction } from '@/features/chat-wallpaper';
@@ -57,7 +58,10 @@ const GroupChatHeader: React.FC<GroupChatHeaderProps> = ({
           >
             <AuthenticatedImage src={avatar} alt={plainEmoji(name)} className="motion-avatar h-9 w-9 rounded-full border border-border object-cover md:hidden" />
             <span className="motion-header-text flex min-w-0 flex-col items-start">
-              <span className="max-w-full truncate text-base font-semibold leading-tight sm:text-lg"><EmojiText text={name} /></span>
+              <span className="flex max-w-full items-center gap-1.5">
+                <span className="min-w-0 truncate text-base font-semibold leading-tight sm:text-lg"><EmojiText text={name} /></span>
+                {channel && isAdultChannel(details) && <AdultBadge />}
+              </span>
               <span className="max-w-full truncate text-xs font-normal text-muted-foreground">
                 {participantCount === undefined ? String.fromCharCode(160)
                   : channel ? countLabel(appTranslations.channels.subscribers, participantCount, localeOf(language))

@@ -145,6 +145,8 @@ export interface RawGroupDetails {
   notify_comments?: boolean;
   category?: components['schemas']['ChannelCategory'] | null;
   tags?: string[];
+  sensitive?: boolean;
+  recommendable?: boolean;
 }
 export interface GroupRoleLogUser { id: EntityId; username: string; display_name: string }
 export interface GroupRoleEvent { id: EntityId; actor: GroupRoleLogUser | null; target: GroupRoleLogUser; role: GroupRole; created_at: string }
