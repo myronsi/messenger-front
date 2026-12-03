@@ -35,6 +35,17 @@ describe('goServerEvent poll updates', () => {
   });
 });
 
+describe('goServerEvent poll counts', () => {
+  it('passes the merged counts of a channel poll on and drops a malformed frame', () => {
+    const data = { message_id: '30', version: 812, total_voters: 811, option_counts: [520, 291] };
+    const event = { type: 'poll_counts', event_id: '1', chat_id: '5', data } as ServerEvent;
+    expect(goServerEvent(event, '5')).toEqual({ type: 'poll_counts', ...data });
+    expect(goServerEvent(event, '6')).toBeNull();
+    const broken = { ...event, data: { ...data, option_counts: ['520'] } } as unknown as ServerEvent;
+    expect(goServerEvent(broken, '5')).toBeNull();
+  });
+});
+
 describe('goServerEvent post stats', () => {
   it('passes the stats of the chat on', () => {
     const items = [{ message_id: '7', view_count: 1284, reaction_counts: [{ emoji: '👍', count: 57 }] }];

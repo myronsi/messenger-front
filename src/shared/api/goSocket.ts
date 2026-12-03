@@ -37,6 +37,13 @@ export const adaptSocketSender = (socket: SocketSender, chatId: EntityId) => {
   return socket;
 };
 
+const pollCountsEvent = (data: { [key: string]: unknown }) => {
+  const { message_id: messageId, version, total_voters: totalVoters, option_counts: counts } = data;
+  if (typeof messageId !== 'string' || typeof version !== 'number' || typeof totalVoters !== 'number') return null;
+  if (!Array.isArray(counts) || !counts.every((count) => typeof count === 'number')) return null;
+  return { type: 'poll_counts', message_id: messageId, version, total_voters: totalVoters, option_counts: counts as number[] };
+};
+
 export const goServerEvent = (event: ServerEvent, chatId: EntityId): unknown => {
   if (event.chat_id !== null && event.chat_id !== String(chatId)) return null;
   switch (event.type) {
@@ -68,6 +75,7 @@ export const goServerEvent = (event: ServerEvent, chatId: EntityId): unknown => 
     case 'attachment_updated': return { type: 'attachment_updated', attachment: attachmentModel(event.data.attachment) };
     case 'poll_updated': return { type: 'poll_updated', message_id: event.data.message_id, poll: event.data.poll };
     case 'post_stats': return { type: 'post_stats', items: event.data.items };
+    case 'poll_counts': return pollCountsEvent(event.data);
     default: return null;
   }
 };

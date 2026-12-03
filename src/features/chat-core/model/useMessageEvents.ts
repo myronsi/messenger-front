@@ -4,7 +4,7 @@ import { compareIds, isPersistedId } from '@/shared/api/entityId';
 import { isGoApi } from '@/shared/api/goSocket';
 import { useCallback } from 'react';
 import type { MutableRefObject } from 'react';
-import { SERVER_KEPT_ERRORS, useLocalMessageDeletion, removeMessageAnimated, applyModerationRemoval, applyPollUpdate, usePollUpdates } from '@/entities/message';
+import { SERVER_KEPT_ERRORS, useLocalMessageDeletion, removeMessageAnimated, applyModerationRemoval, applyPollUpdate, applyPollCounts, usePollUpdates } from '@/entities/message';
 import {
   addReaction, addReadReceipts, applyAttachmentUpdate, applyMessageEdit, applyPostStats, buildMessageFromSocketEvent, mergeIncomingMessage, removeReaction,
 } from './messageUpdates';
@@ -83,6 +83,9 @@ export const useMessageEvents = ({
         return;
       case 'poll_updated':
         setMessages((previous) => applyPollUpdate(previous, event.message_id, event.poll));
+        return;
+      case 'poll_counts':
+        setMessages((previous) => applyPollCounts(previous, event.message_id, event));
         return;
       case 'post_stats':
         setMessages((previous) => applyPostStats(previous, event.items));
