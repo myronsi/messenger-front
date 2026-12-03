@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Ban, Globe, Link2, MessageCircle } from 'lucide-react';
+import { Ban, Globe, Link2, MessageCircle, Tag } from 'lucide-react';
 import type { EntityId } from '@/shared/api/entityId';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import {
@@ -9,8 +9,9 @@ import { PageBackHeader } from '@/shared/ui/PageBackHeader';
 import { windowSlide } from '@/shared/ui/windowMotion';
 import { GroupBansPanel, InviteLinksPanel, PublicNamePanel } from '@/features/sharing';
 import { ChannelCommentSettings, type CommentRole } from '@/features/channel-comments';
+import { ChannelTopicsEditor } from '@/features/channel-settings';
 
-export type GroupSharingView = 'invites' | 'public' | 'bans' | 'comments';
+export type GroupSharingView = 'invites' | 'public' | 'bans' | 'comments' | 'topics';
 
 interface Props {
   view: GroupSharingView;
@@ -32,8 +33,9 @@ const GroupSharingPage: React.FC<Props> = ({ view, chatId, groupName, publicName
     const frame = window.requestAnimationFrame(() => setEntered(true));
     return () => window.cancelAnimationFrame(frame);
   }, []);
-  const title = { invites: t.inviteLinks, public: t.publicGroup, bans: t.removedMembers, comments: translations.channelComments.settings.title }[view];
-  const Icon = { invites: Link2, public: Globe, bans: Ban, comments: MessageCircle }[view];
+  const title = { invites: t.inviteLinks, public: t.publicGroup, bans: t.removedMembers, comments: translations.channelComments.settings.title,
+    topics: translations.channelSettings.topics }[view];
+  const Icon = { invites: Link2, public: Globe, bans: Ban, comments: MessageCircle, topics: Tag }[view];
   return (
     <section
       aria-label={title}
@@ -68,6 +70,7 @@ const GroupSharingPage: React.FC<Props> = ({ view, chatId, groupName, publicName
         {view === 'public' && <PublicNamePanel chatId={chatId} groupName={groupName} publicName={publicName} />}
         {view === 'bans' && <GroupBansPanel chatId={chatId} />}
         {view === 'comments' && <ChannelCommentSettings chatId={chatId} role={role} />}
+        {view === 'topics' && <ChannelTopicsEditor chatId={chatId} />}
       </div>
     </section>
   );

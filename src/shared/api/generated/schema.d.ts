@@ -3452,7 +3452,8 @@ export interface paths {
         };
         /**
          * Search public groups by public name or group name
-         * @description Send `q`, `mode` or both. `mode=channel` without `q` lists every public channel, for "Discover".
+         * @description Send `q`, `mode`, `category`, `tag` or any of them together. `q` matches the public name, the name and the
+         *     start of a tag. `mode=channel` without `q` lists every public channel, for "Discover".
          */
         get: operations["searchPublicGroups"];
         put?: never;
@@ -7221,6 +7222,10 @@ export interface components {
             /** @description Channels only - whether subscribers may comment on posts. */
             comments_enabled?: boolean;
             comment_slow_mode?: components["schemas"]["CommentSlowMode"];
+            /** @description Public channels only - the one category of the channel; `null` when none is set. */
+            category?: components["schemas"]["ChannelCategory"] | null;
+            /** @description Public channels only - up to 5 tags (lowercase letters and digits, at most 24 characters). */
+            tags?: string[];
             /** @description Channels only - whether the caller gets a push for every new comment on their own posts. */
             notify_comments?: boolean;
             /** @description Everyone in the group, the owner included (the subscribers of a channel). */
@@ -7251,7 +7256,23 @@ export interface components {
             /** @description Channels only - whether subscribers may comment on posts. */
             comments_enabled?: boolean;
             comment_slow_mode?: components["schemas"]["CommentSlowMode"];
+            /**
+             * @description Public channels only. `null` removes it. A channel without a public name gets `422` for a category or
+             *     tags; clearing them always works.
+             */
+            category?: components["schemas"]["ChannelCategory"] | null;
+            /**
+             * @description Public channels only; replaces all tags. Each tag is cleaned: a leading `#`, spaces and punctuation are
+             *     dropped and letters are lowercased, so `#Game Dev` becomes `gamedev`. After cleaning a tag has 1 to 24
+             *     letters or digits; duplicates collapse. A tag on the staff blocklist is `422`.
+             */
+            tags?: string[];
         };
+        /**
+         * @description The fixed list of channel categories. Unknown values must be treated like `other`.
+         * @enum {string}
+         */
+        ChannelCategory: "news" | "tech" | "science" | "education" | "business" | "finance" | "gaming" | "music" | "movies_tv" | "art_design" | "books" | "sports" | "health_fitness" | "food" | "travel" | "other";
         /**
          * @description Channels only - seconds a subscriber waits between two comments; 0 is off. Owner, admins and moderators are exempt.
          * @enum {integer}
@@ -7306,6 +7327,10 @@ export interface components {
         /** @description The card of a group for someone without an account. No members and no messages. */
         PublicGroup: {
             name: string;
+            /** @description Public channels only - the one category of the channel; `null` when none is set. */
+            category?: components["schemas"]["ChannelCategory"] | null;
+            /** @description Public channels only - up to 5 tags (lowercase letters and digits, at most 24 characters). */
+            tags?: string[];
             group_mode: components["schemas"]["GroupMode"];
             /** @description Set for a public group. */
             public_name: components["schemas"]["PublicName"] | null;
@@ -13340,6 +13365,10 @@ export interface operations {
             query?: {
                 q?: string;
                 mode?: components["schemas"]["GroupMode"];
+                /** @description Only channels in this category. */
+                category?: components["schemas"]["ChannelCategory"];
+                /** @description Only channels with this tag (cleaned like a tag that is set). Tapping a tag on a channel card uses it. */
+                tag?: string;
                 /** @description Page size */
                 limit?: components["parameters"]["Limit"];
                 /** @description Opaque `next_cursor` of the previous page */

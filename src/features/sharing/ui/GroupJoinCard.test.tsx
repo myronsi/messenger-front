@@ -10,7 +10,9 @@ vi.mock('@/shared/contexts/LanguageContext', async () => {
 });
 vi.mock('@/shared/ui/sonner', () => ({ toast: vi.fn() }));
 const join = vi.hoisted(() => vi.fn());
-vi.mock('@/entities/group', () => ({ useJoinGroupMutation: () => [join, { isLoading: false }] }));
+vi.mock('@/entities/group', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/entities/group')>(), useJoinGroupMutation: () => [join, { isLoading: false }],
+}));
 
 const Where = () => {
   const location = useLocation();
@@ -26,6 +28,12 @@ const failure = (status: number, code?: string) => ({ unwrap: () => Promise.reje
 beforeEach(() => vi.clearAllMocks());
 
 describe('GroupJoinCard', () => {
+  it('shows the category and tags of a public channel', () => {
+    renderCard({ preview: { group: { ...group, group_mode: 'channel', category: 'travel', tags: ['hiking', 'alps'] }, chat_id: null } });
+    expect(screen.getByTestId('channel-category-chip')).toHaveTextContent('Travel');
+    expect(screen.getAllByTestId('channel-tag-chip').map((chip) => chip.textContent)).toEqual(['hiking', 'alps']);
+  });
+
   it('joins by invite and opens the group chat', async () => {
     join.mockReturnValue({ unwrap: () => Promise.resolve({ id: '9', name: 'Hikers' }) });
     renderCard();

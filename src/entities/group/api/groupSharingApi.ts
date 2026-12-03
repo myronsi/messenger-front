@@ -11,6 +11,12 @@ export type PublicGroup = Schema['PublicGroup'];
 export type GroupBan = Schema['GroupBan'];
 export type JoinedChat = Schema['Chat'];
 
+export interface DiscoverFilter {
+  q: string;
+  category?: Schema['ChannelCategory'] | null;
+  tag?: string | null;
+}
+
 export interface CreateInviteLinkArgs {
   chatId: EntityId;
   name: string | null;
@@ -96,9 +102,9 @@ export const groupSharingApi = messengerApi.injectEndpoints({
       })).items),
       keepUnusedDataFor: 30,
     }),
-    discoverChannels: builder.query<GroupPreview[], string>({
-      queryFn: (q, { signal }) => apiTask(async () => contractData(await apiClient.GET('/public-groups', {
-        params: { query: { mode: 'channel', limit: 20, ...(q ? { q } : {}) } }, signal,
+    discoverChannels: builder.query<GroupPreview[], DiscoverFilter>({
+      queryFn: ({ q, category, tag }, { signal }) => apiTask(async () => contractData(await apiClient.GET('/public-groups', {
+        params: { query: { mode: 'channel', limit: 20, ...(q ? { q } : {}), ...(category ? { category } : {}), ...(tag ? { tag } : {}) } }, signal,
       })).items),
       keepUnusedDataFor: 60,
     }),

@@ -63,6 +63,8 @@ export const useGroupDetails = ({
       comments_enabled: raw.comments_enabled ?? true,
       comment_slow_mode: raw.comment_slow_mode ?? 0,
       notify_comments: raw.notify_comments ?? false,
+      category: raw.category ?? null,
+      tags: raw.tags ?? [],
     };
   }, [groupName, username]);
 
