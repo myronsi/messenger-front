@@ -59,6 +59,7 @@ export interface GroupDetails {
   tags?: string[];
   sensitive?: boolean;
   recommendable?: boolean;
+  sign_posts?: boolean;
 }
 
 export type GroupProfileConfirmState = {

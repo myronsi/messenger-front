@@ -39,6 +39,7 @@ export const buildMessageFromSocketEvent = (
   is_deleted: event.is_deleted || false,
   delivery_error: event.delivery_error || undefined,
   forwarded_from: event.forwarded_from || null,
+  signature: event.signature ?? null,
   type: event.type,
   reactions: event.reactions || [],
   reaction_counts: event.reaction_counts ?? null,

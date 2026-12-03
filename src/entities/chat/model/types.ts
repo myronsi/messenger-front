@@ -147,6 +147,7 @@ export interface RawGroupDetails {
   tags?: string[];
   sensitive?: boolean;
   recommendable?: boolean;
+  sign_posts?: boolean;
 }
 export interface GroupRoleLogUser { id: EntityId; username: string; display_name: string }
 export interface GroupRoleEvent { id: EntityId; actor: GroupRoleLogUser | null; target: GroupRoleLogUser; role: GroupRole; created_at: string }

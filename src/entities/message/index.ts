@@ -4,7 +4,7 @@ export * from './model/historyNormalizers';
 export * from './model/historyWindow';
 export * from './model/reactions';
 export * from './model/useConversationMessages';
-export * from './model/systemEvents';
+export * from './model/systemEvents'; export * from './model/channelPosts';
 export { isAudioAttachment, isVisualMediaMessage, isVoiceAttachment } from './model/videoAttachment';
 export * from './api/messageApi';
 export * from './api/unsentApi';

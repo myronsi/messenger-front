@@ -6645,7 +6645,10 @@ export interface components {
             id: components["schemas"]["Id"];
             chat_id: components["schemas"]["Id"];
             type: components["schemas"]["MessageType"];
-            /** @description `null` for system messages. */
+            /**
+             * @description `null` for system messages, and for channel posts when the channel does not sign posts (shown as the
+             *     channel), except for the post's own author. Comments always carry their sender.
+             */
             sender: components["schemas"]["User"] | null;
             /**
              * @description Text, the caption of a file, the emoji of a sticker, or the plain-text summary of a poll, contact or
@@ -6678,6 +6681,8 @@ export interface components {
              *     author's own reads do not count. `post_stats` events update it.
              */
             view_count?: number | null;
+            /** @description Channel posts of a channel that signs posts - the author's display name; `null` otherwise. */
+            signature?: string | null;
             /** @description Set on a comment of a channel post (the post it belongs to); `null` for posts and other messages. */
             thread_root_id?: components["schemas"]["Id"] | null;
             /** @description Set on a reply inside a comment thread (the top-level comment it hangs under); `null` otherwise. */
@@ -7226,6 +7231,8 @@ export interface components {
             category?: components["schemas"]["ChannelCategory"] | null;
             /** @description Public channels only - up to 5 tags (lowercase letters and digits, at most 24 characters). */
             tags?: string[];
+            /** @description Channels only - posts carry the author's name (`Message.signature`); off shows posts as the channel. Owner and admins change it. */
+            sign_posts?: boolean;
             /** @description Channels only - 18+ content. Set by the owner (staff can set it too); apps label the channel 18+. */
             sensitive?: boolean;
             /** @description Channels only - whether the channel may be recommended to people who do not follow it. On by default; only the owner changes it. */
@@ -7271,6 +7278,8 @@ export interface components {
              *     letters or digits; duplicates collapse. A tag on the staff blocklist is `422`.
              */
             tags?: string[];
+            /** @description Channels only - posts carry the author's name (`Message.signature`); off shows posts as the channel. Owner and admins change it. */
+            sign_posts?: boolean;
             /** @description Channels only - 18+ content. Owner only (`403` for admins); apps label the channel 18+. */
             sensitive?: boolean;
             /** @description Channels only - whether the channel may be recommended to people who do not follow it. On by default; only the owner changes it. */

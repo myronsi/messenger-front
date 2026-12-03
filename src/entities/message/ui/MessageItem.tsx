@@ -1,5 +1,4 @@
 import type { SocketSender } from '@/shared/api/realtime';
-import { AuthenticatedImage } from '@/shared/ui/AuthenticatedImage';
 import { isPersistedId } from '@/shared/api/entityId';
 import type { EntityId } from '@/shared/api/entityId';
 import type { Translations } from '@/shared/contexts/LanguageContext';
@@ -16,17 +15,16 @@ import ReplyPreview from './ReplyPreview';
 import ReactionList from './ReactionList';
 import MessageContent from './MessageContent';
 import ForwardedLabel from './ForwardedLabel';
+import { PostSignature, SenderAvatar, SenderName } from './MessageSender';
 import MessageTime from './MessageTime';
 import { PostCommentsSlot } from './PostCommentsButton';
 import type { FileTypeConfig } from '@/shared/contexts/fileTypesConfig';
-import { resolveMediaUrl } from '@/shared/lib/resolveMediaUrl';
 import { prefersReducedMotion } from '../model/messageDeletion';
 import { bubbleClass } from '../model/bubbleClass';
 import { hasRichContent } from '../model/richMessage';
 import { readDoubleTapReaction } from '../model/reactionUsage';
 import { importedSenderName } from '../model/importedMessages';
 import { AlertCircle, Check } from 'lucide-react';
-import { EmojiText } from '@/shared/ui/CustomEmoji';
 const PopRing: React.FC<{ isMine: boolean }> = ({ isMine }) => {
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
@@ -115,7 +113,7 @@ const MessageItem: React.FC<MessageItemProps> = ({
   );
   const importedName = importedSenderName(message);
   const senderKey = (item: Message) => importedSenderName(item) !== null ? `import:${importedSenderName(item)}` : isOwnMessage(item) ? 'own'
-    : item.sender_id ? `id:${item.sender_id}` : `name:${(item.sender_username || item.sender || '').toLowerCase()}`;
+    : item.posted_as_channel ? 'channel' : item.sender_id ? `id:${item.sender_id}` : `name:${(item.sender_username || item.sender || '').toLowerCase()}`;
   const groupedWithPrevious = !!prevMessage && senderKey(message) === senderKey(prevMessage) && !showDateSeparator &&
     !showNewMessagesMarker;
   const groupedWithNext = !!nextMessage && senderKey(message) === senderKey(nextMessage) &&
@@ -214,27 +212,13 @@ const MessageItem: React.FC<MessageItemProps> = ({
             ...(onToggleSelect && !isMine ? { width: message.is_deleting ? 'calc(100% - 32px)' : 'calc(100% + 1.5rem - 32px)' } : {}),
             transition: swipe.offset || reducedMotion ? 'none' : 'transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1)' }}>
         <div className={`flex min-w-0 items-end space-x-2 max-w-[85%] md:max-w-[70%] ${isText ? 'w-full' : ''} ${isMine ? 'flex-row-reverse space-x-reverse' : ''}`}>
-          {showAvatar && (
-            <button type="button" className="mb-1 shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={(event) => {
-              event.stopPropagation();
-              onAvatarClick(message.sender_username || message.sender);
-            }}>
-              <AuthenticatedImage src={resolveMediaUrl(message.avatar_url)} alt={message.sender} className="motion-avatar h-8 w-8 rounded-full object-cover transition-opacity hover:opacity-80" />
-            </button>
-          )}
+          {showAvatar && <SenderAvatar message={message} onOpen={onAvatarClick} />}
           {reserveAvatarSpace && !showAvatar && <div className="h-8 w-8 shrink-0" aria-hidden="true" />}
           <div data-message-column className={`group relative flex min-w-0 flex-col ${isText ? 'flex-1' : ''} ${isMine ? 'items-end' : 'items-start'}`}>
             {showSenderName && importedName !== null && (
               <span data-testid="imported-sender" className="mb-1 max-w-[220px] truncate px-1 text-sm text-muted-foreground">{importedName}</span>
             )}
-            {showSenderName && importedName === null && (
-              <button type="button" onClick={(event) => {
-                event.stopPropagation();
-                onAvatarClick(message.sender_username || message.sender);
-              }} className="motion-press mb-1 max-w-[220px] truncate rounded px-1 text-sm text-muted-foreground hover:text-foreground">
-                <EmojiText text={message.sender} />
-              </button>
-            )}
+            {showSenderName && importedName === null && <SenderName message={message} onOpen={onAvatarClick} />}
             <div className={bubbleClass({ isMine, showTail, isImage, isText, isSticker, hasReactions, deleting: message.is_deleting })}>
               {message.forwarded_from && (
                 <ForwardedLabel forwardedFrom={message.forwarded_from} translations={translations} isMine={tinted} isImage={isImage}
@@ -265,6 +249,7 @@ const MessageItem: React.FC<MessageItemProps> = ({
                   </div>
                 )}
               </div>
+              {message.signature && !message.is_deleted && <PostSignature signature={message.signature} isMine={tinted} />}
               <ReactionList reactions={message.reactions} counts={channelCounts} messageId={message.id} userId={userId} isMine={isMine}
                   isImage={isImage} wsRef={wsRef}
                   onOpenReactionDetails={isGroup && !channelCounts && onOpenReactionDetails

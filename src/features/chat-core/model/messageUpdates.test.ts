@@ -36,6 +36,11 @@ describe('buildMessageFromSocketEvent', () => {
     expect(result.content).toBe(data);
     expect(result.is_own).toBe(false);
   });
+
+  it('keeps the signature of a signed channel post', () => {
+    expect(buildMessageFromSocketEvent(event({ signature: 'Adam' }), { currentUserId: 2, username: 'bob' }).signature).toBe('Adam');
+    expect(buildMessageFromSocketEvent(event(), { currentUserId: 2, username: 'bob' }).signature).toBeNull();
+  });
 });
 
 describe('mergeIncomingMessage', () => {

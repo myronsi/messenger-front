@@ -6,7 +6,7 @@ import { Switch } from '@/shared/ui/switch';
 import { toast } from '@/shared/ui/sonner';
 import { useUpdateChannelSettingsMutation, type ChannelSettingsPatch } from '../api/channelSettingsApi';
 
-type OptionKey = 'sensitive' | 'recommendable';
+type OptionKey = 'sensitive' | 'recommendable' | 'sign_posts';
 
 interface Props {
   chatId: EntityId;
@@ -28,7 +28,7 @@ const SwitchRow = ({ label, hint, checked, disabled, onChange, testId }: {
   );
 };
 
-const DEFAULTS: Record<OptionKey, boolean> = { sensitive: false, recommendable: true };
+const DEFAULTS: Record<OptionKey, boolean> = { sensitive: false, recommendable: true, sign_posts: false };
 
 export const ChannelOptions = ({ chatId, role }: Props) => {
   const t = useLanguage().translations.channelSettings.options;
@@ -36,6 +36,7 @@ export const ChannelOptions = ({ chatId, role }: Props) => {
   const [update, { isLoading: saving }] = useUpdateChannelSettingsMutation();
   const [draft, setDraft] = useState<Partial<Record<OptionKey, boolean>>>({});
   const owner = role === 'owner';
+  const manages = owner || role === 'admin';
   const value = (key: OptionKey) => draft[key] ?? details?.[key] ?? DEFAULTS[key];
 
   const save = async (patch: ChannelSettingsPatch, key: OptionKey, next: boolean) => {
@@ -51,6 +52,12 @@ export const ChannelOptions = ({ chatId, role }: Props) => {
 
   return (
     <div data-testid="channel-options" className="space-y-5">
+      {manages && (
+        <section className="overflow-hidden rounded-lg border border-border bg-card">
+          <SwitchRow testId="channel-sign-posts" label={t.signPosts} hint={t.signPostsHint} checked={value('sign_posts')} disabled={saving}
+            onChange={(next) => void save({ sign_posts: next }, 'sign_posts', next)} />
+        </section>
+      )}
       {owner ? (
         <section className="overflow-hidden rounded-lg border border-border bg-card">
           <SwitchRow testId="channel-sensitive" label={t.sensitive} hint={t.sensitiveHint} checked={value('sensitive')} disabled={saving}

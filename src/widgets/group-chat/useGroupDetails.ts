@@ -67,6 +67,7 @@ export const useGroupDetails = ({
       tags: raw.tags ?? [],
       sensitive: raw.sensitive ?? false,
       recommendable: raw.recommendable ?? true,
+      sign_posts: raw.sign_posts ?? false,
     };
   }, [groupName, username]);
 

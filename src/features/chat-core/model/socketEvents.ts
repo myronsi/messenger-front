@@ -22,6 +22,7 @@ export interface NewMessageEvent extends Omit<RichFields, 'outgoing'> {
   is_deleted?: boolean;
   delivery_error?: string;
   forwarded_from?: ForwardedFrom | null;
+  signature?: string | null;
   reply_preview?: Message;
   is_system?: boolean;
   system_event?: SystemEventInfo;
