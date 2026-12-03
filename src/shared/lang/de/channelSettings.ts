@@ -26,6 +26,16 @@ export const channelSettings = {
       saved: "Gespeichert",
       failed: "Speichern fehlgeschlagen. Versuche es erneut.",
     },
+    preview: {
+      subscribe: "Abonnieren",
+      subscribing: "Wird abonniert…",
+      title: "Neueste Beiträge",
+      readOnly: "Abonniere den Kanal, um ältere Beiträge und Kommentare zu lesen.",
+      empty: "Noch keine Beiträge.",
+      failed: "Die Beiträge konnten nicht geladen werden.",
+      retry: "Erneut versuchen",
+      report: "Beitrag melden",
+    },
     adultLabel: "Inhalte ab 18",
     errors: {
       blocked: "Einer dieser Tags ist nicht erlaubt. Entferne ihn und versuche es erneut.",

@@ -26,6 +26,16 @@ export const channelSettings = {
       saved: "Saved",
       failed: "Could not save. Try again.",
     },
+    preview: {
+      subscribe: "Subscribe",
+      subscribing: "Subscribing…",
+      title: "Latest posts",
+      readOnly: "Subscribe to read older posts and comments.",
+      empty: "No posts yet.",
+      failed: "Could not load the posts.",
+      retry: "Try again",
+      report: "Report post",
+    },
     adultLabel: "18+ content",
     errors: {
       blocked: "One of these tags is not allowed. Remove it and try again.",
