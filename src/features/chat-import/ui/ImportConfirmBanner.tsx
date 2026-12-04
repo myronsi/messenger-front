@@ -43,7 +43,7 @@ export const ImportConfirmBanner = ({ chat, hidden = false, onAnswered }: Import
 
   return (
     <div data-testid="import-confirm-banner" role="region" aria-label={translations.chatImport.info.title}
-      className="motion-panel-in mx-3 mt-2 space-y-2 rounded-2xl border border-border bg-card px-4 py-3 text-sm shadow-sm">
+      className="motion-panel-in mx-3 mt-2 space-y-2 rounded-2xl border border-border bg-card px-4 py-3 text-sm shadow-xs">
       <p className="flex gap-2">
         <History className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
         <span>{fillTemplate(t.text, {

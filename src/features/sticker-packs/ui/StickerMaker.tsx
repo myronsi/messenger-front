@@ -26,7 +26,7 @@ interface StickerMakerProps {
 const NEW_PACK = 'new';
 const QUICK_EMOJI = ['😀', '😂', '😍', '😎', '😭', '👍', '❤️', '🔥'];
 const sectionLabel = 'text-xs font-medium uppercase tracking-wide text-muted-foreground';
-const overlayButton = 'motion-press grid h-9 w-9 place-items-center rounded-full bg-background/85 text-foreground shadow-sm backdrop-blur transition-colors hover:bg-background disabled:opacity-50';
+const overlayButton = 'motion-press grid h-9 w-9 place-items-center rounded-full bg-background/85 text-foreground shadow-xs backdrop-blur-sm transition-colors hover:bg-background disabled:opacity-50';
 
 interface PackChoiceProps {
   selected: boolean;
@@ -37,7 +37,7 @@ interface PackChoiceProps {
 
 const PackChoice = ({ selected, label, cover, onSelect }: PackChoiceProps) => (
   <button type="button" role="radio" aria-checked={selected} aria-label={label} onClick={onSelect}
-    className={`motion-press flex h-9 max-w-[11rem] shrink-0 items-center gap-2 rounded-full pl-1 pr-3 text-sm transition-colors ${
+    className={`motion-press flex h-9 max-w-44 shrink-0 items-center gap-2 rounded-full pl-1 pr-3 text-sm transition-colors ${
       selected ? 'bg-primary/15 font-medium text-primary' : 'bg-muted/50 text-muted-foreground hover:bg-accent'}`}>
     <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-background/60 p-0.5">{cover}</span>
     <span className="truncate">{label}</span>
@@ -130,7 +130,7 @@ export const StickerMaker = ({ sourceUrl, sourceType, packId, onClose, onSaved }
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
-      <DialogContent className="h-[100dvh] max-h-[100dvh] max-w-none content-start overflow-y-auto rounded-none p-4 sm:h-auto sm:max-h-[92dvh] sm:max-w-md sm:rounded-2xl sm:p-6" onClick={(event) => event.stopPropagation()}>
+      <DialogContent className="h-dvh max-h-dvh max-w-none content-start overflow-y-auto rounded-none p-4 sm:h-auto sm:max-h-[92dvh] sm:max-w-md sm:rounded-2xl sm:p-6" onClick={(event) => event.stopPropagation()}>
         <DialogTitle className="pr-8 text-lg">{clipMode ? translations.videoStickers.title : translations.stickerMakerTitle}</DialogTitle>
         <DialogDescription className="sr-only">{translations.stickerCropHint}</DialogDescription>
         {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
@@ -188,7 +188,7 @@ export const StickerMaker = ({ sourceUrl, sourceType, packId, onClose, onSaved }
                     cover={<Plus className="h-4 w-4" />} />
                 </div>
                 {choice === NEW_PACK && (
-                  <input ref={titleRef} className="rounded-xl border-0 bg-muted/50 px-3 py-2.5 outline-none focus:ring-1 focus:ring-primary" maxLength={64} placeholder={translations.stickerPackTitle}
+                  <input ref={titleRef} className="rounded-xl border-0 bg-muted/50 px-3 py-2.5 outline-hidden focus:ring-1 focus:ring-primary" maxLength={64} placeholder={translations.stickerPackTitle}
                     aria-label={translations.stickerPackTitle} value={title} onChange={(event) => setTitle(event.target.value)} />
                 )}
               </div>

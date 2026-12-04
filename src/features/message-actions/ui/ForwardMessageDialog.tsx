@@ -27,7 +27,7 @@ interface ForwardMessageDialogProps {
   onForwarded?: () => void;
 }
 
-const FULL_SCREEN_ON_PHONE = 'max-md:left-0 max-md:top-0 max-md:h-[100dvh] max-md:max-h-none max-md:max-w-none max-md:translate-x-0 '
+const FULL_SCREEN_ON_PHONE = 'max-md:left-0 max-md:top-0 max-md:h-dvh max-md:max-h-none max-md:max-w-none max-md:translate-x-0 '
   + 'max-md:translate-y-0 max-md:rounded-none max-md:border-0';
 
 const withName = (template: string, name: string) => {
@@ -142,7 +142,7 @@ const ForwardMessageDialog: React.FC<ForwardMessageDialogProps> = ({ open, onOpe
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={onSearchKey} placeholder={t.search}
               aria-label={t.search}
-              className="h-10 w-full rounded-full bg-muted pl-9 pr-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+              className="h-10 w-full rounded-full bg-muted pl-9 pr-4 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring" />
           </div>
         </div>
         <div ref={listRef} role="listbox" aria-multiselectable="true" aria-label={t.forwardTo} className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">

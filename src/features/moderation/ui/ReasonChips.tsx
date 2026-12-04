@@ -15,7 +15,7 @@ export const ReasonChips = <T extends string>({ name, legend, reasons, labels, v
     <div className="flex flex-wrap gap-2">
       {reasons.map((key) => (
         <label key={key} className={cn(
-          'motion-press cursor-pointer rounded-full border px-3 py-1.5 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
+          'motion-press cursor-pointer rounded-full border px-3 py-1.5 text-sm transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring',
           value === key ? 'border-destructive bg-destructive/10 text-destructive' : 'border-border hover:bg-accent',
         )}>
           <input type="radio" name={name} value={key} checked={value === key} onChange={() => onChange(key)} className="sr-only" />

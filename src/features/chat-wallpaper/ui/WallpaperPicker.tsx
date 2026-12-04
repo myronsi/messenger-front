@@ -27,8 +27,8 @@ const Segmented = <T extends string>({ label, value, options, labels, onChange, 
   <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-muted p-1">
     {options.map((option) => (
       <button key={option} type="button" role="radio" aria-checked={option === value} disabled={disabled} onClick={() => onChange(option)}
-        className={cn('flex min-h-9 items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
-          option === value ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
+        className={cn('flex min-h-9 items-center justify-center rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
+          option === value ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground')}>
         <span className="truncate">{labels[option]}</span>
       </button>
     ))}
@@ -125,7 +125,7 @@ export const WallpaperPicker = ({ value, tone, onChange, disabled }: WallpaperPi
             const active = value.kind === 'builtin' && value.preset === id;
             return (
               <button key={id} type="button" role="radio" aria-checked={active} disabled={busy} onClick={() => onChange({ kind: 'builtin', preset: id })}
-                className="group flex flex-col items-center gap-1.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                className="group flex flex-col items-center gap-1.5 rounded-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
                 <span aria-hidden="true" className={cn(`chat-bg-${id} block h-14 w-full rounded-lg border-2 transition-colors`,
                   active ? 'border-primary' : 'border-border group-hover:border-input')} />
                 <span className={cn('text-xs', active ? 'font-medium text-foreground' : 'text-muted-foreground')}>{names[id]}</span>
@@ -168,7 +168,7 @@ export const WallpaperPicker = ({ value, tone, onChange, disabled }: WallpaperPi
           <input ref={input} type="file" accept={WALLPAPER_TYPES.join(',')} className="hidden" data-testid="wallpaper-file"
             onChange={(event) => { void upload(event.target.files?.[0]); event.target.value = ''; }} />
           <button type="button" disabled={busy} onClick={() => input.current?.click()}
-            className="inline-flex h-10 items-center gap-2 rounded-md border border-input px-4 text-sm font-medium hover:bg-accent disabled:opacity-50">
+            className="mt-3 inline-flex h-10 items-center gap-2 rounded-md border border-input px-4 text-sm font-medium hover:bg-accent disabled:opacity-50">
             {progress !== null ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ImagePlus className="h-4 w-4" aria-hidden="true" />}
             {progress !== null ? fillTemplate(t.uploading, { percent: String(Math.round(progress)) }) : photo ? t.changePhoto : t.uploadPhoto}
           </button>

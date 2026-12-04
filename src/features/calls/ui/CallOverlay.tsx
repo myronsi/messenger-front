@@ -48,12 +48,12 @@ const CallOverlay: React.FC<CallOverlayProps> = ({ openChatId = null }) => {
       <CallAnnouncer incoming={incoming} inCall={inCall} userId={userId} />
       {inCall && motion.fullMounted && (view.stage
         ? createPortal(<div ref={motion.attachFull} className={`${layer} absolute inset-0 overflow-hidden`}>{panel}</div>, view.stage)
-        : <div ref={motion.attachFull} className={`${layer} fixed inset-0 z-[1035] overflow-hidden`}>{panel}</div>)}
+        : <div ref={motion.attachFull} className={`${layer} fixed inset-0 z-1035 overflow-hidden`}>{panel}</div>)}
       {inCall && view.mode === 'mini' && !motion.fullMounted && <CallBubble call={active} session={session} userId={userId} video={bubbleVideo?.feed ?? null} />}
-      <div className="pointer-events-none fixed inset-x-0 top-3 z-[1040] flex flex-col items-center gap-2 px-4">
+      <div className="pointer-events-none fixed inset-x-0 top-3 z-1040 flex flex-col items-center gap-2 px-4">
         {incoming && <IncomingCallCard key={incoming.id} call={incoming} userId={userId} />}
       </div>
-      <div className="pointer-events-none fixed inset-x-0 bottom-3 z-[1040] flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:right-4 sm:items-end">
+      <div className="pointer-events-none fixed inset-x-0 bottom-3 z-1040 flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:right-4 sm:items-end">
         <CallNotices session={session} />
       </div>
     </>

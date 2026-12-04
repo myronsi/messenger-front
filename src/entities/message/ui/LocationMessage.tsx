@@ -28,7 +28,7 @@ export const LocationMessage = ({ location, isMine }: LocationMessageProps) => {
     <div data-testid="location-message" className="w-64 max-w-full py-1">
       <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
         <button type="button" aria-label={`${t.openIn}: ${location.title || coordinates}`} onClick={() => setOpen(true)}
-          className="relative block aspect-[2/1] w-full overflow-hidden rounded-lg bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          className="relative block aspect-2/1 w-full overflow-hidden rounded-lg bg-foreground/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
           {location.map && !broken ? (
             <AuthenticatedImage src={resolveMediaUrl(location.map.url)} alt="" width={location.map.width} height={location.map.height}
               className="h-full w-full object-cover" draggable={false} onError={() => setBroken(true)} />
@@ -56,7 +56,7 @@ export const LocationMessage = ({ location, isMine }: LocationMessageProps) => {
             </button>
           </DropdownMenuTrigger>
         </div>
-        <DropdownMenuContent align="end" className="min-w-[12rem]" onClick={(event) => event.stopPropagation()}>
+        <DropdownMenuContent align="end" className="min-w-48" onClick={(event) => event.stopPropagation()}>
           <DropdownMenuLabel>{t.openIn}</DropdownMenuLabel>
           {LINKS.map((key) => (
             <DropdownMenuItem key={key} asChild>

@@ -126,7 +126,7 @@ export const ChannelTopicsEditor = ({ chatId }: Props) => {
             disabled={!isPublic || saving || tags.length >= MAX_CHANNEL_TAGS} autoCapitalize="none" autoCorrect="off" spellCheck={false}
             onChange={(event) => typeTag(event.target.value)}
             onKeyDown={(event) => { if (event.key === ',') { event.preventDefault(); addTag(); } }}
-            className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50" />
+            className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50" />
           <Button type="submit" variant="outline" disabled={!isPublic || saving || !draft.trim() || tags.length >= MAX_CHANNEL_TAGS} aria-label={t.addTag}>
             <Plus className="h-4 w-4" />
           </Button>

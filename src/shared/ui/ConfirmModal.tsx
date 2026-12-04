@@ -44,13 +44,13 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
 
   return (
     <ModalSurface label={title} returnFocusRef={returnFocusRef} onDismiss={onCancel}
-      className={cn(`${contained ? 'absolute' : 'fixed'} inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-[100] animate-fade-in p-4`, overlayClassName)}
+      className={cn(`${contained ? 'absolute' : 'fixed'} inset-0 bg-background/80 backdrop-blur-xs flex items-center justify-center z-100 animate-fade-in p-4`, overlayClassName)}
       onClick={event => event.stopPropagation()} onTouchStart={event => event.stopPropagation()}
       onTouchEnd={event => event.stopPropagation()} onContextMenu={event => { event.preventDefault(); event.stopPropagation(); }}>
       <div className="motion-panel-in relative bg-card w-full max-w-lg p-6 rounded-lg shadow-lg border border-border">
         {(isError || hideCancel) && <button
           onClick={onCancel}
-          className="motion-press absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+          className="motion-press absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2"
         >
           <X className="h-4 w-4" />
           <span className="sr-only">{translations.close}</span>

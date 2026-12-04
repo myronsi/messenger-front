@@ -54,7 +54,7 @@ export const ProfileSearchPanel: React.FC<{
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={translations.searchInChat || 'Search in chat'}
-          className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+          className="min-w-0 flex-1 bg-transparent text-sm outline-hidden"
         />
         {isFetching && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
       </div>
@@ -203,7 +203,7 @@ export const ProfileAudiosPanel: React.FC<{
 };
 
 export const ProfileBio = ({ text }: { text: string }) => (
-  <p data-testid="profile-bio" className="mt-0.5 whitespace-pre-wrap break-words text-[17px] leading-6 text-foreground [&_a]:text-primary">
+  <p data-testid="profile-bio" className="mt-0.5 whitespace-pre-wrap wrap-break-word text-[17px] leading-6 text-foreground [&_a]:text-primary">
     <LinkedMessageText text={text} />
   </p>
 );

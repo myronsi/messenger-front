@@ -63,7 +63,7 @@ const AppearanceSettingsPage: React.FC<{ onBack: () => void }> = ({ onBack }) =>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
           <p className="max-w-sm text-xs text-muted-foreground">{t.deviceOnly}</p>
           <button type="button" onClick={reset}
-            className="inline-flex items-center gap-2 rounded-md border border-input px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            className="inline-flex items-center gap-2 rounded-md border border-input px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
             <RotateCcw className="h-4 w-4" aria-hidden="true" />{t.reset}
           </button>
         </div>

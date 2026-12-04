@@ -95,7 +95,7 @@ const LoginComponent: React.FC<LoginComponentProps> = ({ onLoginSuccess, onRegis
 
         <AuthField id="password" label={translations.password} labelAside={(
           <button type="button" onClick={onRecoverClick}
-            className="rounded-sm text-[13px] text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            className="rounded-sm text-[13px] text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
             {t.forgotPassword}
           </button>
         )}>

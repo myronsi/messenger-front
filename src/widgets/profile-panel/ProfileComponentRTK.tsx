@@ -73,7 +73,7 @@ const ProfileComponentRTK = forwardRef<HTMLDivElement, ProfileComponentRTKProps>
   const closeSafely = () => { if (!dismissBlockedRef.current) handleClose(); };
   const frame = (content: ReactNode) => (pane || embedded
     ? <div role="region" aria-label={t.settings} className="absolute inset-0 z-50 flex items-center justify-center bg-background p-4">{content}</div>
-    : <ModalSurface label="Profile" onDismiss={closeSafely} back="route" className="fixed inset-0 z-[1000] flex items-center justify-center bg-background p-4 sm:bg-background/80 sm:backdrop-blur-sm">{content}</ModalSurface>);
+    : <ModalSurface label="Profile" onDismiss={closeSafely} back="route" className="fixed inset-0 z-1000 flex items-center justify-center bg-background p-4 sm:bg-background/80 sm:backdrop-blur-xs">{content}</ModalSurface>);
 
   if (isLoadingUser) return frame(<div className="flex items-center gap-2"><Loader2 className="h-6 w-6 animate-spin" /><span>{translations.loading}</span></div>);
   if (!userData) {
@@ -184,7 +184,7 @@ const ProfileComponentRTK = forwardRef<HTMLDivElement, ProfileComponentRTKProps>
       <SheetFrame embedded={embedded} label={t.settings} shown={shown} onBackdrop={closeSafely}>
         <div ref={ref}
           className={embedded ? 'relative flex h-full w-full flex-col overflow-hidden bg-background text-foreground'
-            : `relative flex h-[100dvh] w-full max-w-none transform flex-col overflow-hidden border-0 bg-background text-foreground shadow-none sm:h-[min(760px,calc(100vh-3rem))] sm:max-w-xl sm:rounded-lg sm:border sm:border-border sm:shadow-2xl sm:transition-all sm:duration-200 sm:ease-out ${mobileWindowSlide(shown)} ${shown ? 'sm:translate-y-0 sm:scale-100 sm:opacity-100' : 'sm:translate-y-2 sm:scale-95 sm:opacity-0'}`}
+            : `relative flex h-dvh w-full max-w-none transform flex-col overflow-hidden border-0 bg-background text-foreground shadow-none sm:h-[min(760px,calc(100vh-3rem))] sm:max-w-xl sm:rounded-lg sm:border sm:border-border sm:shadow-2xl sm:transition-all sm:duration-200 sm:ease-out ${mobileWindowSlide(shown)} ${shown ? 'sm:translate-y-0 sm:scale-100 sm:opacity-100' : 'sm:translate-y-2 sm:scale-95 sm:opacity-0'}`}
           onPointerDown={(event) => event.stopPropagation()}
         >
           {current === 'profile' && embedded && <TabHeader title={t.settings} />}

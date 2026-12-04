@@ -35,7 +35,7 @@ export const TimeZoneSetting = () => {
       <span className="block text-xs text-muted-foreground">{t.timeZoneHint}</span>
       <div className="flex flex-wrap items-center gap-2">
         <select id="time-zone" value={current} disabled={isLoading || !me} onChange={(event) => void save(event.target.value)}
-          className="min-w-0 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring">
+          className="min-w-0 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-hidden focus:ring-2 focus:ring-ring">
           {options.map((zone) => <option key={zone} value={zone}>{zone.replace(/_/g, ' ')}</option>)}
         </select>
         {device && device !== current && (

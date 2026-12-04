@@ -76,7 +76,7 @@ export const GlobalSearchPanel = (props: GlobalSearchPanelProps) => {
             autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="search" data-testid="global-search-input"
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => { if (event.key === 'Enter') recent.remember(query); }}
-            className="min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden" />
+            className="min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-hidden placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden" />
           {query && (
             <button type="button" aria-label={t.clearQuery} onClick={() => setQuery('')} className="rounded-full p-0.5 text-muted-foreground hover:bg-accent">
               <X className="h-4 w-4" />
@@ -87,7 +87,7 @@ export const GlobalSearchPanel = (props: GlobalSearchPanelProps) => {
           {translations.cancel}
         </button>
       </div>
-      <div role="tablist" aria-label={translations.search} className="flex gap-1 overflow-x-auto border-b border-border px-3 [scrollbar-width:none]">
+      <div role="tablist" aria-label={translations.search} className="flex gap-1 overflow-x-auto border-b border-border px-3 scrollbar-none">
         {SEARCH_TABS.map((name) => (
           <button type="button" role="tab" key={name} aria-selected={tab === name} data-testid={`global-search-tab-button-${name}`}
             onClick={() => setTab(name)}

@@ -46,7 +46,7 @@ export const ImportPreviewStep = ({ chat, busy, target, chats, onTarget, onDateO
       </div>
       {chat.source === 'whatsapp' && chat.dateOrder && (
         <fieldset className="space-y-1" disabled={busy}>
-          <legend className="mb-1 text-sm font-medium">{t.preview.dateOrder}</legend>
+          <legend className="mb-2 text-sm font-medium">{t.preview.dateOrder}</legend>
           {!chat.dateOrderCertain && <p className="text-xs text-muted-foreground">{t.preview.dateOrderUnsure}</p>}
           {(['dmy', 'mdy'] as const).map((order) => (
             <label key={order} className={optionClass}>
@@ -61,14 +61,14 @@ export const ImportPreviewStep = ({ chat, busy, target, chats, onTarget, onDateO
           <span className="text-sm font-medium">{t.preview.timeZone}</span>
           <span className="block text-xs text-muted-foreground">{t.preview.timeZoneHint}</span>
           <select value={chat.timeZone} disabled={busy} onChange={(event) => onTimeZone(event.target.value)}
-            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring">
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-hidden focus:ring-2 focus:ring-ring">
             {timeZoneOptions().map((zone) => <option key={zone} value={zone}>{zone.replace(/_/g, ' ')}</option>)}
           </select>
         </label>
       )}
       {chats && target && (
         <fieldset className="space-y-1">
-          <legend className="mb-1 text-sm font-medium">{t.target.label}</legend>
+          <legend className="mb-2 text-sm font-medium">{t.target.label}</legend>
           <label className={optionClass}>
             <input type="radio" name="import-target" checked={target.kind === 'newGroup'} onChange={() => onTarget({ kind: 'newGroup', title: chat.title })} />
             {fillTemplate(t.target.newGroup, { name: chat.title })}
@@ -81,7 +81,7 @@ export const ImportPreviewStep = ({ chat, busy, target, chats, onTarget, onDateO
           )}
           {target.kind === 'chat' && (
             <select aria-label={t.target.pickChat} value={String(target.chatId)} onChange={(event) => onTarget({ kind: 'chat', chatId: event.target.value })}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring">
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-hidden focus:ring-2 focus:ring-ring">
               {chats.map((option) => <option key={String(option.chatId)} value={String(option.chatId)}>{option.name}</option>)}
             </select>
           )}

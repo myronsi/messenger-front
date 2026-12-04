@@ -85,7 +85,7 @@ export const QrApprovalPage = ({ requestId, twoFactorEnabled, onClose }: { reque
             <Button variant="link" className="h-11" onClick={onClose}>{t.backToChats}</Button></div>} />
             : <QrApprovalDetails details={details!} language={language} busy={busy} error={error} onDecide={approve => { void decide(approve); }} />;
 
-  return <Card className="mx-auto flex w-full max-w-md flex-col gap-5 rounded-2xl border-border p-6 shadow-sm sm:p-8">
+  return <Card className="mx-auto flex w-full max-w-md flex-col gap-5 rounded-2xl border-border p-6 shadow-xs sm:p-8">
     {content}
     {twoFactor.dialog}
   </Card>;
@@ -110,7 +110,7 @@ const QrApprovalDetails = ({ details, language, busy, error, onDecide }: {
     <dl className="grid grid-cols-1 gap-2.5 rounded-[10px] border border-border bg-muted/50 px-3.5 py-3 sm:grid-cols-3">
       {facts.map(([label, value]) => <div key={label} className="min-w-0">
         <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</dt>
-        <dd className="mt-0.5 break-words text-sm font-medium">{value}</dd>
+        <dd className="mt-0.5 wrap-break-word text-sm font-medium">{value}</dd>
       </div>)}
     </dl>
     <p role="note" className="flex gap-2.5 rounded-[10px] border border-warning/30 bg-warning-soft px-3.5 py-3 text-[13px] text-warning">

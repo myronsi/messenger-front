@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/shared/
 type Tab = 'stickers' | 'emoji';
 type Motion = 'motion-pack-tab' | 'motion-pack-forward' | 'motion-pack-back';
 
-const DIALOG = 'flex h-[100dvh] max-h-[100dvh] max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 sm:h-[min(760px,88dvh)] sm:max-w-xl sm:rounded-2xl';
+const DIALOG = 'flex h-dvh max-h-dvh max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 sm:h-[min(760px,88dvh)] sm:max-w-xl sm:rounded-2xl';
 const MOTION = ['sm:duration-300 max-sm:duration-300 max-sm:ease-[cubic-bezier(0.32,0.72,0,1)]',
   'max-sm:data-[state=open]:slide-in-from-bottom-1/2 max-sm:data-[state=closed]:slide-out-to-bottom-1/2',
   'max-sm:data-[state=open]:zoom-in-100 max-sm:data-[state=closed]:zoom-out-100 max-sm:data-[state=open]:fade-in-100 max-sm:data-[state=closed]:fade-out-100'].join(' ');
@@ -76,7 +76,7 @@ export const PackManager = () => {
             <DialogTitle className="pr-8 text-lg">{t.managerTitle}</DialogTitle>
             <DialogDescription className="sr-only">{t.title}</DialogDescription>
             <div role="tablist" aria-label={t.managerTitle} className="relative grid grid-cols-2 rounded-xl bg-muted p-1">
-              <span aria-hidden="true" className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-background shadow-sm transition-transform duration-300 ease-out"
+              <span aria-hidden="true" className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-background shadow-xs transition-transform duration-300 ease-out"
                 style={{ transform: tab === 'emoji' ? 'translateX(100%)' : 'translateX(0)' }} />
               {tabs.map((item) => (
                 <button key={item.key} type="button" role="tab" aria-selected={tab === item.key} onClick={() => switchTab(item.key)}

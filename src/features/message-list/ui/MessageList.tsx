@@ -210,7 +210,7 @@ const MessageList = memo(forwardRef<HTMLDivElement, MessageListProps>((props, re
     <ChatWallpaperLayer chatId={props.chatId !== undefined && isPersistedId(props.chatId) ? props.chatId : undefined} />
     <div className="absolute inset-0 overflow-x-hidden overflow-y-auto overflow-anchor-none" ref={chatContainerRef}>
       {currentDate && (
-        <div data-testid="sticky-date" className="sticky top-[var(--pinned-inset,0px)] z-20 flex h-0 justify-center overflow-visible pointer-events-none md:w-2/3 md:mx-auto md:px-0">
+        <div data-testid="sticky-date" className="sticky top-(--pinned-inset,0px) z-20 flex h-0 justify-center overflow-visible pointer-events-none md:w-2/3 md:mx-auto md:px-0">
           <div ref={dateBadgeRef} aria-hidden="true"
             className={`mt-0.5 h-fit px-3 py-1 bg-accent rounded-full text-sm text-accent-foreground transition-opacity duration-300 will-change-transform ${
               isScrolling ? 'opacity-100' : 'opacity-0'
@@ -220,7 +220,7 @@ const MessageList = memo(forwardRef<HTMLDivElement, MessageListProps>((props, re
           </div>
         </div>
       )}
-      <div ref={setContentRef} className={`px-[10px] pt-[calc(1.5rem+var(--pinned-inset,0px))] md:w-2/3 md:mx-auto md:px-0 space-y-[var(--chat-gap)] ${bottomSpaceClass}`} style={bottomSpaceStyle}>
+      <div ref={setContentRef} className={`px-[10px] pt-[calc(1.5rem+var(--pinned-inset,0px))] md:w-2/3 md:mx-auto md:px-0 [&>:not([hidden])~:not([hidden])]:mt-(--chat-gap) ${bottomSpaceClass}`} style={bottomSpaceStyle}>
         {isLoadingOlderMessages && <LoadingPill label={translations.loading} />}
         {messages.length === 0 && (isLoadingInitialMessages ? <DelayedSpinner label={translations.loading} className="h-[55vh]" /> : (
           <div className="flex h-[55vh] items-center justify-center text-sm text-muted-foreground">{translations.noMessagesYet || 'No messages yet'}</div>

@@ -77,7 +77,7 @@ const ChatWallpaperForm = ({ target, onClose }: { target: ChatWallpaperTarget; o
                 <button key={option} type="button" role="radio" aria-checked={scope === option}
                   disabled={saving || (option === 'both' && target.blocked)} onClick={() => setScope(option)}
                   className={cn('min-h-9 rounded-md px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-50',
-                    scope === option ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
+                    scope === option ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground')}>
                   {scopeLabels[option]}
                 </button>
               ))}

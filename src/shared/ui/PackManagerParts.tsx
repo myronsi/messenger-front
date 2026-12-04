@@ -16,7 +16,7 @@ export const PackRow = ({ preview, placeholder, title, detail, badge, index, onO
   <li className="motion-pack-row" style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}>
     <button type="button" onClick={onOpen}
       className="motion-press flex w-full items-center gap-3 rounded-2xl border border-border bg-muted/20 p-2 text-left transition-colors hover:bg-accent">
-      <span aria-hidden="true" className="flex h-12 w-[8.75rem] shrink-0 items-center gap-1 overflow-hidden rounded-xl bg-muted/60 px-1.5">
+      <span aria-hidden="true" className="flex h-12 w-35 shrink-0 items-center gap-1 overflow-hidden rounded-xl bg-muted/60 px-1.5">
         {preview.length > 0
           ? preview.slice(0, 4).map((item, position) => <span key={position} className="flex h-8 w-8 shrink-0 items-center justify-center">{item}</span>)
           : <span className="flex w-full items-center justify-center text-muted-foreground">{placeholder}</span>}
@@ -77,7 +77,7 @@ export const PackCreateBar = ({ summary, newLabel, titleLabel, createLabel, canc
       {shown && (
         <form className="motion-pack-panel flex gap-2" onSubmit={(event) => { void submit(event); }}>
           <input ref={input} aria-label={titleLabel} placeholder={titleLabel} maxLength={64} value={title} onChange={(event) => setTitle(event.target.value)}
-            className="min-w-0 flex-1 rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" />
+            className="min-w-0 flex-1 rounded-xl border border-input bg-background px-3 py-2 text-sm outline-hidden focus:ring-2 focus:ring-ring" />
           {open && <Button type="button" variant="ghost" onClick={() => { setOpen(false); setTitle(''); }}>{cancelLabel}</Button>}
           <Button type="submit" disabled={!title.trim() || busy}>{createLabel}</Button>
         </form>

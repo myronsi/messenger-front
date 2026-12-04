@@ -39,7 +39,7 @@ const ComposerActionButton: React.FC<ComposerActionButtonProps> = ({
       <div
         data-testid="recording-lock"
         aria-hidden="true"
-        className={`pointer-events-none absolute bottom-full left-1/2 mb-2 flex -translate-x-1/2 flex-col items-center gap-0.5 rounded-full border border-border/60 bg-background/90 px-2 py-2 text-muted-foreground shadow-lg backdrop-blur transition-opacity duration-150 ${
+        className={`pointer-events-none absolute bottom-full left-1/2 mb-2 flex flex-col items-center gap-0.5 rounded-full border border-border/60 bg-background/90 px-2 py-2 text-muted-foreground shadow-lg backdrop-blur-sm transition-opacity duration-150 ${
           holding ? 'opacity-100' : 'opacity-0'
         }`}
         style={{ transform: `translate(-50%, ${-progress * 12}px)` }}

@@ -73,7 +73,7 @@ const GroupParticipantsPanel: React.FC<Props> = ({
               <SelectTrigger className="h-8 w-32 px-2 text-xs">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="z-[1300]">
+              <SelectContent className="z-1300">
                 <SelectItem value="member">{roleLabel('member', translations)}</SelectItem>
                 <SelectItem value="moderator">{roleLabel('moderator', translations)}</SelectItem>
                 <SelectItem value="admin">{roleLabel('admin', translations)}</SelectItem>
@@ -96,7 +96,7 @@ const GroupParticipantsPanel: React.FC<Props> = ({
                   <MoreVertical className="h-4 w-4" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="z-[1300] w-48">
+              <DropdownMenuContent align="end" className="z-1300 w-48">
                 {canTransferOwnership && !isOwner && (
                   <DropdownMenuItem onClick={() => onTransferOwner(participant.username)} className="gap-2">
                     <Crown className="h-4 w-4 text-warning" />
@@ -149,7 +149,7 @@ const GroupParticipantsPanel: React.FC<Props> = ({
               onChange={(event) => setParticipantInput(event.target.value)}
               onKeyDown={(event) => event.key === 'Enter' && onAddParticipant()}
               placeholder={translations.enterUsername || 'Enter username'}
-              className="min-w-0 flex-1 rounded-md border border-border bg-card px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+              className="min-w-0 flex-1 rounded-md border border-border bg-card px-3 py-2 text-sm outline-hidden focus:ring-2 focus:ring-ring"
             />
             <button
               type="button"
@@ -208,7 +208,7 @@ const GroupParticipantsPanel: React.FC<Props> = ({
       <label className="flex items-center gap-2 rounded-full bg-muted px-3">
         <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={rawTranslations.profileRework.searchMembers}
-          aria-label={rawTranslations.profileRework.searchMembers} className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none [&::-webkit-search-cancel-button]:appearance-none" />
+          aria-label={rawTranslations.profileRework.searchMembers} className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-hidden [&::-webkit-search-cancel-button]:appearance-none" />
       </label>
       {channel ? <ChannelSubscriberList key={debounced} chatId={model.chatId} q={debounced} renderParticipant={renderParticipant} /> : (
       <section className="overflow-hidden rounded-2xl border border-border bg-card">

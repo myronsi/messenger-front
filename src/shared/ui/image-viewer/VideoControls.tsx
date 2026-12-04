@@ -10,7 +10,7 @@ const iconButton = 'grid shrink-0 place-items-center rounded-full transition-col
 const rangeClass = 'min-w-0 cursor-pointer appearance-none rounded-full bg-transparent text-white disabled:cursor-default '
   + '[&::-webkit-slider-runnable-track]:h-1 [&::-webkit-slider-runnable-track]:rounded-full [&::-moz-range-track]:h-1 [&::-moz-range-track]:bg-transparent '
   + '[&::-webkit-slider-thumb]:-mt-1 [&::-webkit-slider-thumb]:size-3 [&::-webkit-slider-thumb]:appearance-none '
-  + '[&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-current [&::-webkit-slider-thumb]:shadow '
+  + '[&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-current [&::-webkit-slider-thumb]:shadow-sm '
   + '[&::-moz-range-thumb]:size-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-current';
 const filled = (percent: number): CSSProperties => ({
   ['--fill' as string]: `${percent}%`,
@@ -34,7 +34,7 @@ export function VideoControls({ video, playback, visible }: VideoControlsProps) 
     <div
       data-testid="viewer-video-controls"
       data-viewer-controls
-      className={`absolute inset-x-3 bottom-3 z-[10000] mx-auto max-w-2xl transition-[opacity,transform] duration-300 ease-out sm:bottom-6 ${visible ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-2 opacity-0'}`}
+      className={`absolute inset-x-3 bottom-3 z-10000 mx-auto max-w-2xl transition-[opacity,transform] duration-300 ease-out sm:bottom-6 ${visible ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-2 opacity-0'}`}
     >
       <div className="rounded-2xl bg-black/60 px-2 pb-1.5 pt-2 text-white shadow-2xl ring-1 ring-white/10 backdrop-blur-xl sm:px-3">
         <input

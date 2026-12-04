@@ -11,7 +11,7 @@ export const ConnectionIndicator = () => {
   const offline = useOffline();
   if (!offline && !shouldShowConnectionNotice(status, realtime.hasOpened())) return null;
   const message = offline ? translations.waitingForNetwork : status === 'rejected' ? translations.connectionEnded : translations.reconnecting;
-  return <div role="status" aria-live="polite" className={`fixed left-1/2 top-2 ${CONNECTION_NOTICE_LAYER} -translate-x-1/2 whitespace-nowrap rounded-full bg-background px-4 py-2 text-sm shadow`}>
+  return <div role="status" aria-live="polite" className={`fixed left-1/2 top-2 ${CONNECTION_NOTICE_LAYER} -translate-x-1/2 whitespace-nowrap rounded-full bg-background px-4 py-2 text-sm shadow-sm`}>
     {message}
   </div>;
 };

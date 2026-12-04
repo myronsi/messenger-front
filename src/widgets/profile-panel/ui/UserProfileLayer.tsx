@@ -15,7 +15,7 @@ export const UserProfileLayer: React.FC<UserProfileLayerProps> = ({ isMobile, is
   if (isMobile) {
     return (
       <ModalSurface label={translations.userProfile} onDismiss={onClose} back="route" ownExit dismissOnBackdrop={false}
-        className={`fixed inset-0 z-[1000] bg-background ${windowSlide(!isClosing)}`}>
+        className={`fixed inset-0 z-1000 bg-background ${windowSlide(!isClosing)}`}>
         {children}
       </ModalSurface>
     );
@@ -23,7 +23,7 @@ export const UserProfileLayer: React.FC<UserProfileLayerProps> = ({ isMobile, is
   return (
     <ModalSurface label={translations.userProfile} onDismiss={onClose} back="route" ownExit
       data-testid="user-profile-backdrop"
-      className={`fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 px-6 py-6 transition-opacity duration-200 ease-out ${
+      className={`fixed inset-0 z-1000 flex items-center justify-center bg-black/40 px-6 py-6 transition-opacity duration-200 ease-out ${
         isClosing ? 'opacity-0' : 'opacity-100'
       }`}
     >

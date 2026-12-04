@@ -22,7 +22,7 @@ const padding = ({ isMine, isImage, isText, isSticker }: BubbleOptions) => {
 };
 
 export const bubbleClass = (options: BubbleOptions) => [
-  'motion-message-bubble relative w-fit min-w-0 max-w-full rounded-bubble [overflow-wrap:anywhere]',
+  'motion-message-bubble relative w-fit min-w-0 max-w-full rounded-bubble wrap-anywhere',
   options.deleting ? 'message-pop' : '',
   surface(options),
   padding(options),

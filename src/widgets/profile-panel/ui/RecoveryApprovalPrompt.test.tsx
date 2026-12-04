@@ -47,7 +47,7 @@ describe('RecoveryApprovalPrompt', () => {
   it('opens above full-screen windows such as settings', () => {
     render(<RecoveryApprovalPrompt />);
     emit(request('a'));
-    expect(screen.getByRole('dialog')).toHaveClass('z-[1200]');
+    expect(screen.getByRole('dialog')).toHaveClass('z-1200');
     expect(screen.getByRole('dialog')).not.toHaveClass('z-50');
   });
 

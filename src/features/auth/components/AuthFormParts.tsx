@@ -58,7 +58,7 @@ type PasswordInputProps = Omit<React.ComponentProps<typeof Input>, 'type'> & {
   copy?: { label: string; done: boolean; onCopy: () => void };
 };
 
-const iconButton = 'flex w-9 items-center justify-center rounded-md text-muted-foreground hover:text-subtle-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const iconButton = 'flex w-9 items-center justify-center rounded-md text-muted-foreground hover:text-subtle-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring';
 
 export const PasswordInput: React.FC<PasswordInputProps> = ({ showLabel, invalid, revealed = false, copy, className, ...props }) => {
   const [held, setVisible] = useState(false);
@@ -106,7 +106,7 @@ export const AuthDivider: React.FC<{ label: string }> = ({ label }) => (
 export const AuthSwitchLink: React.FC<{ prompt: string; action: string; onClick: () => void }> = ({ prompt, action, onClick }) => (
   <p className="text-center text-sm text-subtle-foreground">
     {prompt}{' '}
-    <button type="button" onClick={onClick} className="rounded-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <button type="button" onClick={onClick} className="rounded-sm font-medium text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
       {action}
     </button>
   </p>

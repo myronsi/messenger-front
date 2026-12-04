@@ -15,8 +15,8 @@ it('shows the reconnecting banner above open windows and calls', () => {
   render(<ConnectionIndicator />);
   const banner = screen.getByRole('status');
   expect(banner).toHaveTextContent('Reconnecting…');
-  expect(banner).toHaveClass('z-[1150]');
-  expect(banner).not.toHaveClass('z-[100]');
+  expect(banner).toHaveClass('z-1150');
+  expect(banner).not.toHaveClass('z-100');
 });
 
 afterEach(() => vi.restoreAllMocks());

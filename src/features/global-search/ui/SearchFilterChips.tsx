@@ -49,7 +49,7 @@ const Chip = ({ name, label, active, open, setOpen, clearLabel, onClear, childre
     <span data-testid={`global-search-filter-${name}`} className={`flex shrink-0 items-center rounded-full border text-sm ${
       active ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground'}`}>
       <PopoverTrigger asChild>
-        <button type="button" className="flex max-w-[12rem] items-center gap-1 py-1 pl-3 pr-2">
+        <button type="button" className="flex max-w-48 items-center gap-1 py-1 pl-3 pr-2">
           <span className="truncate">{active ? <EmojiText text={active} /> : label}</span>
           {!active && <ChevronDown className="h-3.5 w-3.5 shrink-0" />}
         </button>
@@ -60,7 +60,7 @@ const Chip = ({ name, label, active, open, setOpen, clearLabel, onClear, childre
         </button>
       )}
     </span>
-    <PopoverContent align="start" className="z-[70] max-h-80 w-64 overflow-auto p-1.5">{children}</PopoverContent>
+    <PopoverContent align="start" className="z-70 max-h-80 w-64 overflow-auto p-1.5">{children}</PopoverContent>
   </Popover>
 );
 
@@ -105,7 +105,7 @@ export const SearchFilterChips = ({ value, onChange, chats, senders, currentUser
   const ct = translations.channelComments.discover;
 
   return (
-    <div className="flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
+    <div className="flex gap-2 overflow-x-auto px-4 pb-2 scrollbar-none">
       <ToggleChip name="channels" label={ct.channels} active={!!value.channels}
         onToggle={() => onChange({ ...value, channels: !value.channels || undefined })} />
       <ToggleChip name="comments" label={ct.includeComments} active={!!value.comments}

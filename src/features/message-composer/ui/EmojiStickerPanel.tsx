@@ -62,7 +62,7 @@ export const EmojiStickerPanel = ({ onEmoji, onSticker, onDone, onStickersVisibl
         <div className="mx-2 mt-2 flex shrink-0 items-center gap-2 rounded-full bg-muted pl-3 pr-1">
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <input type="search" ref={focusSearch} value={query} onChange={(event) => setQuery(event.target.value)} aria-label={translations.searchEmojiAndStickers}
-            placeholder={translations.search} className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none" />
+            placeholder={translations.search} className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-hidden placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:appearance-none" />
           <button type="button" onClick={closeSearch} aria-label={translations.closeSearch}
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
             <X className="h-4 w-4" />

@@ -50,7 +50,7 @@ export const DiscoverChannels = ({ query, chats, translations, language, onOpenC
     <section data-testid="discover-channels">
       <SectionTitle title={t.title} />
       <div role="radiogroup" aria-label={f.byCategory} data-testid="discover-categories"
-        className="flex gap-1.5 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
+        className="flex gap-1.5 overflow-x-auto px-4 pb-2 scrollbar-none">
         {[null, ...CHANNEL_CATEGORIES].map((value) => (
           <button type="button" role="radio" key={value ?? 'all'} aria-checked={category === value} data-testid={`discover-category-${value ?? 'all'}`}
             onClick={() => setCategory(value)} className={pill(category === value)}>

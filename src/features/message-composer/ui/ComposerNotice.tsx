@@ -28,7 +28,7 @@ const ComposerNotice: React.FC<ComposerNoticeProps> = ({ message, closeLabel, on
     <div role="status" className={`${leaving ? 'motion-collapse-out' : 'motion-collapse-in'} -mb-2 grid`}>
       <div className="min-h-0 overflow-hidden">
         <div className="pb-2">
-          <div className="flex items-start gap-2 rounded-2xl bg-destructive/15 py-2 pl-3 pr-2 text-sm text-destructive shadow-sm">
+          <div className="flex items-start gap-2 rounded-2xl bg-destructive/15 py-2 pl-3 pr-2 text-sm text-destructive shadow-xs">
             <span className="min-w-0 flex-1">{message}</span>
             <button
               type="button"

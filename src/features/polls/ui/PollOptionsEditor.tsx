@@ -82,7 +82,7 @@ export const PollOptionsEditor = ({ options, quiz, correct, nextId, onOptions, o
                 value={option.text} maxLength={OPTION_MAX} enterKeyHint="next" aria-label={fillTemplate(t.optionPlaceholder, { number })}
                 placeholder={last ? t.addOption : fillTemplate(t.optionPlaceholder, { number })} onKeyDown={nextField(index)}
                 onChange={(event) => change(options.map((item) => (item.id === option.id ? { ...item, text: event.target.value } : item)))}
-                className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground" />
+                className="h-11 min-w-0 flex-1 bg-transparent text-base outline-hidden placeholder:text-muted-foreground" />
               {!last && options.length > 2 && (
                 <button type="button" aria-label={fillTemplate(t.removeOption, { number })}
                   onClick={() => change(options.filter((item) => item.id !== option.id), option.id)}

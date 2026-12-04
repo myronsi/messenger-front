@@ -85,7 +85,7 @@ const ChatHeaderSearch: React.FC<ChatHeaderSearchProps> = ({ chatId, onClose, on
 
   return (
     <>
-    <div data-testid="chat-header-search" className="motion-panel-in relative z-[60] flex h-[72px] shrink-0 items-center gap-1 border-b border-border bg-background px-4 sm:px-6">
+    <div data-testid="chat-header-search" className="motion-panel-in relative z-60 flex h-[72px] shrink-0 items-center gap-1 border-b border-border bg-background px-4 sm:px-6">
       {showList && total > 0 && (
         <ChatSearchResultsList results={results} query={searched} activeIndex={index}
           onSelect={(next) => { select(next); if (isMobile) setShowList(false); }} />
@@ -102,7 +102,7 @@ const ChatHeaderSearch: React.FC<ChatHeaderSearchProps> = ({ chatId, onClose, on
           }}
           placeholder={translations.searchInChat || 'Search in chat'}
           aria-label={translations.searchInChat || 'Search in chat'}
-          className="min-w-0 flex-1 bg-transparent text-sm outline-none"
+          className="min-w-0 flex-1 bg-transparent text-sm outline-hidden"
         />
         {isFetching && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />}
         {status && <span data-testid="chat-search-status" aria-live="polite" className="shrink-0 text-xs tabular-nums text-muted-foreground">{status}</span>}
@@ -123,7 +123,7 @@ const ChatHeaderSearch: React.FC<ChatHeaderSearchProps> = ({ chatId, onClose, on
     </div>
     {channel && (
       <div role="radiogroup" aria-label={translations.channelComments.search.scope} data-testid="chat-search-scope"
-        className="motion-panel-in relative z-[59] flex shrink-0 items-center gap-2 border-b border-border bg-background px-4 py-2 sm:px-6">
+        className="motion-panel-in relative z-59 flex shrink-0 items-center gap-2 border-b border-border bg-background px-4 py-2 sm:px-6">
         {scopeButton('posts', translations.channelComments.search.posts)}
         {scopeButton('comments', translations.channelComments.search.comments)}
       </div>

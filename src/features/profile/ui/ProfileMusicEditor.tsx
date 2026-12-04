@@ -30,7 +30,7 @@ export const ProfileMusicEditor = ({ music, onChange }: ProfileMusicEditorProps)
     <section data-testid="profile-music-editor" className="space-y-3">
       {music ? (
         <div className="flex items-center gap-3 rounded-xl bg-muted/60 p-2.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br from-primary to-primary/50 text-primary-foreground">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-linear-to-br from-primary to-primary/50 text-primary-foreground">
             {music.attachment.thumbnail_url
               ? <AuthenticatedImage src={music.attachment.thumbnail_url} alt="" className="h-full w-full object-cover" />
               : <Music2 className="h-5 w-5" aria-hidden="true" />}

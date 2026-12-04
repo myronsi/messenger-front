@@ -7,7 +7,7 @@ export const QrApprovalRoute = ({ requestId, onClose }: { requestId: string; onC
   const { data } = useGetSecuritySettingsQuery();
   const t = useLanguage().translations.qrLogin;
   return <ModalSurface label={t.approveTitle} lockScroll onDismiss={onClose} back="route"
-    className="fixed inset-0 z-[1100] flex items-center justify-center overflow-y-auto bg-gradient-to-br from-primary/10 to-background p-4">
+    className="fixed inset-0 z-1100 flex items-center justify-center overflow-y-auto bg-linear-to-br from-primary/10 to-background p-4">
     <QrApprovalPage requestId={requestId} twoFactorEnabled={data?.two_factor_enabled} onClose={onClose} />
   </ModalSurface>;
 };

@@ -25,7 +25,7 @@ const PublicGroupView = ({ preview, name, onDone }: { preview: GroupPreview; nam
       <GroupJoinCard preview={preview} name={name} onDone={onDone} join={join} />
       {reads && <ChannelPreview preview={preview} name={name} />}
       {reads ? (
-        <div className="sticky bottom-0 -mx-4 mt-4 border-t border-border bg-background/95 px-4 py-3 backdrop-blur">
+        <div className="sticky bottom-0 -mx-4 mt-4 border-t border-border bg-background/95 px-4 py-3 backdrop-blur-sm">
           <Button type="button" data-testid="channel-preview-subscribe" className="w-full" disabled={join.isLoading || join.blocked}
             onClick={() => void join.submit()}>
             {join.isLoading && <Loader2 className="h-4 w-4 animate-spin" />}{join.isLoading ? p.subscribing : p.subscribe}

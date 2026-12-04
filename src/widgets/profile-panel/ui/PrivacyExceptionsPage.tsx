@@ -74,7 +74,7 @@ const PrivacyExceptionsPage: React.FC<PrivacyExceptionsPageProps> = ({
                 event.preventDefault();
                 onAdd(typed);
               }}
-              className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
+              className="min-w-0 flex-1 bg-transparent text-sm outline-hidden" />
             {isSearching && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
           </label>
         )}

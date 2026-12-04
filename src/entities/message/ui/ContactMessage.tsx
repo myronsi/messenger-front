@@ -54,7 +54,7 @@ export const ContactMessage = ({ contact, isMine }: ContactMessageProps) => {
           : <ActionButton isMine={isMine} label={t.message} onClick={() => openChat(user.username)} />}
         footer={(
           <button type="button" onClick={viewProfile}
-            className={cn('block w-full border-t py-2 text-center text-sm font-medium focus-visible:outline-none',
+            className={cn('block w-full border-t py-2 text-center text-sm font-medium focus-visible:outline-hidden',
               isMine ? 'border-primary-foreground/20' : 'border-border/60 text-primary')}>
             {t.viewProfile}
           </button>

@@ -38,7 +38,7 @@ const MentionJumpButton: React.FC<Props> = ({ chatId, username, onJump }) => {
     <button type="button" data-testid="mention-jump" aria-label={label} title={label} disabled={isFetching} onClick={() => void jump()}
       className="pointer-events-auto relative flex h-11 w-11 items-center justify-center rounded-full border border-border/60 bg-background/85 text-primary shadow-lg shadow-foreground/15 backdrop-blur-xl transition-colors hover:bg-background">
       <AtSign className="h-5 w-5" aria-hidden="true" />
-      <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 min-w-[1.25rem] rounded-full bg-primary px-1 text-center text-xs font-semibold leading-5 text-primary-foreground ring-2 ring-background">
+      <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-primary px-1 text-center text-xs font-semibold leading-5 text-primary-foreground ring-2 ring-background">
         {count > MAX_BADGE ? `${MAX_BADGE}+` : count}
       </span>
     </button>

@@ -89,9 +89,9 @@ const QrCameraView = ({ onClose }: { onClose: () => void }) => {
 export const QrScannerDialog = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
   const t = useLanguage().translations.qrLogin;
   return <><Dialog open={open} onOpenChange={next => { if (!next) onClose(); }}>
-    <DialogContent hideClose overlayClassName="z-[1500]" className={'z-[1500] left-0 top-0 flex h-[100dvh] max-w-none translate-x-0 translate-y-0 flex-col gap-0 '
+    <DialogContent hideClose overlayClassName="z-1500" className={'z-1500 left-0 top-0 flex h-dvh max-w-none translate-x-0 translate-y-0 flex-col gap-0 '
       + 'rounded-none border-0 bg-black p-0 text-white sm:rounded-none data-[state=open]:slide-in-from-left-0 data-[state=open]:slide-in-from-top-0'}>
-      <div className="absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-3 bg-gradient-to-b from-black/70 to-transparent p-4">
+      <div className="absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-3 bg-linear-to-b from-black/70 to-transparent p-4">
         <div className="flex flex-col gap-1">
           <DialogTitle className="text-lg font-semibold text-white">{t.scanTitle}</DialogTitle>
           <DialogDescription className="text-sm text-white/80">{t.scanEntrySummary}</DialogDescription>

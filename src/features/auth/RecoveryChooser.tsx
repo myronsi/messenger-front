@@ -41,7 +41,7 @@ export const RecoveryChooser = ({ identifier, onIdentifierChange, onBack, onChoo
     <ul className="flex flex-col gap-2.5">
       {options.map(option => <li key={option.method}>
         <button type="button" onClick={() => onChoose(option.method)} className={cn(
-          'flex w-full items-start gap-3.5 rounded-xl p-3.5 text-left text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          'flex w-full items-start gap-3.5 rounded-xl p-3.5 text-left text-foreground transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
           option.highlighted ? 'border-2 border-primary bg-primary/10 hover:bg-primary/15' : 'border border-border hover:bg-accent/60',
         )}>
           <span className={cn('flex h-9 w-9 flex-none items-center justify-center rounded-lg',

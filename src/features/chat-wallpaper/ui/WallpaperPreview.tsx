@@ -14,7 +14,7 @@ interface WallpaperPreviewProps {
 
 export const WallpaperPreview = ({ wallpaper, tone, label, incoming, outgoing, className }: WallpaperPreviewProps) => (
   <figure aria-label={label} data-testid="appearance-preview"
-    className={cn('relative isolate flex flex-col gap-[var(--chat-gap)] overflow-hidden rounded-lg border border-border px-5 py-4', className)}>
+    className={cn('relative isolate flex flex-col gap-(--chat-gap) overflow-hidden rounded-lg border border-border px-5 py-4', className)}>
     <WallpaperFill wallpaper={wallpaper} tone={tone} className="absolute inset-0 -z-10" />
     <div className="flex justify-start">
       <div className="bubble-in message-tail-left max-w-[80%] rounded-bubble bg-accent px-3 py-1.5 text-accent-foreground">

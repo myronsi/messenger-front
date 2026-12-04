@@ -48,7 +48,7 @@ export const PollComposerDialog = ({ open, onClose, onSend }: PollComposerDialog
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) close(); }}>
       <DialogContent hideClose aria-describedby={undefined}
-        className="flex h-[100dvh] max-h-[100dvh] max-w-none flex-col gap-0 overflow-hidden p-0 md:h-[min(680px,calc(100dvh-2rem))] md:max-w-[900px] md:rounded-2xl">
+        className="flex h-dvh max-h-dvh max-w-none flex-col gap-0 overflow-hidden p-0 md:h-[min(680px,calc(100dvh-2rem))] md:max-w-[900px] md:rounded-2xl">
         <div className="flex h-14 shrink-0 items-center border-b border-border px-1.5 md:pl-6 md:pr-3">
           <button type="button" onClick={close} aria-label={t.cancel}
             className="motion-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-accent md:order-last md:text-muted-foreground">
@@ -61,14 +61,14 @@ export const PollComposerDialog = ({ open, onClose, onSend }: PollComposerDialog
           onSubmit={(event) => { event.preventDefault(); submit(); }}
           onKeyDown={(event) => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); submit(); } }}>
           <div className="flex min-h-0 flex-1">
-            <div className="min-w-0 flex-1 space-y-6 overflow-y-auto px-4 py-5 md:px-6">
+            <div className="min-w-0 flex-1 overflow-y-auto px-4 py-5 md:px-6 [&>:not([hidden])~:not([hidden])]:mt-6">
               <div className="space-y-2">
                 <label htmlFor={questionId} className="block px-1 text-[13px] font-semibold text-muted-foreground">{t.question}</label>
                 <div className="rounded-2xl border border-border bg-card px-4 pb-2.5 pt-3.5 focus-within:border-primary">
                   <textarea id={questionId} autoFocus rows={2} value={draft.question} maxLength={QUESTION_MAX} placeholder={t.questionPlaceholder}
                     enterKeyHint="next" onChange={(event) => update({ question: event.target.value })}
                     onKeyDown={(event) => { if (plainEnter(event)) { event.preventDefault(); firstOption(); } }}
-                    className="block w-full resize-none bg-transparent text-lg leading-snug outline-none placeholder:text-muted-foreground" />
+                    className="block w-full resize-none bg-transparent text-lg leading-snug outline-hidden placeholder:text-muted-foreground" />
                   <span className="block text-right text-xs text-muted-foreground">{draft.question.length} / {QUESTION_MAX}</span>
                 </div>
               </div>

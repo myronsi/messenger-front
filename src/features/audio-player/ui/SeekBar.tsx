@@ -55,13 +55,13 @@ export const SeekBar = ({ time, duration, label, onSeek, onScrub, variant = 'ful
         setDragging(null);
       }}
       onPointerCancel={() => setDragging(null)}
-      className={cn('group relative flex touch-none items-center outline-none', usable && 'cursor-pointer', thin ? 'h-3' : 'h-5', className)}>
+      className={cn('group relative flex touch-none items-center outline-hidden', usable && 'cursor-pointer', thin ? 'h-3' : 'h-5', className)}>
       <span className={cn('relative w-full overflow-hidden rounded-full bg-primary/15', thin ? 'h-0.5 group-hover:h-1' : 'h-1.5')}>
         <span className="absolute inset-y-0 left-0 rounded-full bg-primary" style={{ width: `${percent}%` }} />
       </span>
       {usable && (
         <span aria-hidden="true"
-          className={cn('absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary shadow transition-opacity',
+          className={cn('absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary shadow-sm transition-opacity',
             thin ? 'h-2.5 w-2.5 opacity-0 group-hover:opacity-100' : 'h-4 w-4 group-focus-visible:ring-2 group-focus-visible:ring-ring',
             dragging !== null && 'opacity-100')}
           style={{ left: `${percent}%` }} />

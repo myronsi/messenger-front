@@ -111,7 +111,7 @@ const ReactionMenu = forwardRef<HTMLDivElement, ReactionMenuProps>(
       <div
         ref={ref}
         data-testid="reaction-menu"
-        className="fixed z-[51]"
+        className="fixed z-51"
         style={{
           top: adjustedY,
           left: adjustedX,

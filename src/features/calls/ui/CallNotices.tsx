@@ -26,7 +26,7 @@ const CallNotices: React.FC<{ session: CallSession }> = ({ session }) => {
         </div>
       )}
       <AlertDialog open={!!session.takeoverCallId} onOpenChange={(open) => { if (!open) cancelTakeover(); }}>
-        <AlertDialogContent className="z-[1050]" overlayClassName="z-[1050]">
+        <AlertDialogContent className="z-1050" overlayClassName="z-1050">
           <AlertDialogHeader>
             <AlertDialogTitle>{translations.callTakeoverTitle}</AlertDialogTitle>
             <AlertDialogDescription>{translations.callTakeoverText}</AlertDialogDescription>

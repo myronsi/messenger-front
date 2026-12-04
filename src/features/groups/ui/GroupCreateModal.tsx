@@ -35,7 +35,7 @@ const GroupCreateModal: React.FC<GroupCreateModalProps> = ({ currentUsername, on
 
   return (
     <ModalSurface label={text.title} onDismiss={onClose} ownExit data-testid={channel ? 'channel-create' : 'group-create'} data-closing={closing || undefined}
-      className={cn('motion-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm sm:p-4', closing && 'is-closing pointer-events-none')}>
+      className={cn('motion-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-xs sm:p-4', closing && 'is-closing pointer-events-none')}>
       <div
         className={cn('motion-modal-panel relative flex h-dvh w-full flex-col overflow-hidden bg-card sm:h-auto sm:max-h-[90vh] sm:max-w-lg sm:rounded-2xl sm:border sm:border-border sm:shadow-lg',
           closing && 'is-closing')}>
@@ -65,7 +65,7 @@ const GroupCreateModal: React.FC<GroupCreateModalProps> = ({ currentUsername, on
                 placeholder={text.groupNamePlaceholder}
                 maxLength={GROUP_NAME_MAX_LENGTH}
                 ref={focusName}
-                className="w-full rounded-xl border border-input bg-background px-4 py-2.5 outline-none focus:ring-2 focus:ring-ring"
+                className="w-full rounded-xl border border-input bg-background px-4 py-2.5 outline-hidden focus:ring-2 focus:ring-ring"
               />
             </label>
           </div>
@@ -79,7 +79,7 @@ const GroupCreateModal: React.FC<GroupCreateModalProps> = ({ currentUsername, on
                 rows={3}
                 maxLength={GROUP_DESCRIPTION_MAX_LENGTH}
                 ref={focusDescription}
-                className="w-full resize-none rounded-xl border border-input bg-background px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring"
+                className="w-full resize-none rounded-xl border border-input bg-background px-4 py-2.5 text-sm outline-hidden focus:ring-2 focus:ring-ring"
               />
             </label>
           ) : (

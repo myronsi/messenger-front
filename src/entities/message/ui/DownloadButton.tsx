@@ -49,7 +49,7 @@ export const DownloadButton: React.FC<DownloadButtonProps> = ({ fileUrl, fileNam
   return (
     <button type="button" onClick={() => void handleClick()} data-testid="download-file"
       aria-label={`${download ? translations.cancelDownload : translations.download || 'Download'}: ${fileName}`}
-      className="grid size-8 shrink-0 place-items-center rounded-full focus:outline-none focus-visible:ring-2">
+      className="grid size-8 shrink-0 place-items-center rounded-full focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#3b82f6]/50">
       {download ? <ProgressCircle progress={download.progress} label={status ?? translations.download}><X size={14} /></ProgressCircle> : icon}
     </button>
   );

@@ -26,7 +26,7 @@ export const TrackMenu = ({ track, className, extra }: TrackMenuProps) => {
           <MoreHorizontal className="h-4 w-4" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="z-[1200]" onClick={(event) => event.stopPropagation()}>
+      <DropdownMenuContent align="end" className="z-1200" onClick={(event) => event.stopPropagation()}>
         <DropdownMenuItem onSelect={() => queueNext(track, t.playingNext)}><ListPlus className="mr-2 h-4 w-4" />{t.playNext}</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => queueLast(track, t.addedToQueue)}><ListEnd className="mr-2 h-4 w-4" />{t.addToQueue}</DropdownMenuItem>
         {canAddToPlaylist(track) && (

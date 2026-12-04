@@ -2,7 +2,7 @@ import { useLanguage } from '@/shared/contexts/LanguageContext';
 import type { ProfileExtrasDraft } from '../model/useProfileExtrasDraft';
 import { BirthdayPicker } from './BirthdayPicker';
 
-const FIELD = 'w-full rounded-md border border-input bg-background px-3 py-2 text-foreground outline-none focus:ring-2 focus:ring-ring';
+const FIELD = 'w-full rounded-md border border-input bg-background px-3 py-2 text-foreground outline-hidden focus:ring-2 focus:ring-ring';
 const PRONOUNS_MAX = 40;
 const CHIP = 'motion-press rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground';
 
