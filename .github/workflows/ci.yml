@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  contract:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
@@ -35,66 +35,83 @@ jobs:
         run: |
           npm run generate:api
           git diff --exit-code -- src/shared/api/generated
-      - name: Lint, typecheck, test and build
-        env:
-          VITE_BASE_URL: https://example.invalid/api
-        run: |
-          # Share one install, but wait for every check and preserve any failure.
-          npm run lint > lint.log 2>&1 & lint_pid=$!
-          npm run typecheck > typecheck.log 2>&1 & typecheck_pid=$!
-          npm test > test.log 2>&1 & test_pid=$!
-          npm run build > build.log 2>&1 & build_pid=$!
-          status=0
-          for pid in "$lint_pid" "$typecheck_pid" "$test_pid" "$build_pid"; do
-            wait "$pid" || status=1
-          done
-          for check in lint typecheck test build; do
-            echo "::group::$check"
-            cat "$check.log"
-            echo "::endgroup::"
-          done
-          exit "$status"
 
-  # Preserve existing required-check names while the work shares one installation.
   lint:
-    needs: build
-    if: always() && github.event_name != 'schedule'
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
-      - name: Verify combined checks passed
-        env:
-          RESULT: ${{ needs.build.result }}
-        run: test "$RESULT" = success
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --legacy-peer-deps --ignore-scripts
+      - run: npm run lint
 
   typecheck:
-    needs: build
-    if: always() && github.event_name != 'schedule'
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
-      - name: Verify combined checks passed
-        env:
-          RESULT: ${{ needs.build.result }}
-        run: test "$RESULT" = success
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --legacy-peer-deps --ignore-scripts
+      - run: npm run typecheck
+
+  test-shard:
+    if: github.event_name != 'schedule'
+    name: test ${{ matrix.shard }}/4
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --legacy-peer-deps --ignore-scripts
+      - run: npx vitest run --shard=${{ matrix.shard }}/4
 
   test:
-    needs: build
+    needs: test-shard
     if: always() && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
-      - name: Verify combined checks passed
+      - name: Every test shard passed
         env:
-          RESULT: ${{ needs.build.result }}
+          RESULT: ${{ needs.test-shard.result }}
         run: test "$RESULT" = success
 
-  contract:
-    needs: build
+  bundle:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --legacy-peer-deps --ignore-scripts
+      - run: npm run build
+        env:
+          VITE_BASE_URL: https://example.invalid/api
+
+  build:
+    needs: [contract, lint, typecheck, test, bundle]
     if: always() && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
-      - name: Verify combined checks passed
+      - name: Every check passed
         env:
-          RESULT: ${{ needs.build.result }}
-        run: test "$RESULT" = success
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do test "$result" = success; done
 
   # Real backend from Docker images: the version in scripts/backend-version on pull requests and
   # pushes, Go backend master nightly.
@@ -110,9 +127,26 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --legacy-peer-deps --ignore-scripts
-      - name: Start the backend
-        run: bash scripts/backend-up.sh ${{ github.event_name == 'schedule' && 'go-master' || '' }}
-      - run: ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Start the backend and install Chromium
+        run: |
+          bash scripts/backend-up.sh ${{ github.event_name == 'schedule' && 'go-master' || '' }} > backend-up.log 2>&1 & backend_pid=$!
+          ./node_modules/.bin/playwright install chromium > playwright-install.log 2>&1 & install_pid=$!
+          status=0
+          wait "$backend_pid" || status=1
+          wait "$install_pid" || status=1
+          for log in backend-up playwright-install; do
+            echo "::group::$log"
+            cat "$log.log"
+            echo "::endgroup::"
+          done
+          exit "$status"
       - run: npm run test:smoke
       - name: Backend logs
         if: failure()
