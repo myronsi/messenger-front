@@ -26,6 +26,16 @@ export const channelSettings = {
       saved: "Guardado",
       failed: "No se pudo guardar. Inténtalo de nuevo.",
     },
+    preview: {
+      subscribe: "Suscribirse",
+      subscribing: "Suscribiendo…",
+      title: "Últimas publicaciones",
+      readOnly: "Suscríbete para leer publicaciones anteriores y comentarios.",
+      empty: "Todavía no hay publicaciones.",
+      failed: "No se pudieron cargar las publicaciones.",
+      retry: "Reintentar",
+      report: "Denunciar publicación",
+    },
     adultLabel: "Contenido +18",
     errors: {
       blocked: "Una de estas etiquetas no está permitida. Quítala e inténtalo de nuevo.",

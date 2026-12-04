@@ -2267,7 +2267,8 @@ export interface paths {
          *     is deleted after 6 months. One active report per reporter and message; reporting again changes the reason
          *     and the note but keeps the first copy. `illegal` is a notice of illegal content and needs a `note` that
          *     explains why (`422` without it). A message the caller cannot see, a deleted message or a chat they are not in
-         *     is `404`; their own messages and system messages are `422`. Reports of users, messages and groups share the
+         *     is `404`, except a post of a public channel, which anyone who can read it with
+         *     `GET /public-groups/{public_name}/posts` can report; their own messages and system messages are `422`. Reports of users, messages and groups share the
          *     limit of 20 a day (`429`). Reporting a message does not block anyone and does not change the sender's
          *     account status.
          */
@@ -3512,6 +3513,39 @@ export interface paths {
          * @description The same rules as `POST /invites/{token}/join`.
          */
         post: operations["joinPublicGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public-groups/{public_name}/posts": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                public_name: components["parameters"]["PublicNameParam"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a public channel before subscribing
+         * @description The newest posts of a channel with a public name (at most 50, oldest to newest, no comments), for any
+         *     signed-in user who is not banned from it. Both cursors are always `null`: older posts need a subscription.
+         *     Members get the same page. Reading here counts no views and marks nothing read. The files of these posts
+         *     open with `GET /attachments/{attachment_id}/content`, and a reader can report a post with
+         *     `POST /chats/{chat_id}/messages/{message_id}/report` (`chat_id` from the post). A group that is not a
+         *     channel, a channel without a public name, or a ban is `404`. Rate limited per user, together with
+         *     `GET /public-groups/{public_name}`.
+         */
+        get: operations["listPublicChannelPosts"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -13481,6 +13515,41 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            426: components["responses"]["ClientOutdated"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listPublicChannelPosts: {
+        parameters: {
+            query?: {
+                /** @description Page size */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                public_name: components["parameters"]["PublicNameParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The newest posts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             426: components["responses"]["ClientOutdated"];
             429: components["responses"]["TooManyRequests"];
         };
