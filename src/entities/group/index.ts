@@ -1,4 +1,6 @@
 export * from './model/types';
 export * from './model/channelTopics';
+export * from './model/channelFlags';
 export * from './api/groupSharingApi';
 export { ChannelTopicChips } from './ui/ChannelTopicChips';
+export { AdultBadge } from './ui/AdultBadge';

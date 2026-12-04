@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronRight, MessageCircle, ShieldOff, Tag, Trash2 } from 'lucide-react';
+import { ChevronRight, MessageCircle, ShieldOff, SlidersHorizontal, Tag, Trash2 } from 'lucide-react';
 import { isChannelMode } from '@/entities/chat';
 import { ChannelTopicChips, knownCategory } from '@/entities/group';
 import { ProfileBio } from '@/entities/message';
@@ -76,6 +76,15 @@ const GroupProfileDetailsPanel: React.FC<Props> = ({ model, canDeleteGroup, curr
               {raw.channelSettings.categories[knownCategory(groupDetails?.category) ?? 'other']}
             </span>
           )}
+          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </button>
+      )}
+
+      {channel && manages && (
+        <button type="button" data-testid="channel-options-row" onClick={() => onOpenSharing('options')}
+          className="flex min-h-[48px] w-full items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5 text-left transition-colors hover:bg-accent/60">
+          <SlidersHorizontal className="h-5 w-5 shrink-0 text-subtle-foreground" aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate text-sm text-foreground">{raw.channelSettings.options.title}</span>
           <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </button>
       )}

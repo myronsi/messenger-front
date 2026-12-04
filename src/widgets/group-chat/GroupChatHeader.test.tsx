@@ -6,16 +6,17 @@ import type { GroupTranslations } from './groupChatTypes';
 
 vi.mock('@/shared/ui/AuthenticatedImage', () => ({ AuthenticatedImage: () => <img alt="" /> }));
 vi.mock('@/shared/contexts/LanguageContext', () => ({ useLanguage: () => ({ language: 'en', translations: {
-  search: 'Search', back: 'Back', channels: { subscribers: { one: '{count} subscriber', few: '{count} subscribers', many: '{count} subscribers', other: '{count} subscribers' } },
+  search: 'Search', back: 'Back', channelSettings: { adultLabel: '18+ content' }, channels: { subscribers: { one: '{count} subscriber', few: '{count} subscribers', many: '{count} subscribers', other: '{count} subscribers' } },
 } }) }));
+const details = vi.hoisted(() => ({ data: undefined as Record<string, unknown> | undefined }));
 vi.mock('@/entities/chat', async () => ({
   ...await vi.importActual<typeof import('@/entities/chat')>('@/entities/chat'),
-  useGetGroupDetailsQuery: () => ({ data: undefined }),
+  useGetGroupDetailsQuery: () => ({ data: details.data }),
 }));
 vi.mock('@/features/calls', () => ({ CallButton: () => <button type="button">Call</button>, OngoingCallBanner: () => <div>Ongoing call</div> }));
 vi.mock('@/features/chat-import', () => ({ useChatImportMenu: () => ({ items: null, dialogs: null }), ImportConfirmBanner: () => null, ImportStatusBanner: () => null }));
 
-beforeEach(() => vi.useFakeTimers());
+beforeEach(() => { vi.useFakeTimers(); details.data = undefined; });
 afterEach(() => vi.useRealTimers());
 
 it('opens the group search with a long press on the header without opening the profile', () => {
@@ -51,6 +52,14 @@ it('shows the subscriber count of a channel and no call button', () => {
   expect(screen.getByText('1500 subscribers')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Call' })).not.toBeInTheDocument();
   expect(screen.queryByText('Ongoing call')).not.toBeInTheDocument();
+});
+
+it('labels an 18+ channel in the header', () => {
+  details.data = { chat_id: '5', sensitive: true };
+  const translations = { participantsCountOther: '{count} participants' } as GroupTranslations;
+  render(<GroupChatHeader name="Late night" avatar="/a.png" participantCount={3} channel translations={translations}
+    onBack={vi.fn()} onOpenProfile={vi.fn()} />);
+  expect(screen.getByRole('img', { name: '18+ content' })).toHaveTextContent('18+');
 });
 
 it('keeps the call button in a group', () => {

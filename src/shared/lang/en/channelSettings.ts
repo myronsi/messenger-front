@@ -14,6 +14,17 @@ export const channelSettings = {
     needsPublicName: "Give the channel a public name first. Only public channels have a category and tags.",
     tagLimit: "A channel has at most 5 tags.",
     tagInvalid: "A tag has 1 to 24 letters or digits.",
+    options: {
+      title: "Channel settings",
+      sensitive: "18+ content",
+      sensitiveHint: "Content for adults. People see an 18+ label on the channel.",
+      recommendable: "Recommend to others",
+      recommendableHint: "Let the channel be suggested to people who do not follow it.",
+      ownerOnly: "Only the owner changes these settings.",
+      saved: "Saved",
+      failed: "Could not save. Try again.",
+    },
+    adultLabel: "18+ content",
     errors: {
       blocked: "One of these tags is not allowed. Remove it and try again.",
       invalid: "Check the category and tags and try again.",

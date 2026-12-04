@@ -101,9 +101,23 @@ describe('GroupProfileDialogShell', () => {
       />,
     );
     expect(screen.getByText('2 subscribers')).toBeInTheDocument();
+    expect(screen.queryByTestId('adult-badge')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Start call' })).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Subscribers' })).toBeInTheDocument();
     fireEvent.pointerDown(screen.getByRole('button', { name: 'More' }), { button: 0, ctrlKey: false, pointerType: 'mouse' });
     expect(screen.getByRole('menuitem', { name: 'Leave channel' })).toBeInTheDocument();
+  });
+
+  it('labels an 18+ channel next to its name', () => {
+    render(
+      <GroupProfileDialogShell
+        chatId="31" canMute={false} channel adult memberCount={2} open isClosing={false} onOpenChange={vi.fn()}
+        currentGroupName="Late night" currentGroupAvatar={getAvatarSrc(DEFAULT_GROUP_AVATAR)} participants={[]} visibleViews={['details']}
+        canShowPhotosAction={false} canShowAudiosAction={false} activeView="details" panelTransition={null}
+        onSelectView={vi.fn()} renderPanelContent={() => null} groupConfirm={null} onCloseGroupConfirm={vi.fn()}
+        isAvatarViewerOpen={false} setIsAvatarViewerOpen={vi.fn()} currentRole="member"
+      />,
+    );
+    expect(screen.getByRole('heading', { name: /Late night/ })).toContainElement(screen.getByTestId('adult-badge'));
   });
 });

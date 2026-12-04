@@ -2,6 +2,7 @@ import { isPersistedId } from '@/shared/api/entityId';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useGetChatAudiosQuery, useGetChatFilesQuery, useGetChatLinksQuery, useGetChatPhotosQuery, ProfileLinksPanel } from '@/entities/message';
 import { isChannelMode, useGetOneOnOneChatsQuery } from '@/entities/chat';
+import { isAdultChannel } from '@/entities/group';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { useBackToClose } from '@/shared/lib/useBackToClose';
 import { useDelayedUnmount } from '@/shared/lib/useDelayedUnmount';
@@ -221,7 +222,7 @@ const GroupProfileDialog: React.FC<GroupProfileDialogProps> = (model) => {
   };
 
   return <GroupProfileDialogShell
-    chatId={chatId} canMute={canMute} channel={channel} memberCount={groupDetails?.member_count}
+    chatId={chatId} canMute={canMute} channel={channel} adult={channel && isAdultChannel(groupDetails)} memberCount={groupDetails?.member_count}
     open={open} isClosing={isClosing} onOpenChange={onOpenChange}
     currentGroupName={currentGroupName} currentGroupAvatar={currentGroupAvatar}
     participants={participants} visibleViews={visiblePanelOrder} description={groupDetails?.description} currentRole={currentRole}
