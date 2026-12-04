@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.6.41](https://github.com/myronsi/messenger-front/compare/v0.6.40...v0.6.41) (2026-12-04)
+
+
+### Features
+
+* **channels:** 18+ and recommendation settings with an 18+ label ([#296](https://github.com/myronsi/messenger-front/issues/296)) ([98f5908](https://github.com/myronsi/messenger-front/commit/98f59083b794b74a0deeed369af6c40683fc490f))
+* **channels:** apply merged poll counts in channels ([#300](https://github.com/myronsi/messenger-front/issues/300)) ([1738963](https://github.com/myronsi/messenger-front/commit/1738963d49572dd2559b26a521cbc3e49360252a))
+* **channels:** category and tags editor, chips and Discover filters ([#295](https://github.com/myronsi/messenger-front/issues/295)) ([abd2961](https://github.com/myronsi/messenger-front/commit/abd29619cfeddc5a732dbde3a1852a7745d45613))
+* **channels:** comments under channel posts, comment search and Discover ([#294](https://github.com/myronsi/messenger-front/issues/294)) ([fc8942b](https://github.com/myronsi/messenger-front/commit/fc8942b73d23b9910e010097bd8826ff2ca2985e))
+* **channels:** create channels, read-only channel view for subscribers ([#289](https://github.com/myronsi/messenger-front/issues/289)) ([c323b21](https://github.com/myronsi/messenger-front/commit/c323b21786fea5a95e0628717a366dedb20145b3))
+* **channels:** read a public channel before subscribing ([#298](https://github.com/myronsi/messenger-front/issues/298)) ([7397fdf](https://github.com/myronsi/messenger-front/commit/7397fdf89e2bea949f8119ce8162b3d3a5ea4ee6))
+* **channels:** show moderation's channel actions ([#299](https://github.com/myronsi/messenger-front/issues/299)) ([d7cec2f](https://github.com/myronsi/messenger-front/commit/d7cec2f8597c7bf30c772358a7207a4b359b5f8e))
+* **channels:** signed posts and posts shown as the channel ([#297](https://github.com/myronsi/messenger-front/issues/297)) ([eada8a4](https://github.com/myronsi/messenger-front/commit/eada8a4e842e1d091e1db19724a986db75c6f93b))
+* **channels:** view counts and reaction counts without names ([#292](https://github.com/myronsi/messenger-front/issues/292)) ([2d445e7](https://github.com/myronsi/messenger-front/commit/2d445e7709a8c38e79845299c5118809d3292b21))
+
 ## [0.6.40](https://github.com/myronsi/messenger-front/compare/v0.6.39...v0.6.40) (2026-11-27)
 
 
