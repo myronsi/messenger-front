@@ -19,7 +19,7 @@ export function MessageLink({ href, children }: { href: string; children: React.
     <>
     <ContextMenu open={open} onOpenChange={value => { setOpen(value); if (value) { held.current = true; setCopyFailed(false); } }}>
       <ContextMenuTrigger asChild>
-        <a ref={linkRef} href={href} target="_blank" rel="noopener noreferrer" className="select-none break-words text-inherit underline decoration-current underline-offset-2"
+        <a ref={linkRef} href={href} target="_blank" rel="noopener noreferrer" className="select-none wrap-break-word text-inherit underline decoration-current underline-offset-2"
           style={{ WebkitTouchCallout: 'none' }}
           onPointerDown={event => { event.stopPropagation(); if (!open) held.current = false; }}
           onTouchStart={event => event.stopPropagation()} onTouchMove={event => event.stopPropagation()}
@@ -40,7 +40,7 @@ export function MessageLink({ href, children }: { href: string; children: React.
           {children}
         </a>
       </ContextMenuTrigger>
-      <ContextMenuContent ref={menuRef} className="z-[11000]" onClick={event => event.stopPropagation()} onContextMenu={event => event.stopPropagation()}
+      <ContextMenuContent ref={menuRef} className="z-11000" onClick={event => event.stopPropagation()} onContextMenu={event => event.stopPropagation()}
         onCloseAutoFocus={event => { if (confirming) event.preventDefault(); }}
         onTouchStart={event => event.stopPropagation()} onTouchMove={event => event.stopPropagation()}
         onTouchEnd={event => event.stopPropagation()} onTouchCancel={event => event.stopPropagation()}>

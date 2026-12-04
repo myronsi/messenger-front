@@ -101,7 +101,7 @@ export const StickerPackEditor = ({ packId, onBack }: StickerPackEditorProps) =>
           {cover ? <StickerImage url={cover.image.url} stillUrl={cover.image.panel_url} emoji={cover.emoji} className="h-full w-full" /> : <StickerIcon className="h-5 w-5" />}
         </span>
         <input
-          className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-2 py-1 text-base font-semibold hover:border-input focus:border-input focus:outline-none"
+          className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-2 py-1 text-base font-semibold hover:border-input focus:border-input focus:outline-hidden"
           aria-label={translations.stickerPackTitle} maxLength={64} value={title ?? pack.title}
           onChange={(event) => setTitle(event.target.value)} onBlur={saveTitle}
           onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
@@ -186,7 +186,7 @@ export const StickerPackEditor = ({ packId, onBack }: StickerPackEditorProps) =>
               onClick={() => setSelected(selected === sticker.id ? null : sticker.id)}>
               <StickerImage url={sticker.image.url} stillUrl={sticker.image.panel_url} emoji={sticker.emoji} className="h-full w-full" />
               {selected === sticker.id && (
-                <span className="absolute -left-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow">
+                <span className="absolute -left-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
                   <Check className="h-4 w-4" />
                 </span>
               )}

@@ -70,7 +70,7 @@ export const EmojiPackEditor = ({ pack, onBack }: { pack: EmojiPack; onBack?: ()
         {pack.can_edit && !isGroup ? (
           <input aria-label={t.newPackTitle} maxLength={64} value={title ?? pack.title} onChange={(event) => setTitle(event.target.value)} onBlur={saveTitle}
             onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
-            className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-2 py-1 text-base font-semibold hover:border-input focus:border-input focus:outline-none" />
+            className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-2 py-1 text-base font-semibold hover:border-input focus:border-input focus:outline-hidden" />
         ) : <p className="min-w-0 flex-1 truncate px-2 text-base font-semibold">{isGroup ? t.groupEmoji : pack.title}</p>}
         {pack.slug && (
           <button type="button" onClick={copyLink} aria-label={copied ? t.linkCopied : t.copyLink} title={copied ? t.linkCopied : t.copyLink}

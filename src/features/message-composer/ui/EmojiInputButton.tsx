@@ -38,7 +38,7 @@ export const EmojiInputButton = ({ inputRef, value, onChange, maxLength, classNa
         </button>
       </PopoverTrigger>
       <PopoverContent side="bottom" align="end" sideOffset={8} collisionPadding={12} onOpenAutoFocus={(event) => event.preventDefault()}
-        className="z-[1300] h-[min(24rem,55dvh)] w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl p-0">
+        className="z-1300 h-[min(24rem,55dvh)] w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl p-0">
         <EmojiStickerPanel onEmoji={addEmoji} onDone={() => setOpen(false)} />
       </PopoverContent>
     </Popover>

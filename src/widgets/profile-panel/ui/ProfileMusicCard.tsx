@@ -25,7 +25,7 @@ export const ProfileMusicCard = ({ music, ownerName }: ProfileMusicCardProps) =>
     else playAudio(track);
   };
   return (
-    <section data-testid="profile-music" className="flex items-center gap-3 rounded-2xl border border-border bg-card/80 p-2.5 backdrop-blur">
+    <section data-testid="profile-music" className="flex items-center gap-3 rounded-2xl border border-border bg-card/80 p-2.5 backdrop-blur-sm">
       <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted text-muted-foreground">
         {attachment.thumbnail_url
           ? <AuthenticatedImage src={attachment.thumbnail_url} alt="" className="h-full w-full object-cover" />

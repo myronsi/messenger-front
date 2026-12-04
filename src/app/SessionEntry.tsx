@@ -25,7 +25,7 @@ const JoinGroupDialog = lazy(() => import('@/features/sharing').then(module => (
 function SessionFailed() {
   const { translations } = useLanguage();
   return (
-    <main className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background p-4 text-center">
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background p-4 text-center">
       <p role="status" className="text-sm text-muted-foreground">{translations.errorLoading}</p>
       <Button variant="outline" onClick={() => window.location.reload()}>{translations.securityPage.retry}</Button>
     </main>
@@ -122,7 +122,7 @@ export function SessionEntry() {
 
   return (
     <ChunkErrorBoundary key={username ? 'messenger' : 'auth'} fallback={<SessionFailed />}>
-      <Suspense fallback={<main className="min-h-[100dvh] bg-background" />}>
+      <Suspense fallback={<main className="min-h-dvh bg-background" />}>
         {username
           ? (
             <CurrentUsernameContext.Provider value={username}>

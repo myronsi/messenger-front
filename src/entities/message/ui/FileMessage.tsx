@@ -33,7 +33,7 @@ const FileMessage: React.FC<FileMessageProps> = ({ config, fileName, fileUrl, is
     >
       {uploading ? (
         <button type="button" onClick={onCancelUpload} disabled={!onCancelUpload} data-testid="cancel-upload"
-          aria-label={`${translations.cancelUpload}: ${fileName}`} className="shrink-0 rounded-full focus:outline-none focus-visible:ring-2">
+          aria-label={`${translations.cancelUpload}: ${fileName}`} className="shrink-0 rounded-full focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[#3b82f6]/50">
           <ProgressCircle progress={uploadProgress} label={status ?? ''}><X size={16} /></ProgressCircle>
         </button>
       ) : (

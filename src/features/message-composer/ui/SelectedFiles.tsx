@@ -60,19 +60,19 @@ function SelectedMediaTile({ file, removeLabel, drawing, onRemove, onDraw, onOri
       {drawing && <DrawingOverlay drawing={drawing.drawing} aspect={drawing.aspect} />}
       {onDraw && !isVideo && (
         <button type="button" onClick={onDraw} aria-label={`${drawing ? t.drawingEdit : t.drawOnImage} ${file.name}`} title={t.drawOnImage}
-          className={`motion-press absolute bottom-1 left-1 grid size-6 place-items-center rounded-full text-white backdrop-blur-sm transition-colors ${drawing ? 'bg-primary' : 'bg-black/60 hover:bg-black/80'}`}>
+          className={`motion-press absolute bottom-1 left-1 grid size-6 place-items-center rounded-full text-white backdrop-blur-xs transition-colors ${drawing ? 'bg-primary' : 'bg-black/60 hover:bg-black/80'}`}>
           <Brush className="size-3.5" />
         </button>
       )}
       {onOriginal && originalOf(file) && (
         <button type="button" onClick={() => onOriginal(originalOf(file) as File)} aria-label={`${t.sendAsFile} ${file.name}`} title={t.sendAsFileHint}
           data-testid="send-original"
-          className="motion-press absolute bottom-1 right-1 grid size-6 place-items-center rounded-full bg-black/60 text-white backdrop-blur-sm transition-colors hover:bg-black/80">
+          className="motion-press absolute bottom-1 right-1 grid size-6 place-items-center rounded-full bg-black/60 text-white backdrop-blur-xs transition-colors hover:bg-black/80">
           <FileImage className="size-3.5" />
         </button>
       )}
       <button type="button" onClick={onRemove} aria-label={`${removeLabel} ${file.name}`}
-        className="motion-press absolute right-1 top-1 grid size-5 place-items-center rounded-full bg-black/60 text-white backdrop-blur-sm transition-colors hover:bg-black/80">
+        className="motion-press absolute right-1 top-1 grid size-5 place-items-center rounded-full bg-black/60 text-white backdrop-blur-xs transition-colors hover:bg-black/80">
         <X className="size-3" strokeWidth={3} />
       </button>
     </div>
@@ -148,7 +148,7 @@ export default function SelectedFiles(props: SelectedMediaStripProps) {
             <SelectedFileChip key={`${file.name}-${file.size}-${file.lastModified}-${index}`} file={file} removeLabel={props.removeLabel}
               onRemove={() => props.onRemove(index)} />
           ))}
-          {!media.length && props.canAdd && <AddTile label={props.addLabel} onAdd={props.onAdd} className="size-[3.75rem]" />}
+          {!media.length && props.canAdd && <AddTile label={props.addLabel} onAdd={props.onAdd} className="size-15" />}
         </div>
       )}
       {messageCount > 1 && <p data-testid="caption-target" className="truncate px-2 text-xs text-muted-foreground">{captionTarget}</p>}

@@ -21,7 +21,7 @@ export const StickerMessage = ({ sticker, onBroken }: StickerMessageProps) => {
       type="button"
       data-testid="sticker-message"
       aria-label={translations.stickerLabel.replace('{emoji}', sticker.emoji)}
-      className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="block rounded-xl focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       onTouchStart={() => { touchedAt.current = Date.now(); }}
       onClick={(event) => {
         const pressed = touchedAt.current;

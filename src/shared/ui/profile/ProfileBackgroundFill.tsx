@@ -38,7 +38,7 @@ export const ProfilePageBackdrop = ({ background }: { background?: ProfileBackgr
   return (
     <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
       <ProfileBackgroundFill background={background} className="h-full w-full scale-110 opacity-25 blur-2xl dark:opacity-20" />
-      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/60 to-background" />
+      <div className="absolute inset-0 bg-linear-to-b from-transparent via-background/60 to-background" />
     </div>
   );
 };

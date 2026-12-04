@@ -41,7 +41,7 @@ const ScrollToBottomButton: React.FC<ScrollToBottomButtonProps> = ({ visible, co
         >
           <ChevronDown className="h-5 w-5" aria-hidden="true" />
           {count > 0 && (
-            <span aria-hidden="true" className="absolute -top-1.5 -right-1.5 min-w-[1.25rem] rounded-full bg-primary px-1 text-center text-xs font-semibold leading-5 text-primary-foreground ring-2 ring-background">
+            <span aria-hidden="true" className="absolute -top-1.5 -right-1.5 min-w-5 rounded-full bg-primary px-1 text-center text-xs font-semibold leading-5 text-primary-foreground ring-2 ring-background">
               {count > MAX_BADGE ? `${MAX_BADGE}+` : count}
             </span>
           )}

@@ -3,7 +3,7 @@ import { LEGAL_PAGES } from '@/shared/lib/helpSite';
 import { cn } from '@/shared/lib/utils';
 import { HelpSiteLink } from './HelpSiteLink';
 
-const linkClass = 'rounded-sm text-muted-foreground hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const linkClass = 'rounded-sm text-muted-foreground hover:text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring';
 
 export function LegalFooter({ className }: { className?: string }) {
   const t = useLanguage().translations.legal;

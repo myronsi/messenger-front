@@ -29,8 +29,8 @@ export const ChoiceGroup = <T extends string>({ label, value, options, labels, i
       const active = option === value;
       return (
         <button key={option} type="button" role="radio" aria-checked={active} onClick={() => onChange(option)}
-          className={`flex min-h-9 items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-            active ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>
+          className={`flex min-h-9 items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${
+            active ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'}`}>
           {Icon && <Icon className="h-4 w-4" aria-hidden="true" />}
           <span className="truncate">{labels[option]}</span>
         </button>
@@ -55,7 +55,7 @@ export const AccentSwatches: React.FC<AccentSwatchesProps> = ({ label, value, to
       return (
         <button key={id} type="button" role="radio" aria-checked={active} aria-label={names[id]} title={names[id]} onClick={() => onChange(id)}
           style={{ backgroundColor: `hsl(${toCss(palette.primary)})`, color: `hsl(${toCss(palette.primaryForeground)})` }}
-          className={`flex h-9 w-9 items-center justify-center rounded-full ring-offset-2 ring-offset-background transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+          className={`flex h-9 w-9 items-center justify-center rounded-full ring-offset-2 ring-offset-background transition-transform hover:scale-105 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${
             active ? 'ring-2 ring-foreground/70' : ''}`}>
           {active && <Check className="h-4 w-4" aria-hidden="true" />}
         </button>
@@ -74,6 +74,6 @@ interface DeviceOnlySwitchProps {
 export const DeviceOnlySwitch: React.FC<DeviceOnlySwitchProps> = ({ label, setting, checked, onChange }) => (
   <label className="flex shrink-0 cursor-pointer items-center gap-2 text-xs text-muted-foreground">
     <span>{label}</span>
-    <Switch checked={checked} onCheckedChange={onChange} aria-label={`${label}: ${setting}`} className="h-5 w-9 [&>span]:h-4 [&>span]:w-4 [&>span]:data-[state=checked]:translate-x-4" />
+    <Switch checked={checked} onCheckedChange={onChange} aria-label={`${label}: ${setting}`} className="h-5 w-9 [&>span]:h-4 [&>span]:w-4 data-[state=checked]:[&>span]:translate-x-4" />
   </label>
 );

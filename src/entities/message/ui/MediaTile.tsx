@@ -35,7 +35,7 @@ export default function MediaTile({ url, poster, name, isVideo, badge = 'md', cl
       {...preloadHandlers}
       onClick={(event) => { event.stopPropagation(); onOpen(); }}
       style={!ready && placeholderDataURL(placeholder) ? { ...style, backgroundImage: `url(${placeholderDataURL(placeholder)})`, backgroundSize: 'cover' } : style}
-      className={`group relative block min-h-0 min-w-0 overflow-hidden bg-muted focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${ready ? '' : 'animate-pulse'} ${className}`}
+      className={`group relative block min-h-0 min-w-0 overflow-hidden bg-muted focus-visible:z-10 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${ready ? '' : 'animate-pulse'} ${className}`}
     >
       <MediaVisual url={url} poster={poster} isVideo={isVideo} onReady={markReady}
         onImageSize={(width, height) => { if (width && height) setLoadedAspect(width / height); }}

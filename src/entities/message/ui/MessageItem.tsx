@@ -244,7 +244,7 @@ const MessageItem: React.FC<MessageItemProps> = ({
                   </div>
                 )}
                 {isImage && !hasImageCaption && hasTime && (
-                  <div data-testid="image-message-time" className={`absolute bottom-1.5 flex items-center rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white shadow-sm backdrop-blur-sm ${isMine ? 'right-1.5' : 'left-1.5'}`}>
+                  <div data-testid="image-message-time" className={`absolute bottom-1.5 flex items-center rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white shadow-xs backdrop-blur-xs ${isMine ? 'right-1.5' : 'left-1.5'}`}>
                     {time()}
                   </div>
                 )}

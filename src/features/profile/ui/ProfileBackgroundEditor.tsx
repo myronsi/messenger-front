@@ -82,7 +82,7 @@ export const ProfileBackgroundEditor = ({ title, background, onSave, embedded = 
         <div className="relative h-20 overflow-hidden rounded-xl bg-muted">
           <ProfileBackgroundFill background={background} className="absolute inset-0 h-full w-full" />
           <button type="button" onClick={() => void run(null)} disabled={busy} aria-label={t.removeBackground}
-            className="motion-press absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-background/80 text-destructive backdrop-blur transition-colors hover:bg-background">
+            className="motion-press absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-background/80 text-destructive backdrop-blur-sm transition-colors hover:bg-background">
             <Trash2 className="h-4 w-4" />
           </button>
         </div>
@@ -94,7 +94,7 @@ export const ProfileBackgroundEditor = ({ title, background, onSave, embedded = 
             <button key={name} type="button" aria-label={name} aria-pressed={activePreset === name} disabled={busy}
               onClick={() => void run({ kind: 'preset', preset: name })} style={{ backgroundImage: presetGradient(name) }}
               className={cn('motion-press relative h-12 rounded-xl ring-offset-2 ring-offset-background transition', activePreset === name && 'ring-2 ring-primary')}>
-              {activePreset === name && <Check className="absolute inset-0 m-auto h-5 w-5 text-white drop-shadow" />}
+              {activePreset === name && <Check className="absolute inset-0 m-auto h-5 w-5 text-white drop-shadow-sm" />}
             </button>
           ))}
         </div>

@@ -56,7 +56,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
             <AuthenticatedImage src={interlocutorAvatar} alt={displayName} className="motion-avatar w-9 h-9 rounded-full border border-border object-cover md:hidden" />
             <span className="motion-header-text flex min-w-0 flex-col items-start">
               <span className="flex max-w-full items-center gap-2">
-                <span className="truncate text-base font-semibold leading-tight sm:text-lg">{interlocutorDeleted ? translations.deletedUser || 'Deleted User' : <EmojiText text={displayName} />}</span>
+                <span className="truncate text-base font-semibold leading-tight sm:text-lg sm:leading-7">{interlocutorDeleted ? translations.deletedUser || 'Deleted User' : <EmojiText text={displayName} />}</span>
                 {!interlocutorDeleted && !saved && <RestrictedAccountLabel label={peer?.account_label} className="shrink-0" />}
               </span>
               {!interlocutorDeleted && !saved && (

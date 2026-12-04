@@ -123,7 +123,7 @@ const AudioMessage: React.FC<AudioMessageProps> = ({
         onPointerDown={warm}
         onFocus={warm}
         aria-label={`${isPlaying ? 'Pause' : 'Play'} ${label}`}
-        className={`motion-press relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full shadow-sm transition-colors disabled:opacity-50 ${
+        className={`motion-press relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full shadow-xs transition-colors disabled:opacity-50 ${
           isMine ? 'bg-primary-foreground text-primary hover:bg-primary-foreground/90' : 'bg-primary text-primary-foreground hover:bg-primary/90'
         }`}
       >

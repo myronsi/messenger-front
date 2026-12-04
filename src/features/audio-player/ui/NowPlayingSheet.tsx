@@ -44,9 +44,9 @@ const compactStyle: CSSProperties = {
 const Ambient = ({ cover, id }: { cover?: string; id: string }) => (
   <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[460px] overflow-hidden">
     <div key={id} data-testid="now-playing-ambient" className="motion-ambient absolute -inset-10 scale-125 opacity-50 blur-3xl">
-      {cover ? <AuthenticatedImage src={cover} alt="" className="h-full w-full object-cover" /> : <div className="h-full w-full bg-gradient-to-br from-primary to-primary/10" />}
+      {cover ? <AuthenticatedImage src={cover} alt="" className="h-full w-full object-cover" /> : <div className="h-full w-full bg-linear-to-br from-primary to-primary/10" />}
     </div>
-    <div className="absolute inset-0 bg-gradient-to-b from-background/10 via-background/70 to-background" />
+    <div className="absolute inset-0 bg-linear-to-b from-background/10 via-background/70 to-background" />
   </div>
 );
 
@@ -115,7 +115,7 @@ const NowPlayingSheet = ({ closing }: { closing: boolean }) => {
 
   return (
     <ModalSurface label={t.nowPlayingTitle} onDismiss={closeNowPlaying} ownExit
-      className={cn('now-playing-backdrop fixed inset-0 z-[80] flex items-stretch justify-center sm:items-center sm:p-6', closing && 'is-closing')}
+      className={cn('now-playing-backdrop fixed inset-0 z-80 flex items-stretch justify-center sm:items-center sm:p-6', closing && 'is-closing')}
       style={{ backgroundColor: `rgb(0 0 0 / ${0.5 * fade})` }}
       >
       <div ref={scroll.target} data-testid="now-playing" data-closing={closing || undefined} style={panelStyle}
@@ -193,7 +193,7 @@ const NowPlayingSheet = ({ closing }: { closing: boolean }) => {
             {tabs.map((item) => (
               <button key={item.key} type="button" role="tab" aria-selected={tab === item.key} onClick={() => setTab(item.key)}
                 className={cn('truncate rounded-lg px-2 py-1.5 text-xs font-medium transition-colors',
-                  tab === item.key ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>
+                  tab === item.key ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground')}>
                 {item.label}
               </button>
             ))}

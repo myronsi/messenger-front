@@ -9,7 +9,7 @@ export const ReactionBurstHost = () => {
   const bursts = useReactionBursts();
   if (bursts.length === 0) return null;
   return createPortal(
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[70] overflow-hidden">
+    <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-70 overflow-hidden">
       {bursts.map((burst) => (
         <div key={burst.id} data-testid="reaction-burst" className="absolute" style={{ left: burst.x, top: burst.y }}>
           {Array.from({ length: SPARKS }, (_, index) => (

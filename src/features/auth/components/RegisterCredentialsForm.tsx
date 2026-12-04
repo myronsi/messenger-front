@@ -33,7 +33,7 @@ export const RegisterCredentialsForm = ({
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const legal = translations.legal;
   const legalLink = (page: 'terms' | 'privacy') => (
-    <HelpSiteLink page={page} className="rounded-sm text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    <HelpSiteLink page={page} className="rounded-sm text-primary underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
       {legal.documents[page]}
     </HelpSiteLink>
   );
@@ -66,7 +66,7 @@ export const RegisterCredentialsForm = ({
         hint={generated ? t.generatedHint : undefined} valid={generated}
         labelAside={(
           <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={generate} aria-label={t.generateActionLabel} title={t.generateActionLabel}
-            className="inline-flex items-center gap-1 rounded-sm text-[13px] text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            className="inline-flex items-center gap-1 rounded-sm text-[13px] text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
             <WandSparkles className="h-3.5 w-3.5" aria-hidden="true" />{t.generateAction}
           </button>
         )}

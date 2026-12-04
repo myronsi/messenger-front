@@ -41,7 +41,7 @@ export const JoinGroupDialog = ({ token, onClose }: { token: string; onClose: ()
   }
   return createPortal(
     <ModalSurface label={label}
-      className="fixed inset-0 z-[11002] flex animate-fade-in items-center justify-center bg-background/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-11002 flex animate-fade-in items-center justify-center bg-background/80 p-4 backdrop-blur-xs"
       onDismiss={onClose}>
       <div className="motion-panel-in relative w-full max-w-sm">
         <button type="button" onClick={onClose} aria-label={translations.close}

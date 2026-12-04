@@ -53,7 +53,7 @@ export const AttachMenu = ({ chatId, disabled, title, onPickFile, onSendRich }: 
       <DropdownMenuTrigger asChild disabled={disabled}>
         <PaperclipButton aria-label={label} title={title} disabled={disabled} data-testid="attach-menu-button" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start" sideOffset={8} className="min-w-[12rem]">
+      <DropdownMenuContent side="top" align="start" sideOffset={8} className="min-w-48">
         <AttachItems chatId={chatId} onPickFile={onPickFile} onSendRich={onSendRich} />
       </DropdownMenuContent>
     </DropdownMenu>

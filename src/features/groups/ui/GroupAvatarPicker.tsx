@@ -22,7 +22,7 @@ const GroupAvatarPicker: React.FC<GroupAvatarPickerProps> = ({
         type="button"
         onClick={() => inputRef.current?.click()}
         aria-label={chooseLabel}
-        className="motion-press flex h-full w-full items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-primary/70 to-primary text-4xl font-semibold text-primary-foreground shadow-sm"
+        className="motion-press flex h-full w-full items-center justify-center overflow-hidden rounded-2xl bg-linear-to-br from-primary/70 to-primary text-4xl font-semibold text-primary-foreground shadow-xs"
       >
         {avatarPreview ? (
           <AuthenticatedImage src={avatarPreview} alt={groupName} className="h-full w-full object-cover" />

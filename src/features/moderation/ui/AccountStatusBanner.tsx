@@ -18,7 +18,7 @@ export const AccountStatusBanner = ({ onOpenDetails }: AccountStatusBannerProps)
   const severe = level === 'restricted' || level === 'suspended';
   return (
     <div role="status" data-testid="account-status-banner" data-level={level}
-      className={`fixed left-1/2 top-[calc(0.5rem+env(safe-area-inset-top))] z-[60] flex w-[min(36rem,calc(100vw-1rem))] -translate-x-1/2 items-center gap-3 rounded-lg border px-3 py-2 text-sm shadow-lg ${
+      className={`fixed left-1/2 top-[calc(0.5rem+env(safe-area-inset-top))] z-60 flex w-[min(36rem,calc(100vw-1rem))] -translate-x-1/2 items-center gap-3 rounded-lg border px-3 py-2 text-sm shadow-lg ${
         severe ? 'border-destructive bg-destructive-soft text-destructive' : 'border-warning bg-warning-soft text-foreground'}`}>
       <ShieldAlert className="h-4 w-4 shrink-0" />
       <span className="min-w-0 flex-1">{t.banners[level]}</span>

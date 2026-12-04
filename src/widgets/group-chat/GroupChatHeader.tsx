@@ -54,12 +54,12 @@ const GroupChatHeader: React.FC<GroupChatHeaderProps> = ({
           <button
             type="button"
             onClick={() => { if (!longPress.consumeClick()) onOpenProfile(); }}
-            className="flex min-w-0 flex-1 items-center space-x-2 rounded-lg px-1 py-1 text-left outline-none motion-header-press hover:bg-accent/50 focus:outline-none active:bg-accent md:space-x-0"
+            className="flex min-w-0 flex-1 items-center space-x-2 rounded-lg px-1 py-1 text-left outline-hidden motion-header-press hover:bg-accent/50 focus:outline-hidden active:bg-accent md:space-x-0"
           >
             <AuthenticatedImage src={avatar} alt={plainEmoji(name)} className="motion-avatar h-9 w-9 rounded-full border border-border object-cover md:hidden" />
             <span className="motion-header-text flex min-w-0 flex-col items-start">
               <span className="flex max-w-full items-center gap-1.5">
-                <span className="min-w-0 truncate text-base font-semibold leading-tight sm:text-lg"><EmojiText text={name} /></span>
+                <span className="min-w-0 truncate text-base font-semibold leading-tight sm:text-lg sm:leading-7"><EmojiText text={name} /></span>
                 {channel && isAdultChannel(details) && <AdultBadge />}
               </span>
               <span className="max-w-full truncate text-xs font-normal text-muted-foreground">

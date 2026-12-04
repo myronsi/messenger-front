@@ -199,7 +199,7 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ images, initialIndex = 0, onC
           <div
             ref={rootRef} role="dialog" aria-modal="true"
             aria-label={image.name}
-            className="motion-image-viewer-backdrop fixed inset-0 z-[9999] bg-black flex flex-col outline-none [-webkit-tap-highlight-color:transparent]"
+            className="motion-image-viewer-backdrop fixed inset-0 z-9999 bg-black flex flex-col outline-hidden [-webkit-tap-highlight-color:transparent]"
             style={{ isolation: 'isolate', backgroundColor: `rgba(0, 0, 0, ${Math.max(0, 1 - Math.abs(swipeY) / Math.max(1, window.innerHeight * 0.65))})`, transition: isGesturing ? 'none' : 'background-color 240ms ease-out' }}
             onClick={stopPropagation}
             onDoubleClick={stopPropagation}
@@ -215,7 +215,7 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ images, initialIndex = 0, onC
             <BackToClose onClose={() => onDismiss(0)} flag="imageViewer" />
             <DialogPrimitive.Title className="sr-only">{image.name}</DialogPrimitive.Title>
             <div data-testid="image-viewer-chrome" inert={!chrome.visible} aria-hidden={!chrome.visible || undefined}
-              className={`pointer-events-none fixed inset-0 z-[10000] transition-opacity duration-200 ease-out ${chrome.visible ? 'opacity-100' : 'opacity-0'}`}>
+              className={`pointer-events-none fixed inset-0 z-10000 transition-opacity duration-200 ease-out ${chrome.visible ? 'opacity-100' : 'opacity-0'}`}>
             <ImageViewerHeader info={image.info} index={index} total={images.length} onShowInChat={image.onShowInChat} onClose={onClose} />
             <ViewerToolbar
               canDownload={!isBroken || isVideo} isDownloading={isDownloading} deleteButtonRef={deleteButtonRef} onForward={image.onForward}

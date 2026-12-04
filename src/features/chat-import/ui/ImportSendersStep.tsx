@@ -39,7 +39,7 @@ export const ImportSendersStep = ({ senders, members, meId, assignments, onChang
               </span>
               <select aria-label={sender.name} value={value}
                 onChange={(event) => onChange(sender.key, event.target.value === KEEP ? null : event.target.value)}
-                className="min-w-0 max-w-[60%] rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring">
+                className="min-w-0 max-w-[60%] rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground outline-hidden focus:ring-2 focus:ring-ring">
                 <option value={KEEP}>{t.keepName}</option>
                 {free(ME) && <option value={ME}>{t.me}</option>}
                 {others.filter((member) => free(String(member.id))).map((member) => (

@@ -15,7 +15,7 @@ const open = (message: Message, onOpen: Props['onOpen']) => (event: React.MouseE
 
 export const SenderAvatar = ({ message, onOpen }: Props) => (
   <button type="button" disabled={message.posted_as_channel} data-testid="message-sender-avatar" onClick={open(message, onOpen)}
-    className="mb-1 shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+    className="mb-1 shrink-0 rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
     <AuthenticatedImage src={resolveMediaUrl(message.avatar_url)} alt={message.sender}
       className="motion-avatar h-8 w-8 rounded-full object-cover transition-opacity hover:opacity-80" />
   </button>

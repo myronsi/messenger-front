@@ -98,7 +98,7 @@ const SelectionBar: React.FC<SelectionBarProps> = ({
     <>
       <div data-testid="selection-bar" className={`motion-selection-bar absolute inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[max(1rem,env(safe-area-inset-bottom))] ${
         selection.closing ? 'is-closing pointer-events-none' : ''}`}>
-        <div className="flex w-full max-w-2xl items-center gap-2 rounded-2xl border border-border bg-background/95 px-2 py-2 shadow-lg backdrop-blur">
+        <div className="flex w-full max-w-2xl items-center gap-2 rounded-2xl border border-border bg-background/95 px-2 py-2 shadow-lg backdrop-blur-sm">
           <button type="button" onClick={onClear} aria-label={translations.cancelSelection} className="rounded-full p-2 hover:bg-accent">
             <X className="h-5 w-5" />
           </button>

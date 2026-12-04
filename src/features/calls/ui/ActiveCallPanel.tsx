@@ -39,7 +39,7 @@ interface ActiveCallPanelProps {
 type Sheet = 'devices' | 'more' | null;
 
 const TOP_BUTTON = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted/80 text-foreground transition-colors hover:bg-accent '
-  + 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  + 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring';
 
 const ringColor = (phase: CallSession['phase']) => (
   phase === 'connected' ? 'border-success' : phase === 'rejoin' ? 'border-destructive' : 'border-warning'
@@ -70,7 +70,7 @@ const ActiveCallPanel: React.FC<ActiveCallPanelProps> = ({ call, session, userId
 
   return (
     <section aria-label={translations.callPanelTitle}
-      className="relative flex h-full w-full flex-col overflow-hidden bg-background bg-gradient-to-b from-muted/60 via-background to-background">
+      className="relative flex h-full w-full flex-col overflow-hidden bg-background bg-linear-to-b from-muted/60 via-background to-background">
       <div className="flex items-center justify-between gap-2 px-4 pb-1 pt-3">
         <button type="button" className={TOP_BUTTON} aria-label={translations.callMinimize} title={translations.callMinimize} onClick={minimizeCall}>
           <Minimize2 className="h-5 w-5" aria-hidden="true" />
@@ -78,7 +78,7 @@ const ActiveCallPanel: React.FC<ActiveCallPanelProps> = ({ call, session, userId
         {session.encryption !== 'failed' && (
           <button type="button" onClick={() => setSheet('more')} aria-haspopup="dialog"
             className={cn(
-              'flex min-w-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'flex min-w-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
               session.encryption === 'ready' ? 'bg-success-soft text-success hover:bg-success-soft/80' : 'bg-muted text-muted-foreground hover:bg-accent',
             )}>
             <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

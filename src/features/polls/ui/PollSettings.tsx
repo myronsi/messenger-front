@@ -77,7 +77,7 @@ export const PollSettings = ({ draft, update }: PollSettingsProps) => {
           <div className="rounded-xl border border-input bg-background px-3 pb-2 pt-2.5 focus-within:border-primary">
             <textarea id={explanationId} rows={2} value={draft.explanation} maxLength={EXPLANATION_MAX} placeholder={t.explanationPlaceholder}
               onChange={(event) => update({ explanation: event.target.value })}
-              className="block w-full resize-none bg-transparent text-[15px] leading-snug outline-none placeholder:text-muted-foreground" />
+              className="block w-full resize-none bg-transparent text-[15px] leading-snug outline-hidden placeholder:text-muted-foreground" />
             <span className="block text-right text-xs text-muted-foreground">{draft.explanation.length} / {EXPLANATION_MAX}</span>
           </div>
         </SettingRow>

@@ -31,20 +31,20 @@ const UserProfileHeader: React.FC<UserProfileHeaderProps> = (props) => {
           {hasCustomAvatar ? (
             <button
               onClick={onAvatarHistory}
-              className="mx-auto block rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="mx-auto block rounded-full focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               aria-label="View profile picture history"
             >
               <AuthenticatedImage
                 src={avatarUrl}
                 alt={displayName}
-                className="h-24 w-24 rounded-full border border-border object-cover shadow-sm transition-opacity hover:opacity-90 md:h-20 md:w-20"
+                className="h-24 w-24 rounded-full border border-border object-cover shadow-xs transition-opacity hover:opacity-90 md:h-20 md:w-20"
               />
             </button>
           ) : (
             <AuthenticatedImage
               src={avatarUrl}
               alt={displayName}
-              className="mx-auto h-24 w-24 rounded-full border border-border object-cover shadow-sm md:h-20 md:w-20"
+              className="mx-auto h-24 w-24 rounded-full border border-border object-cover shadow-xs md:h-20 md:w-20"
             />
           )}
           <ContactNameHeading {...props} />

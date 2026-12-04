@@ -151,15 +151,15 @@ export function ViewerVideo({
         <video key={src} ref={attach} src={src} poster={posterSrc} aria-label={name} autoPlay loop playsInline data-active-slide
           className={className} style={style} onLoadedData={loadedData} onError={failed} />
       )}
-      {!loaded && <Loader2 data-testid="viewer-video-loading" className="pointer-events-none absolute inset-0 z-[1] m-auto h-7 w-7 animate-spin text-white/80" />}
+      {!loaded && <Loader2 data-testid="viewer-video-loading" className="pointer-events-none absolute inset-0 z-1 m-auto h-7 w-7 animate-spin text-white/80" />}
       {loaded && (
         <VideoPlayBadge size="lg" icon={playback.playing ? 'pause' : 'play'}
-          className={`absolute inset-0 z-[1] m-auto transition-[opacity,transform] duration-300 ease-out ${badgeShown ? 'scale-100 opacity-100' : 'scale-125 opacity-0'}`} />
+          className={`absolute inset-0 z-1 m-auto transition-[opacity,transform] duration-300 ease-out ${badgeShown ? 'scale-100 opacity-100' : 'scale-125 opacity-0'}`} />
       )}
       {skip && (
         <div key={skip.id} data-testid="viewer-video-skip" aria-live="polite"
           onTransitionEnd={(event) => { if (event.target === event.currentTarget && !skip.visible) setSkip(null); }}
-          className={`pointer-events-none absolute inset-y-0 z-[1] w-2/5 transition-opacity duration-300 ease-out ${skipSide} ${skip.visible ? 'opacity-100' : 'opacity-0'}`}>
+          className={`pointer-events-none absolute inset-y-0 z-1 w-2/5 transition-opacity duration-300 ease-out ${skipSide} ${skip.visible ? 'opacity-100' : 'opacity-0'}`}>
           <div className="motion-image-viewer-backdrop relative flex h-full flex-col items-center justify-center gap-2 text-sm font-semibold text-white">
             <span key={skip.ripple.id} className="motion-video-skip-ripple absolute size-[min(70vw,360px)] rounded-full bg-white/20"
               style={{ left: skip.ripple.x, top: skip.ripple.y }} />

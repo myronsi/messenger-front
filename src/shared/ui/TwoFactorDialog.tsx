@@ -29,7 +29,7 @@ export const TwoFactorDialog = ({ open, busy, error, onConfirm, onCancel }: {
   };
   const describedBy = error ? `${id}-error` : undefined;
   return <Dialog open={open} onOpenChange={next => { if (!next && !busy) onCancel(); }}>
-    <DialogContent className="z-[1400] max-w-sm" overlayClassName="z-[1400]" hideClose={busy}
+    <DialogContent className="z-1400 max-w-sm" overlayClassName="z-1400" hideClose={busy}
       onOpenAutoFocus={event => { event.preventDefault(); input.current?.focus(); }} onPointerDownOutside={event => event.preventDefault()}>
       <DialogHeader>
         <DialogTitle>{t.title}</DialogTitle>

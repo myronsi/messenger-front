@@ -36,7 +36,7 @@ describe('PinnedMessagesPanel on desktop', () => {
 
   it('drops down under the pinned bar with every pin, its picture and who only sees it', () => {
     show();
-    expect(screen.getByTestId('pinned-dropdown')).toHaveClass('top-[3.75rem]');
+    expect(screen.getByTestId('pinned-dropdown')).toHaveClass('top-15');
     expect(screen.getByRole('heading', { name: '2 pinned messages' })).toBeInTheDocument();
     expect(screen.getAllByTestId('pinned-panel-item')).toHaveLength(2);
     expect(screen.getByRole('img', { name: en.messagePins.onlyForYou })).toBeInTheDocument();

@@ -3,7 +3,7 @@ import { Brush, Download, MoreVertical, Forward, Sticker, Trash2, X, ZoomIn, Zoo
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu';
 
-const buttonClass = 'p-2 bg-black/30 hover:bg-black/40 rounded-full text-white transition-colors backdrop-blur-sm';
+const buttonClass = 'p-2 bg-black/30 hover:bg-black/40 rounded-full text-white transition-colors backdrop-blur-xs';
 const desktopOnly = 'max-sm:sr-only max-sm:focus-visible:not-sr-only';
 
 interface ViewerToolbarProps {
@@ -29,7 +29,7 @@ export function ViewerToolbar({
     onMakeSticker && { key: 'sticker', label: translations.makeSticker, icon: Sticker, onSelect: onMakeSticker, testId: 'viewer-sticker' },
   ].filter((option) => !!option);
   return (
-    <div className="pointer-events-auto fixed right-4 top-[calc(1rem+env(safe-area-inset-top))] z-[10000] flex gap-2">
+    <div className="pointer-events-auto fixed right-4 top-[calc(1rem+env(safe-area-inset-top))] z-10000 flex gap-2">
       <button type="button" onClick={() => onZoom(1.25)} aria-label={translations.zoomIn || 'Zoom in'} className={`${desktopOnly} ${buttonClass}`}>
         <ZoomIn className="w-5 h-5" />
       </button>
@@ -58,7 +58,7 @@ export function ViewerToolbar({
               <MoreVertical className="w-5 h-5" />
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="z-[10001] min-w-[12rem]">
+          <DropdownMenuContent align="end" className="z-10001 min-w-48">
             {options.map(({ key, label, icon: Icon, onSelect }) => (
               <DropdownMenuItem key={key} onSelect={onSelect} className="gap-3 py-2.5 text-[15px]">
                 <Icon className="h-5 w-5" aria-hidden="true" />

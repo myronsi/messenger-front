@@ -105,7 +105,7 @@ export const RecoveryKeyReceipt = ({ recoveryKey, username, onContinue, context 
         </Button>
       </div>
       <button type="button" aria-expanded={showMore} onClick={() => setShowMore((value) => !value)}
-        className="inline-flex items-center gap-1 self-start rounded-sm text-[13px] text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        className="inline-flex items-center gap-1 self-start rounded-sm text-[13px] text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
         <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', showMore && 'rotate-180')} aria-hidden="true" />{t.moreWays}
       </button>
       {showMore && <div className="flex items-center gap-4 rounded-lg bg-muted/60 p-3">

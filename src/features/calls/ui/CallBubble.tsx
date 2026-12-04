@@ -105,10 +105,10 @@ const CallBubble: React.FC<CallBubbleProps> = ({ call, session, userId, video = 
       title={label}
       data-corner={corner}
       className={cn(
-        'pointer-events-auto fixed z-[1040] flex touch-none select-none flex-col items-center gap-1 overflow-hidden border-2 bg-card px-2 shadow-2xl',
+        'pointer-events-auto fixed z-1040 flex touch-none select-none flex-col items-center gap-1 overflow-hidden border-2 bg-card px-2 shadow-2xl',
         video ? 'justify-end pb-2' : 'justify-center',
         'animate-in fade-in-0 zoom-in-75 duration-200',
-        'focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary',
+        'focus-visible:outline-hidden focus-visible:ring-4 focus-visible:ring-primary',
         session.phase === 'rejoin' ? 'border-destructive' : session.phase === 'connected' ? 'border-success' : 'border-warning',
         drag ? 'cursor-grabbing' : 'cursor-grab transition-[left,top] duration-200 ease-out motion-reduce:transition-none',
       )}
@@ -153,7 +153,7 @@ const CallBubble: React.FC<CallBubbleProps> = ({ call, session, userId, video = 
       {video ? (
         <span aria-hidden="true" data-bubble-video="" className="pointer-events-none absolute inset-0">
           <VideoView feed={video} />
-          <span className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 to-transparent" />
+          <span className="absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-black/70 to-transparent" />
         </span>
       ) : (
         <AuthenticatedImage src={avatar} initialsFrom={name} alt="" draggable={false}

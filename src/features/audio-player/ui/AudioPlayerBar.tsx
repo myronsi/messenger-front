@@ -53,7 +53,7 @@ export const AudioPlayerBar = ({ className = '' }: { className?: string }) => {
     <div data-testid="audio-player-bar" data-closing={closing || undefined} aria-hidden={closing || undefined}
       className={cn('mini-player relative z-30 shrink-0', closing && 'is-closing pointer-events-none', className)}>
       <div className={cn('mini-player-inner min-h-0', !settled && 'overflow-hidden')}>
-        <div className="relative flex h-14 items-center gap-2 border-b border-border bg-background/95 px-2 backdrop-blur sm:px-3">
+        <div className="relative flex h-14 items-center gap-2 border-b border-border bg-background/95 px-2 backdrop-blur-sm sm:px-3">
           <button type="button" data-testid="audio-player-title" aria-label={t.nowPlayingTitle} {...swipe.handlers} style={swipe.style}
             onClick={() => { if (!swipe.consumeSwipe()) openNowPlaying(); }}
             className="flex h-full min-w-0 flex-1 items-center gap-2.5 text-left">

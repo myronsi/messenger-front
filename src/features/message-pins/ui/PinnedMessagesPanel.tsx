@@ -98,7 +98,7 @@ const PinnedDropdown = ({ open, title, closeLabel, belowBar, onClose, children }
       <div ref={ref} role="region" aria-label={title} data-testid="pinned-dropdown"
         className={cn('pinned-dropdown', open ? 'pointer-events-auto' : 'is-closing pointer-events-none',
           'absolute left-2 right-2 flex max-h-[min(60vh,28rem)] flex-col rounded-[24px] border border-border/60',
-          'bg-background/80 shadow-lg backdrop-blur-2xl md:left-[16.67%] md:right-[16.67%]', belowBar ? 'top-[3.75rem]' : 'top-2')}>
+          'bg-background/80 shadow-lg backdrop-blur-2xl md:left-[16.67%] md:right-[16.67%]', belowBar ? 'top-15' : 'top-2')}>
         <div className="flex shrink-0 items-center justify-between pb-1 pl-4 pr-2 pt-2">
           <h2 className="text-sm font-semibold">{title}</h2>
           <CloseButton label={closeLabel} onClose={onClose} />

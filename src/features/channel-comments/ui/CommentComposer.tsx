@@ -70,7 +70,7 @@ export const CommentComposer = ({ target, error, onCancelTarget, onSubmit }: Pro
             if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void submit(); }
             if (event.key === 'Escape' && target) { event.stopPropagation(); onCancelTarget(); if (editing) setText(''); }
           }}
-          className="max-h-[140px] min-h-[40px] flex-1 resize-none rounded-2xl border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+          className="max-h-[140px] min-h-[40px] flex-1 resize-none rounded-2xl border border-input bg-background px-3 py-2 text-sm text-foreground outline-hidden focus-visible:ring-2 focus-visible:ring-ring" />
         <button type="submit" disabled={!text.trim() || sending} aria-label={editing ? t.save : t.send}
           className="motion-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity disabled:opacity-40">
           {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <SendHorizontal className="h-4 w-4" />}

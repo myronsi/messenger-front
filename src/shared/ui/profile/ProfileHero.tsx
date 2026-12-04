@@ -65,7 +65,7 @@ export const ProfileBanner = ({ seed, avatar, online = false, title, subtitle, a
       {actions && <div data-morph-fade="" className="flex min-w-0 justify-end gap-2 pt-3">{actions}</div>}
     </div>
     <div className="px-5 pt-2">
-      <div data-morph="name" data-morph-mode="move" className="break-words text-2xl font-bold leading-tight tracking-tight">{title}</div>
+      <div data-morph="name" data-morph-mode="move" className="wrap-break-word text-2xl font-bold leading-tight tracking-tight">{title}</div>
       {subtitle && <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">{subtitle}</div>}
     </div>
   </div>
@@ -122,7 +122,7 @@ export const ProfileMoreMenu = ({ menu, label, triggerClassName }: { menu: Profi
         <MoreHorizontal className="h-5 w-5" />
       </button>
     </DropdownMenuTrigger>
-    <DropdownMenuContent align="end" className="z-[1300] min-w-44" onCloseAutoFocus={(event) => event.preventDefault()}>
+    <DropdownMenuContent align="end" className="z-1300 min-w-44" onCloseAutoFocus={(event) => event.preventDefault()}>
       {menu.map((item) => (
         <DropdownMenuItem key={item.key} onSelect={item.onSelect}
           className={`gap-2 ${item.danger ? 'text-destructive focus:text-destructive' : ''}`}>
@@ -141,7 +141,7 @@ interface ProfileTabsProps<T extends string> {
 
 export function ProfileTabs<T extends string>({ tabs, active, onSelect }: ProfileTabsProps<T>) {
   return (
-    <div role="tablist" data-morph-fade="" className="mx-5 mt-3 flex gap-6 overflow-x-auto border-b border-border [scrollbar-width:none]">
+    <div role="tablist" data-morph-fade="" className="mx-5 mt-3 flex gap-6 overflow-x-auto border-b border-border scrollbar-none">
       {tabs.map((tab) => (
         <button key={tab.key} type="button" role="tab" aria-selected={tab.key === active} data-profile-tab={tab.key} onClick={() => onSelect(tab.key)}
           className={`relative shrink-0 pb-2.5 pt-1 text-[15px] transition-colors ${tab.key === active

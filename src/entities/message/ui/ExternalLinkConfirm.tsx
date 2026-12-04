@@ -28,7 +28,7 @@ export function ExternalLinkConfirm({ href, open, onOpenChange, trigger }: {
       details={<p className="max-h-40 overflow-y-auto break-all rounded-md border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">{href}</p>}
       confirmText={translations.openLink}
       cancelText={translations.cancel}
-      overlayClassName="z-[11002]"
+      overlayClassName="z-11002"
       returnFocusRef={trigger}
       onCancel={() => onOpenChange(false)}
       onConfirm={() => { window.open(href, '_blank', 'noopener,noreferrer'); onOpenChange(false); }}

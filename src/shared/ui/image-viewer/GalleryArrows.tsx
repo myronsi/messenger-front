@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 
 const sideButtonClass = 'pointer-events-auto max-sm:pointer-events-none max-sm:opacity-0 max-sm:focus-visible:pointer-events-auto '
-  + 'max-sm:focus-visible:opacity-100 absolute top-1/2 z-[10000] -translate-y-1/2 rounded-full bg-black/30 p-2 text-white backdrop-blur-sm '
+  + 'max-sm:focus-visible:opacity-100 absolute top-1/2 z-10000 -translate-y-1/2 rounded-full bg-black/30 p-2 text-white backdrop-blur-xs '
   + 'transition-colors hover:bg-black/50 disabled:pointer-events-none disabled:opacity-0 sm:p-3';
 
 interface GalleryArrowsProps {

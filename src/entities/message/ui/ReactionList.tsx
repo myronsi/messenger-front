@@ -183,7 +183,7 @@ const ReactionList: React.FC<ReactionListProps> = ({
       }`}
       data-testid="reaction-strip"
     >
-      <div className="inline-flex h-5 items-center gap-0.5 whitespace-nowrap rounded-full border border-border/70 bg-background px-0.5 text-foreground shadow-sm">
+      <div className="inline-flex h-5 items-center gap-0.5 whitespace-nowrap rounded-full border border-border/70 bg-background px-0.5 text-foreground shadow-xs">
         {shown.map(({ group, leaving }) => {
           const mine = isMineReaction(group);
           return leaving ? (
@@ -240,7 +240,7 @@ const ReactionList: React.FC<ReactionListProps> = ({
             role="group"
             aria-label="More reactions"
             data-testid="reaction-overflow-popover"
-            className="fixed z-50 flex max-w-[14rem] flex-wrap gap-1 rounded-2xl border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+            className="fixed z-50 flex max-w-56 flex-wrap gap-1 rounded-2xl border border-border bg-popover p-1 text-popover-foreground shadow-lg"
             style={{
               top: popoverPosition?.top ?? 0,
               left: popoverPosition?.left ?? 0,

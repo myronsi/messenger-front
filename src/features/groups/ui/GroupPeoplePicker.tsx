@@ -79,14 +79,14 @@ const GroupPeoplePicker: React.FC<GroupPeoplePickerProps> = ({
           onChange={(event) => onSearchChange(event.target.value)}
           placeholder={text.searchPlaceholder}
           aria-label={text.searchPlaceholder}
-          className="w-full rounded-xl border border-input bg-background py-2.5 pl-10 pr-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+          className="w-full rounded-xl border border-input bg-background py-2.5 pl-10 pr-3 text-sm outline-hidden focus:ring-2 focus:ring-ring"
         />
       </div>
       {selectedUsers.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {selectedUsers.map((user) => (
             <span key={user.username} className="motion-list-item inline-flex items-center gap-1 rounded-lg bg-primary/20 py-1 pl-3 pr-1.5 text-sm">
-              <span className="max-w-[10rem] truncate">{nameOf(user)}</span>
+              <span className="max-w-40 truncate">{nameOf(user)}</span>
               <button
                 type="button"
                 onClick={() => onRemove(user.username)}

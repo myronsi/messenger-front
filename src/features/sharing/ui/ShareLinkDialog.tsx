@@ -25,7 +25,7 @@ export const ShareLinkDialog = ({ title, hint, url, onClose }: ShareLinkDialogPr
   const share = () => void navigator.share({ title, url }).catch(() => undefined);
   return createPortal(
     <ModalSurface label={title}
-      className="fixed inset-0 z-[11002] flex animate-fade-in items-center justify-center bg-background/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-11002 flex animate-fade-in items-center justify-center bg-background/80 p-4 backdrop-blur-xs"
       onClick={(event) => event.stopPropagation()} onDismiss={onClose}>
       <div className="motion-panel-in relative w-full max-w-sm rounded-2xl border border-border bg-card p-6 text-center shadow-lg">
         <button type="button" onClick={onClose} aria-label={translations.close}

@@ -204,7 +204,7 @@ const MessengerApp = ({ username, onLogout }: MessengerAppProps) => {
 
   return (
     <ChatCoveredContext.Provider value={isProfileOpen}>
-      <div className="min-h-screen bg-gradient-to-br from-primary/10 to-background">
+      <div className="min-h-screen bg-linear-to-br from-primary/10 to-background">
         <Toaster />
         <AddToPlaylistHost /><MediaForwardHost username={username} />
         {isGoApi() && <ClientSyncHost key={`sync:${username}`} />}

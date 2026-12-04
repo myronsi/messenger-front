@@ -11,7 +11,7 @@ export const ShortcodeField = ({ label, value, onChange, onSubmit }: ShortcodeFi
     <input aria-label={label} placeholder={label} value={value} maxLength={32}
       onChange={(event) => onChange(event.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_'))}
       onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); onSubmit(); } }}
-      className="min-w-0 flex-1 bg-transparent py-2 outline-none placeholder:text-muted-foreground" />
+      className="min-w-0 flex-1 bg-transparent py-2 outline-hidden placeholder:text-muted-foreground" />
     <span aria-hidden="true" className="text-muted-foreground">:</span>
   </label>
 );

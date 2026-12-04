@@ -43,7 +43,7 @@ const MainNav: React.FC<MainNavProps> = ({ active, onSelect, variant, className 
     <nav aria-label={t.label}
       className={rail
         ? `flex w-[76px] shrink-0 flex-col items-center gap-1 border-r border-border bg-background py-4 ${className}`
-        : `grid grid-cols-3 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur ${className}`}>
+        : `grid grid-cols-3 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm ${className}`}>
       {items.map((item) => {
         const isActive = active === item.key;
         return (

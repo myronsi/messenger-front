@@ -24,7 +24,7 @@ export const PostCommentsButton = ({ count, isMine, translations, onOpen }: Prop
       onClick={(event) => { event.stopPropagation(); onOpen(); }}
       onDoubleClick={(event) => event.stopPropagation()}
       onContextMenu={(event) => event.stopPropagation()}
-      className={`motion-press mt-1 flex w-full min-w-[10rem] items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-left text-sm font-medium text-primary shadow-sm transition-colors hover:bg-accent ${
+      className={`motion-press mt-1 flex w-full min-w-40 items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-left text-sm font-medium text-primary shadow-xs transition-colors hover:bg-accent ${
         isMine ? 'self-end' : 'self-start'}`}>
       <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate">{label}</span>

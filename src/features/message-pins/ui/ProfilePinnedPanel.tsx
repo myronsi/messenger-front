@@ -42,7 +42,7 @@ export const ProfilePinnedPanel = ({ chatId, onJumpToMessage }: ProfilePinnedPan
                 <Pin className="h-5 w-5" aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="line-clamp-2 break-words text-sm"><EmojiText text={pinSnippet(pin.message, translations)} /></span>
+                <span className="line-clamp-2 wrap-break-word text-sm"><EmojiText text={pinSnippet(pin.message, translations)} /></span>
                 <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
                   <span className="truncate"><EmojiText text={pin.message.sender} /> · {formatDateLabel(pin.message.timestamp, language, today, yesterday)}</span>
                   {pin.scope === 'me' && <Lock role="img" aria-label={t.onlyForYou} className="h-3 w-3 shrink-0" />}
