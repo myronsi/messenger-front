@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Hash, Loader2, Megaphone, X } from 'lucide-react';
 import type { Chat } from '@/entities/message';
 import { countLabel } from '@/entities/chat';
-import { CHANNEL_CATEGORIES, ChannelTopicChips, knownCategory, useDiscoverChannelsQuery, type ChannelCategory } from '@/entities/group';
+import { AdultBadge, CHANNEL_CATEGORIES, ChannelTopicChips, isAdultChannel, knownCategory, useDiscoverChannelsQuery, type ChannelCategory } from '@/entities/group';
 import type { Translations } from '@/shared/contexts/LanguageContext';
 import { localeOf, type AppLanguage } from '@/shared/lang/languages';
 import { compactCount } from '@/shared/lib/compactCount';
@@ -80,6 +80,7 @@ export const DiscoverChannels = ({ query, chats, translations, language, onOpenC
               <span className="flex items-center gap-1.5 font-medium">
                 <Megaphone className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <span className="truncate">{group.name}</span>
+                {isAdultChannel(group) && <AdultBadge />}
               </span>
               <span className="block truncate text-xs text-muted-foreground">
                 {group.public_name ? `@${group.public_name} · ` : ''}

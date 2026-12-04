@@ -57,6 +57,8 @@ export interface GroupDetails {
   notify_comments?: boolean;
   category?: string | null;
   tags?: string[];
+  sensitive?: boolean;
+  recommendable?: boolean;
 }
 
 export type GroupProfileConfirmState = {

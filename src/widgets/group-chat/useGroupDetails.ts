@@ -65,6 +65,8 @@ export const useGroupDetails = ({
       notify_comments: raw.notify_comments ?? false,
       category: raw.category ?? null,
       tags: raw.tags ?? [],
+      sensitive: raw.sensitive ?? false,
+      recommendable: raw.recommendable ?? true,
     };
   }, [groupName, username]);
 

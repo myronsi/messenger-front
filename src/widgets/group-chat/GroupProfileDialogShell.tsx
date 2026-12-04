@@ -27,6 +27,7 @@ import GroupAvatarViewer from './GroupAvatarViewer';
 import { DEFAULT_GROUP_AVATAR } from '@/shared/base/ui';
 import { getAvatarSrc } from './groupChatUtils';
 import { countLabel } from '@/entities/chat';
+import { AdultBadge } from '@/entities/group';
 import { localeOf } from '@/shared/lang/languages';
 import type { GroupProfileConfirmState, GroupParticipant } from './GroupProfileTypes';
 
@@ -36,6 +37,7 @@ interface Props {
   chatId: EntityId;
   canMute: boolean;
   channel?: boolean;
+  adult?: boolean;
   memberCount?: number;
   open: boolean;
   isClosing: boolean;
@@ -64,7 +66,8 @@ interface Props {
 }
 
 const GroupProfileDialogShell: React.FC<Props> = ({
-  chatId, canMute, channel = false, memberCount, open, isClosing, onOpenChange, currentGroupName, currentGroupAvatar, participants, visibleViews, currentRole,
+  chatId, canMute, channel = false, adult = false, memberCount, open, isClosing, onOpenChange,
+  currentGroupName, currentGroupAvatar, participants, visibleViews, currentRole,
   activeView, panelTransition, onSelectView, renderPanelContent,
   groupConfirm, onCloseGroupConfirm, isAvatarViewerOpen, setIsAvatarViewerOpen, subPage = null, background, onLeaveGroup, onEdit,
 }) => {
@@ -136,7 +139,7 @@ const GroupProfileDialogShell: React.FC<Props> = ({
                   background={background}
                   avatar={hasCustomAvatar ? <button type="button" aria-label="View group picture" onClick={() => setIsAvatarViewerOpen(true)} className="block h-full w-full">{groupAvatar}</button> : groupAvatar}
                   actions={tiles.length > 0 && <ProfileActions tiles={tiles} />}
-                  title={<h3 className="break-words"><EmojiText text={currentGroupName} /></h3>}
+                  title={<h3 className="break-words"><EmojiText text={currentGroupName} />{adult && <AdultBadge className="ml-2 align-middle" />}</h3>}
                   subtitle={<span>{channel ? countLabel(ct.subscribers, memberCount ?? 0, localeOf(language))
                     : online ? fillTemplate(t.membersHere, { count, online: String(online) }) : fillTemplate(t.membersCount, { count })}</span>}
                   topLeft={isMobile && closeButton}

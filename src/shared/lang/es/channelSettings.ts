@@ -14,6 +14,17 @@ export const channelSettings = {
     needsPublicName: "Primero dale al canal un nombre público. Solo los canales públicos tienen categoría y etiquetas.",
     tagLimit: "Un canal tiene como máximo 5 etiquetas.",
     tagInvalid: "Una etiqueta tiene de 1 a 24 letras o números.",
+    options: {
+      title: "Ajustes del canal",
+      sensitive: "Contenido +18",
+      sensitiveHint: "Contenido para adultos. El canal muestra una etiqueta 18+.",
+      recommendable: "Recomendar a otros",
+      recommendableHint: "El canal puede sugerirse a personas que no lo siguen.",
+      ownerOnly: "Solo el propietario cambia estos ajustes.",
+      saved: "Guardado",
+      failed: "No se pudo guardar. Inténtalo de nuevo.",
+    },
+    adultLabel: "Contenido +18",
     errors: {
       blocked: "Una de estas etiquetas no está permitida. Quítala e inténtalo de nuevo.",
       invalid: "Revisa la categoría y las etiquetas e inténtalo de nuevo.",

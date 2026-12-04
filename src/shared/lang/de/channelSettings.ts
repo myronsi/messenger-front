@@ -14,6 +14,17 @@ export const channelSettings = {
     needsPublicName: "Gib dem Kanal zuerst einen öffentlichen Namen. Nur öffentliche Kanäle haben Kategorie und Tags.",
     tagLimit: "Ein Kanal hat höchstens 5 Tags.",
     tagInvalid: "Ein Tag hat 1 bis 24 Buchstaben oder Ziffern.",
+    options: {
+      title: "Kanaleinstellungen",
+      sensitive: "Inhalte ab 18",
+      sensitiveHint: "Inhalte für Erwachsene. Der Kanal zeigt ein 18+-Label.",
+      recommendable: "Anderen empfehlen",
+      recommendableHint: "Der Kanal darf Leuten vorgeschlagen werden, die ihm nicht folgen.",
+      ownerOnly: "Nur der Inhaber ändert diese Einstellungen.",
+      saved: "Gespeichert",
+      failed: "Speichern fehlgeschlagen. Versuche es erneut.",
+    },
+    adultLabel: "Inhalte ab 18",
     errors: {
       blocked: "Einer dieser Tags ist nicht erlaubt. Entferne ihn und versuche es erneut.",
       invalid: "Prüfe Kategorie und Tags und versuche es erneut.",

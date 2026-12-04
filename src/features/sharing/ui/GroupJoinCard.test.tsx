@@ -32,6 +32,12 @@ describe('GroupJoinCard', () => {
     renderCard({ preview: { group: { ...group, group_mode: 'channel', category: 'travel', tags: ['hiking', 'alps'] }, chat_id: null } });
     expect(screen.getByTestId('channel-category-chip')).toHaveTextContent('Travel');
     expect(screen.getAllByTestId('channel-tag-chip').map((chip) => chip.textContent)).toEqual(['hiking', 'alps']);
+    expect(screen.queryByTestId('adult-badge')).not.toBeInTheDocument();
+  });
+
+  it('labels an 18+ channel', () => {
+    renderCard({ preview: { group: { ...group, group_mode: 'channel', sensitive: true }, chat_id: null } });
+    expect(screen.getByRole('img', { name: '18+ content' })).toBeInTheDocument();
   });
 
   it('joins by invite and opens the group chat', async () => {
