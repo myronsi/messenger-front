@@ -30,6 +30,14 @@ describe('ChannelOptions', () => {
     expect(state.update).toHaveBeenLastCalledWith({ chatId: '42', recommendable: false });
   });
 
+  it('keeps the 18+ mark that moderation set', () => {
+    state.details = { ...state.details, sensitive: false, sensitive_by_staff: true };
+    render(<ChannelOptions chatId="42" role="owner" />);
+    expect(screen.getByTestId('channel-sensitive')).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('channel-sensitive')).toBeDisabled();
+    expect(screen.getByText('Moderation marked this channel 18+. Only moderation can remove the mark.')).toBeInTheDocument();
+  });
+
   it('turns the switch back when saving fails', async () => {
     state.update.mockReturnValue({ unwrap: () => Promise.reject({ status: 403 }) });
     render(<ChannelOptions chatId="42" role="owner" />);

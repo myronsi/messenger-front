@@ -60,6 +60,9 @@ export interface GroupDetails {
   sensitive?: boolean;
   recommendable?: boolean;
   sign_posts?: boolean;
+  sensitive_by_staff?: boolean;
+  suspended?: boolean;
+  public_name_locked?: boolean;
 }
 
 export type GroupProfileConfirmState = {

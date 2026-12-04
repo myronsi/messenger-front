@@ -36,6 +36,12 @@ export const channelSettings = {
       retry: "Reintentar",
       report: "Denunciar publicación",
     },
+    staff: {
+      suspendedTitle: "Canal suspendido.",
+      suspended: "La moderación suspendió este canal. Los suscriptores aún pueden leerlo, pero nadie puede publicar, comentar ni unirse.",
+      staffSensitive: "La moderación marcó este canal como 18+. Solo la moderación puede quitar la marca.",
+      publicNameLocked: "La moderación quitó el nombre público de este canal. Solo podrás poner uno nuevo cuando la moderación lo permita.",
+    },
     adultLabel: "Contenido +18",
     errors: {
       blocked: "Una de estas etiquetas no está permitida. Quítala e inténtalo de nuevo.",

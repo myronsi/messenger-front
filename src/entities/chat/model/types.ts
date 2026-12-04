@@ -148,6 +148,9 @@ export interface RawGroupDetails {
   sensitive?: boolean;
   recommendable?: boolean;
   sign_posts?: boolean;
+  sensitive_by_staff?: boolean;
+  suspended?: boolean;
+  public_name_locked?: boolean;
 }
 export interface GroupRoleLogUser { id: EntityId; username: string; display_name: string }
 export interface GroupRoleEvent { id: EntityId; actor: GroupRoleLogUser | null; target: GroupRoleLogUser; role: GroupRole; created_at: string }

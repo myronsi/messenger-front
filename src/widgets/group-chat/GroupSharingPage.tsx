@@ -18,12 +18,13 @@ interface Props {
   chatId: EntityId;
   groupName: string;
   publicName: string | null;
+  publicNameLocked?: boolean;
   role?: CommentRole;
   onBack: () => void;
   closing?: boolean;
 }
 
-const GroupSharingPage: React.FC<Props> = ({ view, chatId, groupName, publicName, role, onBack, closing = false }) => {
+const GroupSharingPage: React.FC<Props> = ({ view, chatId, groupName, publicName, publicNameLocked = false, role, onBack, closing = false }) => {
   const { translations } = useLanguage();
   const t = translations.sharing;
   const backButton = useRef<HTMLButtonElement>(null);
@@ -67,7 +68,7 @@ const GroupSharingPage: React.FC<Props> = ({ view, chatId, groupName, publicName
       </PageBackHeader>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
         {view === 'invites' && <InviteLinksPanel chatId={chatId} groupName={groupName} />}
-        {view === 'public' && <PublicNamePanel chatId={chatId} groupName={groupName} publicName={publicName} />}
+        {view === 'public' && <PublicNamePanel chatId={chatId} groupName={groupName} publicName={publicName} locked={publicNameLocked} />}
         {view === 'bans' && <GroupBansPanel chatId={chatId} />}
         {view === 'comments' && <ChannelCommentSettings chatId={chatId} role={role} />}
         {view === 'topics' && <ChannelTopicsEditor chatId={chatId} />}

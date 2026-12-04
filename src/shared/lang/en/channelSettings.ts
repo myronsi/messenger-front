@@ -36,6 +36,12 @@ export const channelSettings = {
       retry: "Try again",
       report: "Report post",
     },
+    staff: {
+      suspendedTitle: "Channel suspended.",
+      suspended: "Moderation suspended this channel. Subscribers can still read it, but nobody can post, comment or join.",
+      staffSensitive: "Moderation marked this channel 18+. Only moderation can remove the mark.",
+      publicNameLocked: "Moderation removed this channel's public name. You can set a new one only after moderation allows it.",
+    },
     adultLabel: "18+ content",
     errors: {
       blocked: "One of these tags is not allowed. Remove it and try again.",

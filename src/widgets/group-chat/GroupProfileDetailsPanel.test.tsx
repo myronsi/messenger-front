@@ -57,6 +57,12 @@ describe('GroupProfileDetailsPanel', () => {
     expect(onOpenSharing).toHaveBeenCalledWith('topics');
   });
 
+  it('tells everyone that moderation suspended the channel', () => {
+    render(<GroupProfileDetailsPanel model={model('', vi.fn(), 'channel', { suspended: true })} canDeleteGroup={false}
+      currentRole="member" onOpenRoleHistory={vi.fn()} onOpenSharing={vi.fn()} />);
+    expect(screen.getByTestId('channel-suspended-banner')).toHaveTextContent('Channel suspended.');
+  });
+
   it('hides the category editor from subscribers', () => {
     render(<GroupProfileDetailsPanel model={model('', vi.fn(), 'channel', { category: 'gaming' })} canDeleteGroup={false}
       currentRole="member" onOpenRoleHistory={vi.fn()} onOpenSharing={vi.fn()} />);

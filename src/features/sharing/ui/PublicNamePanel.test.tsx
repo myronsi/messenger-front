@@ -33,6 +33,21 @@ const type = (value: string) => {
 };
 
 describe('PublicNamePanel', () => {
+  it('explains a public name removed by moderation and blocks a new one', () => {
+    render(<PublicNamePanel chatId="5" groupName="News" publicName={null} locked />);
+    expect(screen.getByTestId('public-name-locked')).toHaveTextContent("Moderation removed this channel's public name.");
+    expect(screen.getByLabelText('Public name')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Make public' })).toBeDisabled();
+  });
+
+  it('says why the server refuses a name with 403', async () => {
+    api.save.mockReturnValue({ unwrap: () => Promise.reject({ status: 403, data: { code: 'forbidden' } }) });
+    render(<PublicNamePanel chatId="5" groupName="News" publicName={null} />);
+    type('newsdaily');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Make public' })); });
+    expect(screen.getByRole('alert')).toHaveTextContent('You can set a new one only after moderation allows it.');
+  });
+
   it('checks the name after typing stops and saves a free one', async () => {
     api.save.mockReturnValue({ unwrap: () => Promise.resolve({}) });
     render(<PublicNamePanel chatId="5" groupName="Hikers" publicName={null} />);

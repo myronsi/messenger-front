@@ -31,12 +31,14 @@ const SwitchRow = ({ label, hint, checked, disabled, onChange, testId }: {
 const DEFAULTS: Record<OptionKey, boolean> = { sensitive: false, recommendable: true, sign_posts: false };
 
 export const ChannelOptions = ({ chatId, role }: Props) => {
-  const t = useLanguage().translations.channelSettings.options;
+  const { translations } = useLanguage();
+  const t = translations.channelSettings.options;
   const { data: details } = useGetGroupDetailsQuery(chatId);
   const [update, { isLoading: saving }] = useUpdateChannelSettingsMutation();
   const [draft, setDraft] = useState<Partial<Record<OptionKey, boolean>>>({});
   const owner = role === 'owner';
   const manages = owner || role === 'admin';
+  const byStaff = !!details?.sensitive_by_staff;
   const value = (key: OptionKey) => draft[key] ?? details?.[key] ?? DEFAULTS[key];
 
   const save = async (patch: ChannelSettingsPatch, key: OptionKey, next: boolean) => {
@@ -60,7 +62,8 @@ export const ChannelOptions = ({ chatId, role }: Props) => {
       )}
       {owner ? (
         <section className="overflow-hidden rounded-lg border border-border bg-card">
-          <SwitchRow testId="channel-sensitive" label={t.sensitive} hint={t.sensitiveHint} checked={value('sensitive')} disabled={saving}
+          <SwitchRow testId="channel-sensitive" label={t.sensitive} hint={byStaff ? translations.channelSettings.staff.staffSensitive : t.sensitiveHint}
+            checked={byStaff || value('sensitive')} disabled={saving || byStaff}
             onChange={(next) => void save({ sensitive: next }, 'sensitive', next)} />
           <SwitchRow testId="channel-recommendable" label={t.recommendable} hint={t.recommendableHint} checked={value('recommendable')}
             disabled={saving} onChange={(next) => void save({ recommendable: next }, 'recommendable', next)} />

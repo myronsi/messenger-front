@@ -1,7 +1,7 @@
 import React from 'react';
 import { ChevronRight, MessageCircle, ShieldOff, SlidersHorizontal, Tag, Trash2 } from 'lucide-react';
 import { isChannelMode } from '@/entities/chat';
-import { ChannelTopicChips, knownCategory } from '@/entities/group';
+import { ChannelSuspendedBanner, ChannelTopicChips, isSuspendedChannel, knownCategory } from '@/entities/group';
 import { ProfileBio } from '@/entities/message';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { isGoApi } from '@/shared/api/goSocket';
@@ -33,6 +33,7 @@ const GroupProfileDetailsPanel: React.FC<Props> = ({ model, canDeleteGroup, curr
   const ct = raw.channels;
   return (
     <div data-testid="group-info-panel" className="min-h-full space-y-5 px-5 py-4 md:py-3">
+      {channel && isSuspendedChannel(groupDetails) && <ChannelSuspendedBanner />}
       {description && (
         <section className="space-y-1">
           <Heading>{t.groupAbout}</Heading>
