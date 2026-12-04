@@ -14,13 +14,16 @@
 @utility container {
   margin-inline: auto;
   padding-inline: 2rem;
-  @media (width >= --theme(--breakpoint-sm)) {
-    & {
+}
+
+@layer utilities {
+  @media (width >= 40rem) {
+    .container {
       max-width: none;
     }
   }
   @media (width >= 1400px) {
-    & {
+    .container {
       max-width: 1400px;
     }
   }
