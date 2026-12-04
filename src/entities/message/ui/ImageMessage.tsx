@@ -96,7 +96,7 @@ const ImageMessage: React.FC<ImageMessageProps> = ({
       >
         {isVideo ? (
           <button type="button" onClick={open} title={fileName} aria-label={`${translations.playVideo} ${fileName}`}
-            className="block h-full w-full cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+            className="block h-full w-full cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
             <MediaVisual url={fileUrl} poster={thumbnailUrl} isVideo className={visualClass} onReady={markLoaded}
               onVideoSize={(videoWidth, videoHeight) => {
                 if (!knownSize && videoWidth && videoHeight) setDimensions({ width: videoWidth, height: videoHeight });
@@ -105,7 +105,7 @@ const ImageMessage: React.FC<ImageMessageProps> = ({
           </button>
         ) : preparing ? (
           <button type="button" onClick={open} title={fileName} aria-label={fileName} aria-busy="true" data-testid="image-preparing"
-            className="block h-full w-full animate-pulse cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring" />
+            className="block h-full w-full animate-pulse cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring" />
         ) : (
           <AuthenticatedImage
             ref={imageRef}
@@ -145,7 +145,7 @@ const ImageMessage: React.FC<ImageMessageProps> = ({
         )}
         {!isVideo && animationUrl && isLoaded && <AnimationVideo url={animationUrl} label={fileName} onClick={open} className="rounded-2xl" />}
         {optimizing && (
-          <span data-testid="media-optimizing" className="pointer-events-none absolute left-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
+          <span data-testid="media-optimizing" className="pointer-events-none absolute left-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-xs">
             {translations.mediaOptimizing}
           </span>
         )}
@@ -159,7 +159,7 @@ const ImageMessage: React.FC<ImageMessageProps> = ({
                 onReply();
               }}
               aria-label={translations.replyToMessage || 'Reply'}
-              className="pointer-events-auto p-2 bg-black/50 hover:bg-black/70 rounded-full text-white transition-colors backdrop-blur-sm"
+              className="pointer-events-auto p-2 bg-black/50 hover:bg-black/70 rounded-full text-white transition-colors backdrop-blur-xs"
             >
               <MessageSquare className="w-5 h-5" aria-hidden="true" />
             </button>

@@ -180,7 +180,7 @@ export const CommentThreadPanel = ({
   return (
     <aside data-testid="comment-thread" aria-label={t.title}
       onKeyDown={(event) => { if (event.key === 'Escape' && !event.defaultPrevented) { event.stopPropagation(); onClose(); } }}
-      className="absolute inset-0 z-[55] flex min-h-0 flex-col bg-background md:relative md:inset-auto md:z-auto md:w-[360px] md:shrink-0 md:border-l md:border-border lg:w-[400px]">
+      className="absolute inset-0 z-55 flex min-h-0 flex-col bg-background md:relative md:inset-auto md:z-auto md:w-[360px] md:shrink-0 md:border-l md:border-border lg:w-[400px]">
       <header className="flex h-[72px] shrink-0 items-center gap-2 border-b border-border px-4">
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-semibold text-foreground">{t.title}</h2>
@@ -194,7 +194,7 @@ export const CommentThreadPanel = ({
       <div ref={list} data-testid="comment-list" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-3">
         {post && postText(post) && (
           <div data-testid="comment-thread-post" className="mx-2 mb-3 rounded-xl border border-border bg-card px-3 py-2">
-            <p className="line-clamp-4 whitespace-pre-wrap break-words text-sm text-foreground"><EmojiText text={postText(post)} /></p>
+            <p className="line-clamp-4 whitespace-pre-wrap wrap-break-word text-sm text-foreground"><EmojiText text={postText(post)} /></p>
           </div>
         )}
         {state.top.earlier && (

@@ -38,7 +38,7 @@ export const LeaveUnsavedDialog: React.FC<LeaveUnsavedDialogProps> = ({ open, te
   const { translations } = useLanguage();
   return (
     <Dialog open={open} onOpenChange={(next) => !isSaving && !next && onStay()}>
-      <DialogContent className="z-[1300] max-w-sm" overlayClassName="z-[1300]">
+      <DialogContent className="z-1300 max-w-sm" overlayClassName="z-1300">
         <DialogHeader>
           <DialogTitle>{translations.leaveUnsavedTitle}</DialogTitle>
           <DialogDescription>{text}</DialogDescription>

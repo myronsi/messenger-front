@@ -27,7 +27,7 @@ const CallTileView: React.FC<CallTileViewProps> = ({ tile, pinned, size }) => {
       data-tile={tile.kind} data-speaking={tile.speaking || undefined}
       className={cn(
         'relative flex h-full min-h-0 w-full min-w-0 items-center justify-center overflow-hidden bg-muted',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
         size === 'strip' ? 'rounded-xl' : 'rounded-2xl',
       )}>
       {hasLiveVideo(tile) && tile.feed ? (

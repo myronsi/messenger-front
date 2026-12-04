@@ -36,7 +36,7 @@ export function TrimHandle({ edge, percent, seconds, label, onMove, onStep }: Tr
     <div role="slider" tabIndex={0} data-testid={`trim-${edge}`} aria-label={label} aria-valuetext={formatAudioTime(seconds)}
       aria-valuenow={Math.round(seconds * 10) / 10} onPointerDown={onPointerDown} onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} onKeyDown={onKeyDown}
-      className="group absolute inset-y-0 z-10 flex w-6 -translate-x-1/2 cursor-ew-resize touch-none items-center justify-center rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+      className="group absolute inset-y-0 z-10 flex w-6 -translate-x-1/2 cursor-ew-resize touch-none items-center justify-center rounded focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring"
       style={{ left: `${percent}%` }}>
       <span className="h-5 w-1 rounded-full bg-primary/60 transition-colors group-hover:bg-primary group-active:bg-primary" />
     </div>

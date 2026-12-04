@@ -56,7 +56,7 @@ export function InlineTextEditor({ x, y, value, color, fontSize, zoom, label, on
         onChange={(event) => { onChange(event.target.value); trackCaret(); }} onKeyDown={onKeyDown}
         onSelect={trackCaret} onKeyUp={trackCaret} onFocus={trackCaret} onBlur={() => setCaret(null)}
         onPointerDown={(event) => event.stopPropagation()} {...grab}
-        className="absolute m-0 resize-none overflow-hidden whitespace-pre border-0 bg-transparent p-0 font-semibold outline-none"
+        className="absolute m-0 resize-none overflow-hidden whitespace-pre border-0 bg-transparent p-0 font-semibold outline-hidden"
         style={{ ...text, color: 'transparent', caretColor: 'transparent', touchAction: grab ? 'none' : undefined }} />
       {caret !== null && (
         <div aria-hidden="true" className="pointer-events-none absolute whitespace-pre font-semibold text-transparent" style={text}>

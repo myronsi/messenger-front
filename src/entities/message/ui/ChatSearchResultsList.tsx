@@ -21,7 +21,7 @@ export const ChatSearchResultsList: React.FC<ChatSearchResultsListProps> = ({ re
   useEffect(() => { activeRef.current?.scrollIntoView?.({ block: 'nearest' }); }, [activeIndex]);
 
   return (
-    <div data-testid="chat-search-results" className="absolute inset-x-0 top-full z-[60] max-h-[calc(100dvh-72px)] overflow-y-auto border-b border-border
+    <div data-testid="chat-search-results" className="absolute inset-x-0 top-full z-60 max-h-[calc(100dvh-72px)] overflow-y-auto border-b border-border
       bg-background shadow-lg md:max-h-[60vh]">
       {results.map((result, index) => (
         <button key={result.id} ref={index === activeIndex ? activeRef : undefined} type="button" onClick={() => onSelect(index)}

@@ -125,16 +125,16 @@ export const RecoveryApprovalPrompt = () => {
     </div>
     <dl className="grid grid-cols-2 gap-2.5 rounded-[10px] border border-border bg-muted/50 px-3.5 py-3">
       <div className="min-w-0"><dt className="text-[11px] uppercase tracking-wide text-muted-foreground">{t.device}</dt>
-        <dd className="mt-0.5 break-words text-sm font-medium">{device}</dd></div>
+        <dd className="mt-0.5 wrap-break-word text-sm font-medium">{device}</dd></div>
       <div className="min-w-0"><dt className="text-[11px] uppercase tracking-wide text-muted-foreground">{t.location}</dt>
-        <dd className="mt-0.5 break-words text-sm font-medium">{place ?? t.locationUnknown}</dd></div>
+        <dd className="mt-0.5 wrap-break-word text-sm font-medium">{place ?? t.locationUnknown}</dd></div>
     </dl>
     <fieldset className="flex flex-col gap-2.5">
       <legend className="mb-2.5 text-sm font-semibold">{t.pickNumber}</legend>
       <div className="grid grid-cols-3 gap-2.5">
         {notice?.choices.map(number => <button key={number} type="button" aria-label={fillTemplate(t.choose, { number: String(number) })}
           aria-pressed={choice === number} onClick={() => setChoice(number)} className={cn(
-            'h-[72px] rounded-xl text-3xl font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'h-[72px] rounded-xl text-3xl font-bold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
             choice === number ? 'border-2 border-primary bg-primary/10 text-primary' : 'border border-input bg-background text-foreground hover:bg-accent/60',
           )}>{number}</button>)}
       </div>

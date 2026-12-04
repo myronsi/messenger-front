@@ -140,7 +140,7 @@ export const EditProfilePage = (props: EditProfilePageProps) => {
             <div className="relative">
               <input ref={nameRef} type="text" value={props.name} maxLength={NAME_MAX} aria-label={t.nameLabel}
                 placeholder={translations.displayNameHint || t.nameLabel} onChange={(event) => props.onNameChange(event.target.value)}
-                className="w-full rounded-md border border-transparent bg-transparent py-0.5 pl-1 pr-10 -mx-1 text-2xl font-bold tracking-tight text-foreground outline-none transition-colors hover:border-border focus:border-ring" />
+                className="w-full rounded-md border border-transparent bg-transparent py-0.5 pl-1 pr-10 -mx-1 text-2xl font-bold tracking-tight text-foreground outline-hidden transition-colors hover:border-border focus:border-ring" />
               <EmojiInputButton inputRef={nameRef} value={props.name} onChange={props.onNameChange} maxLength={NAME_MAX} className="absolute inset-y-0 right-0 my-auto" />
               <EmojiAutocomplete inputRef={nameRef} value={props.name} onChange={props.onNameChange} className="top-full bottom-auto mt-1 mb-0" />
             </div>
@@ -152,7 +152,7 @@ export const EditProfilePage = (props: EditProfilePageProps) => {
           <div className="relative">
             <textarea ref={bioRef} value={props.bio} maxLength={BIO_MAX} aria-label={translations.bio} placeholder={translations.bio}
               onChange={(event) => props.onBioChange(event.target.value)}
-              className="h-24 w-full resize-none rounded-xl border border-input bg-background px-3 py-2 text-foreground outline-none focus:ring-2 focus:ring-ring" />
+              className="h-24 w-full resize-none rounded-xl border border-input bg-background px-3 py-2 text-foreground outline-hidden focus:ring-2 focus:ring-ring" />
             <EmojiAutocomplete inputRef={bioRef} value={props.bio} onChange={props.onBioChange} className="top-full bottom-auto mt-1 mb-0" />
           </div>
           <p className="mt-1 text-right text-xs text-muted-foreground">{props.bio.length}/{BIO_MAX}</p>

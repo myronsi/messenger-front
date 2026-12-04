@@ -65,7 +65,7 @@ export function WheelColumn<T extends string | number | null>({ items, value, on
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-1 top-1/2 h-10 -translate-y-1/2 rounded-lg bg-muted" />
       <ul ref={list} role="listbox" aria-label={label} tabIndex={0} data-vaul-no-drag="" onScroll={onScroll} onKeyDown={onKeyDown}
         aria-activedescendant={undefined}
-        className={cn('relative h-[200px] snap-y snap-mandatory overflow-y-auto overscroll-contain rounded-lg outline-none [scrollbar-width:none]',
+        className={cn('relative h-[200px] snap-y snap-mandatory overflow-y-auto overscroll-contain rounded-lg outline-hidden scrollbar-none',
           'focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-scrollbar]:hidden', smooth && 'scroll-smooth')}
         style={{ paddingBlock: PAD, maskImage: 'linear-gradient(transparent, #000 30%, #000 70%, transparent)' }}>
         {items.map((item, position) => (

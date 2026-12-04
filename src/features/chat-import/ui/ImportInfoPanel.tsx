@@ -58,7 +58,7 @@ export const ImportInfoPanel = ({ open, onOpenChange, canRemoveAll = false, ...s
         {editable && (
           <select aria-label={`${t.assign}: ${sender.name}`} value={sender.state === 'pending' ? String(sender.user_id ?? KEEP) : KEEP}
             onChange={(event) => void changeAssignment(chatImport, sender, event.target.value)}
-            className="max-w-[55%] rounded-md border border-input bg-background px-2 py-1 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring">
+            className="max-w-[55%] rounded-md border border-input bg-background px-2 py-1 text-sm text-foreground outline-hidden focus:ring-2 focus:ring-ring">
             <option value={KEEP}>{sender.state === 'pending' ? t.unassign : t.assign}</option>
             {members.filter((member) => String(member.id) !== String(source.me.id)).map((member) => (
               <option key={String(member.id)} value={String(member.id)}>{member.displayName || member.username}</option>

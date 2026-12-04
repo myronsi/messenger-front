@@ -106,7 +106,7 @@ export default function VoicePreviewBar({ preview, onDiscard, onTrim }: VoicePre
         <div role="slider" tabIndex={0} aria-label={t.voicePreviewSeek} aria-valuemin={0} aria-valuemax={Math.round(duration)} aria-valuenow={Math.round(position)}
           aria-valuetext={`${formatAudioTime(position)} / ${formatAudioTime(duration)}`}
           onPointerDown={(event: PointerEvent<HTMLDivElement>) => seekTo(secondsAt(event.clientX))} onKeyDown={onSeekKey}
-          className="flex h-full w-full cursor-pointer items-center gap-[2px] overflow-hidden rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+          className="flex h-full w-full cursor-pointer items-center gap-[2px] overflow-hidden rounded-md focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-ring">
           {waveform.map((level, index) => {
             const at = (index + 0.5) / waveform.length;
             const outside = at * duration < range.start || at * duration > range.end;

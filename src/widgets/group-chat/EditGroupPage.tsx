@@ -141,7 +141,7 @@ const EditGroupPage = ({ name: initialName, description: initialDescription, ava
             <div className="relative">
               <input ref={nameRef} type="text" value={name} maxLength={GROUP_NAME_MAX_LENGTH} aria-label={g.groupName}
                 placeholder={g.groupName} onChange={(event) => setName(event.target.value)}
-                className="-mx-1 w-full rounded-md border border-transparent bg-transparent py-0.5 pl-1 pr-10 text-2xl font-bold tracking-tight text-foreground outline-none transition-colors hover:border-border focus:border-ring" />
+                className="-mx-1 w-full rounded-md border border-transparent bg-transparent py-0.5 pl-1 pr-10 text-2xl font-bold tracking-tight text-foreground outline-hidden transition-colors hover:border-border focus:border-ring" />
               <EmojiInputButton inputRef={nameRef} value={name} onChange={setName} maxLength={GROUP_NAME_MAX_LENGTH} className="absolute inset-y-0 right-0 my-auto" />
               <EmojiAutocomplete inputRef={nameRef} value={name} onChange={setName} className="top-full bottom-auto mt-1 mb-0" />
             </div>
@@ -153,7 +153,7 @@ const EditGroupPage = ({ name: initialName, description: initialDescription, ava
           <div className="relative">
             <textarea ref={descriptionRef} value={description} maxLength={GROUP_DESCRIPTION_MAX_LENGTH} aria-label={g.groupAbout}
               placeholder={g.groupDescriptionPlaceholder} onChange={(event) => setDescription(event.target.value)}
-              className="h-28 w-full resize-none rounded-xl border border-input bg-background px-3 py-2 text-foreground outline-none focus:ring-2 focus:ring-ring" />
+              className="h-28 w-full resize-none rounded-xl border border-input bg-background px-3 py-2 text-foreground outline-hidden focus:ring-2 focus:ring-ring" />
             <EmojiAutocomplete inputRef={descriptionRef} value={description} onChange={setDescription} className="top-full bottom-auto mt-1 mb-0" />
           </div>
           <p className="text-right text-xs text-muted-foreground">{description.length}/{GROUP_DESCRIPTION_MAX_LENGTH}</p>

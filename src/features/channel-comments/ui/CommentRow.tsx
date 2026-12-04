@@ -45,7 +45,7 @@ export const CommentRow = ({ comment, nested, highlighted, onReply, onEdit, onDe
             <EmojiText text={textOf(quote)} />
           </p>
         )}
-        <p className="whitespace-pre-wrap break-words text-sm text-foreground"><EmojiText text={textOf(comment)} /></p>
+        <p className="whitespace-pre-wrap wrap-break-word text-sm text-foreground"><EmojiText text={textOf(comment)} /></p>
         <div className="mt-0.5 flex items-center gap-1">
           {onReply && (
             <button type="button" onClick={() => onReply(comment)}
@@ -61,7 +61,7 @@ export const CommentRow = ({ comment, nested, highlighted, onReply, onEdit, onDe
                   <MoreHorizontal className="h-4 w-4" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="z-[70]">
+              <DropdownMenuContent align="start" className="z-70">
                 {onEdit && <DropdownMenuItem onSelect={() => onEdit(comment)}><Pencil className="mr-2 h-4 w-4" />{t.edit}</DropdownMenuItem>}
                 {onDelete && (
                   <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => onDelete(comment)}>

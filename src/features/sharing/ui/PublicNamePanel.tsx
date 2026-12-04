@@ -99,7 +99,7 @@ export const PublicNamePanel = ({ chatId, groupName, publicName, locked = false 
           <input id="group-public-name" value={value} maxLength={32} autoComplete="off" spellCheck={false} disabled={locked}
             aria-invalid={status === 'invalid' || status === 'taken'} aria-describedby="group-public-name-status"
             onChange={(event) => { setValue(event.target.value); setError(null); }}
-            className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm text-foreground outline-none" />
+            className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm text-foreground outline-hidden" />
         </div>
         <p id="group-public-name-status" aria-live="polite" className={`flex items-center gap-1 text-xs ${
           status === 'taken' || status === 'invalid' ? 'text-destructive' : status === 'free' ? 'text-success' : 'text-muted-foreground'}`}>

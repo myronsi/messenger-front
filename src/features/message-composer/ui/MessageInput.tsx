@@ -211,7 +211,7 @@ const MessageInput = forwardRef<HTMLTextAreaElement, MessageInputProps>(({
   return (
     <div ref={rootRef} className="pointer-events-auto px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 md:px-0">
       {isDragging && dropZone && createPortal(
-        <div data-testid="file-drop-overlay" className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-background/70 p-6 backdrop-blur-sm">
+        <div data-testid="file-drop-overlay" className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-background/70 p-6 backdrop-blur-xs">
           <div className="flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-primary px-8 py-6 text-primary">
             <Upload className="h-8 w-8" />
             <span className="text-sm font-medium">{isEditing ? translations.attachDisabledWhileEditing : translations.dropFileToAttach}</span>
@@ -264,7 +264,7 @@ const MessageInput = forwardRef<HTMLTextAreaElement, MessageInputProps>(({
                 onChange={(event) => setMessageInput(event.target.value)}
                 placeholder={disabled ? (translations.waitingForApproval || 'Waiting for user approval') : hasSelectedFile ? (translations.addCaption || 'Add a caption')
                   : editingMessage?.type === 'file' ? translations.writeCaption : translations.writeMessage}
-                className="block max-h-[min(10rem,35vh)] min-h-10 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-1 py-2 leading-6 text-foreground transition-colors placeholder:truncate placeholder:text-muted-foreground focus:outline-none"
+                className="block max-h-[min(10rem,35vh)] min-h-10 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-1 py-2 leading-6 text-foreground transition-colors placeholder:truncate placeholder:text-muted-foreground focus:outline-hidden"
                 onKeyDown={handleFieldKeyDown}
                 disabled={isDisabled}
               />

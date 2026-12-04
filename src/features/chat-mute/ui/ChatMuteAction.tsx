@@ -44,7 +44,7 @@ const ChatMuteAction: React.FC<ChatMuteActionProps> = ({ chatId, className }) =>
           <span className="text-xs font-medium">{translations.muteChat}</span>
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="center" className="z-[1300] w-48">
+      <DropdownMenuContent align="center" className="z-1300 w-48">
         <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">{translations.muteChat}</DropdownMenuLabel>
         <DropdownMenuItem onSelect={() => void apply('1h')}>{translations.muteFor1Hour}</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => void apply('8h')}>{translations.muteFor8Hours}</DropdownMenuItem>

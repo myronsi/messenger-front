@@ -68,7 +68,7 @@ export const PackReportPage = ({ onBack, onSubmit, onDone, inDialog = false }: P
         <>
           <div className="flex items-center gap-1">
             <button type="button" aria-label={translations.back} onClick={onBack}
-              className="motion-press -ml-1.5 flex h-8 w-8 items-center justify-center rounded-full hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              className="motion-press -ml-1.5 flex h-8 w-8 items-center justify-center rounded-full hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
               <ArrowLeft className="h-4 w-4" />
             </button>
             <h3 className="text-base font-semibold">{translations.reportStickerPack}</h3>
@@ -79,7 +79,7 @@ export const PackReportPage = ({ onBack, onSubmit, onDone, inDialog = false }: P
       <div role="radiogroup" aria-label={translations.reportStickerPackTitle} className="flex min-h-0 flex-col overflow-y-auto">
         {REASONS.map(([value, Icon, label, hint]) => (
           <button key={value} type="button" role="radio" aria-checked={reason === value} onClick={() => setReason(value)}
-            className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
             <Icon className="h-[18px] w-[18px] shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1">
               <span className="block text-sm">{text(label)}</span>

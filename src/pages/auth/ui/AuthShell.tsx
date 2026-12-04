@@ -27,7 +27,7 @@ export const SignInAside: React.FC = () => {
         <h2 className="text-2xl font-semibold leading-snug tracking-tight text-foreground">{t.tagline}</h2>
         <p className="text-sm leading-relaxed text-subtle-foreground">{t.taglineDescription}</p>
       </div>
-      <div aria-hidden="true" className="chat-bg-plain mt-auto flex flex-col gap-2 rounded-xl border border-border p-4 shadow-sm">
+      <div aria-hidden="true" className="chat-bg-plain mt-auto flex flex-col gap-2 rounded-xl border border-border p-4 shadow-xs">
         <div className={cn(bubble, 'bubble-in self-start bg-accent text-accent-foreground')}>{t.previewIncoming}</div>
         <div className={cn(bubble, 'bubble-out self-end bg-primary text-primary-foreground')}>{t.previewOutgoing}</div>
         <div className={cn(bubble, 'bubble-in self-start bg-accent text-accent-foreground')}>{t.previewReply}</div>
@@ -48,8 +48,8 @@ export const RecoveryNote: React.FC = () => {
 export const AuthShell: React.FC<{ aside?: React.ReactNode; children: React.ReactNode }> = ({ aside, children }) => {
   useAppWorkerRegistration();
   return (
-    <div className="flex min-h-[100dvh] bg-background sm:items-center sm:justify-center sm:bg-muted/50 sm:p-6">
-      <div data-testid="auth-shell" className="flex w-full flex-col bg-background sm:max-w-[480px] sm:overflow-hidden sm:rounded-2xl sm:border sm:border-border sm:bg-card sm:shadow-sm lg:grid lg:min-h-[640px] lg:max-w-[1000px] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+    <div className="flex min-h-dvh bg-background sm:items-center sm:justify-center sm:bg-muted/50 sm:p-6">
+      <div data-testid="auth-shell" className="flex w-full flex-col bg-background sm:max-w-[480px] sm:overflow-hidden sm:rounded-2xl sm:border sm:border-border sm:bg-card sm:shadow-xs lg:grid lg:min-h-[640px] lg:max-w-[1000px] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <aside className="hidden flex-col gap-8 border-r border-border bg-muted/50 p-10 lg:flex">
           <BrandMark />
           {aside ?? <SignInAside />}

@@ -1,6 +1,7 @@
 import { defineConfig } from "vitest/config";
 import { loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react-swc";
+import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import path from "path";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -120,6 +121,7 @@ export default defineConfig(({ command, mode }) => {
     },
     plugins: [
       react(),
+      tailwindcss(),
       buildInfoPlugin(),
       ...(useMockApi ? [mockApiPlugin()] : []),
       ...(isMobile ? [] : [precompressPlugin()]),

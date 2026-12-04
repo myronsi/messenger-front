@@ -18,7 +18,7 @@ interface SongClipPickerProps {
   onDone: (choice: MusicChoice) => void;
 }
 
-const FIELD = 'w-full border-b border-transparent bg-transparent py-0.5 outline-none transition-colors placeholder:text-muted-foreground hover:border-border focus:border-ring';
+const FIELD = 'w-full border-b border-transparent bg-transparent py-0.5 outline-hidden transition-colors placeholder:text-muted-foreground hover:border-border focus:border-ring';
 const FLAT = Array<number>(WAVEFORM_BARS).fill(0.3);
 
 export const SongClipPicker = ({ file, onCancel, onDone }: SongClipPickerProps) => {
@@ -150,7 +150,7 @@ export const SongClipPicker = ({ file, onCancel, onDone }: SongClipPickerProps) 
   const playhead = duration > 0 && position >= start && position <= end ? ((position - start) / clip) * 100 : 0;
 
   return (
-    <ModalSurface label={t.chooseClip} className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 sm:items-center sm:px-4"
+    <ModalSurface label={t.chooseClip} className="fixed inset-0 z-70 flex items-end justify-center bg-black/60 sm:items-center sm:px-4"
       onDismiss={() => { if (!uploading) onCancel(); }}>
       <div className="w-full max-w-md rounded-t-2xl bg-background shadow-xl sm:rounded-2xl">
         <header className="flex h-14 items-center gap-2 border-b border-border px-3">
@@ -162,7 +162,7 @@ export const SongClipPicker = ({ file, onCancel, onDone }: SongClipPickerProps) 
         </header>
         <div className="space-y-5 p-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-primary to-primary/50 text-primary-foreground">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-linear-to-br from-primary to-primary/50 text-primary-foreground">
               {cover ? <img data-testid="song-cover" src={cover} alt="" className="h-full w-full object-cover" /> : <Music2 className="h-6 w-6" aria-hidden="true" />}
             </div>
             <div className="min-w-0 flex-1">
@@ -196,7 +196,7 @@ export const SongClipPicker = ({ file, onCancel, onDone }: SongClipPickerProps) 
                 seekToStart(next);
               }}
               onPointerDown={onPointerDown} onPointerMove={dragTo} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
-              className={cn('relative h-20 touch-none select-none rounded-xl bg-muted/50 outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              className={cn('relative h-20 touch-none select-none rounded-xl bg-muted/50 outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
                 ready && duration > clip ? 'cursor-grab active:cursor-grabbing' : '')}>
               {!ready ? (
                 <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">

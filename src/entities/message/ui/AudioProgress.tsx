@@ -14,7 +14,7 @@ const AudioProgress = ({ variant, messageId, waveform, progress, pulse }: AudioP
       <span data-testid="audio-line" className="absolute inset-x-1.5 top-1/2 h-1 -translate-y-1/2 rounded-full">
         <span className="absolute inset-0 rounded-full bg-current opacity-35" />
         <span className="absolute inset-y-0 left-0 rounded-full bg-current" style={{ width: `${progress}%` }} />
-        <span className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current shadow-sm" style={{ left: `${progress}%` }} />
+        <span className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current shadow-xs" style={{ left: `${progress}%` }} />
       </span>
     );
   }

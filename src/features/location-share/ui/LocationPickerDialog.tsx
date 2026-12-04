@@ -86,7 +86,7 @@ export const LocationPickerDialog = ({ open, onClose, onSend }: LocationPickerDi
         <DialogHeader><DialogTitle>{t.title}</DialogTitle></DialogHeader>
         <div className="relative h-72 overflow-hidden rounded-xl border border-border bg-muted">
           <div ref={containerRef} data-testid="location-map" className="h-full w-full" />
-          <span className="pointer-events-none absolute bottom-0 right-0 z-[1000] rounded-tl bg-background/85 px-1.5 text-[10px] leading-5 text-foreground">
+          <span className="pointer-events-none absolute bottom-0 right-0 z-1000 rounded-tl bg-background/85 px-1.5 text-[10px] leading-5 text-foreground">
             {t.attribution}
           </span>
         </div>

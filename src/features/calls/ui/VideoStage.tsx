@@ -21,8 +21,8 @@ const ShareChoice: React.FC<{ tile: CallTile; active: boolean }> = ({ tile, acti
   return (
     <button type="button" role="radio" aria-checked={active} onClick={() => chooseShare(tile.id)}
       className={cn(
-        'flex max-w-[12rem] shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'flex max-w-48 shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors',
+        'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
         active ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground hover:bg-accent',
       )}>
       <MonitorUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

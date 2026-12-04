@@ -50,7 +50,7 @@ const LinkPreviewCard: React.FC<LinkPreviewCardProps> = ({ url, isMine }) => {
   const visible = !!data && (!!data.title || imageShown);
 
   return (
-    <div ref={ref} className={visible ? 'max-w-full pb-[1.125rem] pt-1.5' : 'max-w-full'}>
+    <div ref={ref} className={visible ? 'max-w-full pb-4.5 pt-1.5' : 'max-w-full'}>
       {data && !visible && imageNode('')}
       {data && visible && (
         <a

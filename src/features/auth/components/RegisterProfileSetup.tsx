@@ -78,7 +78,7 @@ export const RegisterProfileSetup = ({
                 type="button"
                 onClick={onRemoveAvatar}
                 disabled={isSavingProfile}
-                className="absolute -right-1 -top-1 rounded-full bg-foreground p-1 text-background shadow-sm hover:bg-foreground/80 disabled:opacity-50"
+                className="absolute -right-1 -top-1 rounded-full bg-foreground p-1 text-background shadow-xs hover:bg-foreground/80 disabled:opacity-50"
                 aria-label={translations.removeSelectedAvatar}
               >
                 <X className="h-4 w-4" />

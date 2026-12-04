@@ -16,7 +16,7 @@ import { EXPIRY_CHOICES, expiryFor, linkState, MAX_USES, parseUseLimit, type Exp
 import { inviteLink } from '../model/links';
 import { ShareLinkDialog } from './ShareLinkDialog';
 
-const FIELD = 'w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring';
+const FIELD = 'w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground outline-hidden focus:ring-2 focus:ring-ring';
 
 const actionError = (error: unknown, t: { linkLimit: string; accountLimited: string; actionFailed: string }) => {
   const code = problemCode(error);
@@ -148,7 +148,7 @@ export const InviteLinksPanel = ({ chatId, groupName }: { chatId: EntityId; grou
       )}
       {revoking && (
         <ConfirmModal title={t.revokeTitle} message={t.revokeDescription} confirmText={t.revoke} cancelText={translations.cancel}
-          overlayClassName="z-[11002]" onCancel={() => setRevoking(null)} onConfirm={() => void confirmRevoke()} />
+          overlayClassName="z-11002" onCancel={() => setRevoking(null)} onConfirm={() => void confirmRevoke()} />
       )}
     </div>
   );

@@ -156,7 +156,7 @@ export function DrawingEditor({
         <DialogPrimitive.Content aria-describedby={undefined} onKeyDown={onKeyDown}
           onEscapeKeyDown={(event) => { if (textDraftRef.current) { event.preventDefault(); setTextDraft(null); } }}
           onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}
-          className="fixed inset-0 z-[10001] flex flex-col bg-black text-white outline-none">
+          className="fixed inset-0 z-10001 flex flex-col bg-black text-white outline-hidden">
           <BackToClose onClose={() => { if (!busy) onCancel(); }} flag="drawingEditor" />
           <DialogPrimitive.Title className="sr-only">{t.drawingTitle}</DialogPrimitive.Title>
           <div className="flex items-center gap-2 px-3 pb-2 pt-[calc(0.75rem+env(safe-area-inset-top))]">

@@ -257,7 +257,7 @@ const PrivacySettingsPanel: React.FC<PrivacySettingsPanelProps> = ({ isActive, d
       {status && (
         <div
           aria-live="polite"
-          className={`pointer-events-none absolute right-4 top-[58px] z-10 inline-flex max-w-[min(18rem,calc(100%-2rem))] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium shadow-sm ${
+          className={`pointer-events-none absolute right-4 top-[58px] z-10 inline-flex max-w-[min(18rem,calc(100%-2rem))] items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium shadow-xs ${
             status.type === 'success' ? 'border-success/30 bg-success-soft text-success' : 'border-destructive/20 bg-destructive/10 text-destructive'
           }`}
         >

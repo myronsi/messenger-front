@@ -35,7 +35,7 @@ const GroupRoleHistory: React.FC<Props> = ({ chatId, rolesKey }) => {
       className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
       {items.map((event) => (
         <li key={event.id} className="flex flex-col gap-1 px-4 py-3 text-sm">
-          <span className="break-words text-foreground"><EmojiText text={describe(event)} /></span>
+          <span className="wrap-break-word text-foreground"><EmojiText text={describe(event)} /></span>
           <time dateTime={event.created_at} className="text-xs text-muted-foreground">{formatter.format(parseUtcDate(event.created_at))}</time>
         </li>
       ))}

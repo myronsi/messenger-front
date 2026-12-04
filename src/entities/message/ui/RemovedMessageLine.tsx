@@ -27,7 +27,7 @@ const RemovedMessageLine: React.FC<RemovedMessageLineProps> = ({ message, isMine
         {reason && (
           <div className="mt-1 text-xs">
             <div>{fillTemplate(t.removedReason, { rule: t.removedRules[moderationRule(reason.code)] })}</div>
-            {text && <div className="mt-0.5 whitespace-pre-wrap break-words">{text}</div>}
+            {text && <div className="mt-0.5 whitespace-pre-wrap wrap-break-word">{text}</div>}
           </div>
         )}
       </div>

@@ -37,7 +37,7 @@ export const ActionOption = ({ label, hint, checked, onChange, tone = 'destructi
   const id = useId();
   return (
     <label htmlFor={id} data-testid="action-dialog-option"
-      className="mb-4 flex cursor-pointer items-start gap-3 rounded-xl border border-border px-3 py-2.5 text-sm transition-colors hover:bg-accent/50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
+      className="mb-4 flex cursor-pointer items-start gap-3 rounded-xl border border-border px-3 py-2.5 text-sm transition-colors hover:bg-accent/50 has-focus-visible:ring-2 has-focus-visible:ring-ring">
       <input id={id} type="checkbox" className="peer sr-only" checked={checked} aria-label={label}
         aria-describedby={hint ? `${id}-hint` : undefined} onChange={(event) => onChange(event.target.checked)} />
       <span aria-hidden="true" className={cn(
@@ -63,7 +63,7 @@ export const ActionDialog = ({
   const primary = tone === 'primary';
   const surface = (
     <ModalSurface label={title} onDismiss={() => { if (!busy) onCancel(); }}
-      className={cn(`${contained ? 'absolute' : 'fixed'} inset-0 z-[11002] flex animate-fade-in items-center justify-center bg-background/80 p-4 backdrop-blur-sm`, overlayClassName)}
+      className={cn(`${contained ? 'absolute' : 'fixed'} inset-0 z-11002 flex animate-fade-in items-center justify-center bg-background/80 p-4 backdrop-blur-xs`, overlayClassName)}
       onClick={(event) => event.stopPropagation()} onTouchStart={(event) => event.stopPropagation()}
       onTouchEnd={(event) => event.stopPropagation()}
       onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); }}>

@@ -60,7 +60,7 @@ export const SessionDurationRow = ({ settings }: { settings: Settings }) => {
       onPointerDown={(event) => { if (isSessionDurationOpen) { event.preventDefault(); setIsSessionDurationOpen(false); } }}>
       <SelectValue />
     </SelectTrigger>
-    <SelectContent className="z-[1300]" onEscapeKeyDown={() => setIsSessionDurationOpen(false)} onPointerDownOutside={() => setIsSessionDurationOpen(false)}>
+    <SelectContent className="z-1300" onEscapeKeyDown={() => setIsSessionDurationOpen(false)} onPointerDownOutside={() => setIsSessionDurationOpen(false)}>
       {options.map((option) => <SelectItem key={option.value} value={String(option.value)}>{option.label}</SelectItem>)}
     </SelectContent>
   </Select>;

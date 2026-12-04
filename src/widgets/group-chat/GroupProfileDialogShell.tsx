@@ -117,7 +117,7 @@ const GroupProfileDialogShell: React.FC<Props> = ({
 
   return (
     <ModalSurface label={translations.groupProfile || 'Group profile'} onDismiss={requestClose} back="route" ownExit
-      className={`fixed inset-0 z-[1000] flex items-center justify-center bg-transparent px-0 py-0 sm:bg-black/40 sm:px-6 sm:py-6 sm:transition-opacity sm:duration-200 sm:ease-out ${
+      className={`fixed inset-0 z-1000 flex items-center justify-center bg-transparent px-0 py-0 sm:bg-black/40 sm:px-6 sm:py-6 sm:transition-opacity sm:duration-200 sm:ease-out ${
         isClosing ? 'sm:opacity-0' : 'sm:opacity-100'
       }`}
     >
@@ -139,7 +139,7 @@ const GroupProfileDialogShell: React.FC<Props> = ({
                   background={background}
                   avatar={hasCustomAvatar ? <button type="button" aria-label="View group picture" onClick={() => setIsAvatarViewerOpen(true)} className="block h-full w-full">{groupAvatar}</button> : groupAvatar}
                   actions={tiles.length > 0 && <ProfileActions tiles={tiles} />}
-                  title={<h3 className="break-words"><EmojiText text={currentGroupName} />{adult && <AdultBadge className="ml-2 align-middle" />}</h3>}
+                  title={<h3 className="wrap-break-word"><EmojiText text={currentGroupName} />{adult && <AdultBadge className="ml-2 align-middle" />}</h3>}
                   subtitle={<span>{channel ? countLabel(ct.subscribers, memberCount ?? 0, localeOf(language))
                     : online ? fillTemplate(t.membersHere, { count, online: String(online) }) : fillTemplate(t.membersCount, { count })}</span>}
                   topLeft={isMobile && closeButton}
@@ -180,7 +180,7 @@ const GroupProfileDialogShell: React.FC<Props> = ({
             confirmText={groupConfirm.confirmText}
             isError={!!groupConfirm.isError}
             isDestructive={!!groupConfirm.isDestructive}
-            overlayClassName="z-[11002]"
+            overlayClassName="z-11002"
           />,
           document.body,
         )}

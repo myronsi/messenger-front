@@ -12,7 +12,7 @@ import { useSettingsLayout } from '../model/settingsLayout';
 import { AppearanceSection } from './AppearanceControls';
 
 const PREVIEW_DOUBLE_TAP_MS = 300;
-const OPTION = 'flex h-11 w-11 items-center justify-center rounded-full text-2xl leading-none transition-[transform,background-color,box-shadow] duration-200 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const OPTION = 'flex h-11 w-11 items-center justify-center rounded-full text-2xl leading-none transition-[transform,background-color,box-shadow] duration-200 active:scale-90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring';
 
 interface PersonalizationSettingsPageProps {
   userId: EntityId;
@@ -70,12 +70,12 @@ const PersonalizationSettingsPage: React.FC<PersonalizationSettingsPageProps> = 
           <div className="chat-surface rounded-xl border border-border px-4 pb-7 pt-4">
             <div className="relative w-fit max-w-[85%]">
               <button type="button" data-testid="double-tap-preview" onClick={tapPreview}
-                className="select-none rounded-2xl rounded-bl-md bg-muted px-3 py-2 text-left text-sm text-foreground shadow-sm [touch-action:manipulation]">
+                className="select-none rounded-2xl rounded-bl-md bg-muted px-3 py-2 text-left text-sm text-foreground shadow-xs touch-manipulation">
                 {t.tryIt}
               </button>
               {previewReacted && current && (
                 <span data-testid="double-tap-preview-chip"
-                  className="motion-reaction-pop absolute left-2 top-full -mt-1.5 inline-flex h-5 items-center rounded-full border border-border/70 bg-background px-1 text-[13px] leading-none shadow-sm">
+                  className="motion-reaction-pop absolute left-2 top-full -mt-1.5 inline-flex h-5 items-center rounded-full border border-border/70 bg-background px-1 text-[13px] leading-none shadow-xs">
                   <ReactionEmoji reaction={current} />
                 </span>
               )}

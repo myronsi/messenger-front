@@ -24,7 +24,7 @@ const Section = ({ title, stickers, onPick, label, offset }: SectionProps) => (
     <div className="grid grid-cols-4 gap-1 sm:grid-cols-5">
       {stickers.map((sticker, index) => (
         <button key={sticker.id} type="button" data-peek-index={offset + index} aria-label={label(sticker.emoji)} title={sticker.emoji}
-          className="motion-press aspect-square rounded-lg p-1 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="motion-press aspect-square rounded-lg p-1 transition-colors hover:bg-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           onClick={() => onPick(sticker)}>
           <StickerImage url={sticker.image.url} stillUrl={sticker.image.panel_url} emoji={sticker.emoji} className="h-full w-full" />
         </button>

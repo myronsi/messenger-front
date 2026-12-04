@@ -77,7 +77,7 @@ const ChatSearchOverlay = ({
       <div
         id="search-overlay"
         data-testid="search-overlay"
-        className={`absolute inset-0 z-[60] flex flex-col overflow-hidden bg-background ${
+        className={`absolute inset-0 z-60 flex flex-col overflow-hidden bg-background ${
           showSearch ? 'opacity-100 duration-300 translate-y-0' : 'opacity-0 duration-200 translate-y-2'
         } transition-all`}
       >

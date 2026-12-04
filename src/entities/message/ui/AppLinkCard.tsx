@@ -51,11 +51,11 @@ export const Shell = ({ isMine, grow, standalone, label, media, title, subtitle,
       className={`${grow ? 'app-link-card-in ' : ''}${frame(isMine, standalone)} max-w-full overflow-hidden`}>
       <div className="min-h-0 overflow-hidden">
         <button type="button" aria-label={label} onClick={(event) => stop(event, onOpen)}
-          className={`block w-full focus-visible:outline-none ${standalone ? 'pb-2 pt-1' : 'p-3 pb-1'}`}>
+          className={`block w-full focus-visible:outline-hidden ${standalone ? 'pb-2 pt-1' : 'p-3 pb-1'}`}>
           {media}
         </button>
         <div className={`flex items-center gap-3 ${standalone ? `border-t pt-2 ${isMine ? 'border-primary-foreground/20' : 'border-border/60'}` : 'px-3 pb-2.5 pt-1'}`}>
-          <button type="button" onClick={(event) => stop(event, onOpen)} className="min-w-0 flex-1 text-left focus-visible:outline-none">
+          <button type="button" onClick={(event) => stop(event, onOpen)} className="min-w-0 flex-1 text-left focus-visible:outline-hidden">
             <span className="block truncate text-sm font-semibold">{title}</span>
             <span className="block truncate text-xs opacity-75">{subtitle}</span>
           </button>

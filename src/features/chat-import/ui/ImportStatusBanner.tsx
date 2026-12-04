@@ -59,7 +59,7 @@ export const ImportStatusBanner = ({ chat }: { chat: ImportChatTarget }) => {
 
   return (
     <div data-testid="import-status-banner" role="status" aria-label={translations.chatImport.info.title}
-      className="motion-panel-in mx-3 mt-2 space-y-2 rounded-2xl border border-border bg-card px-4 py-3 text-sm shadow-sm">
+      className="motion-panel-in mx-3 mt-2 space-y-2 rounded-2xl border border-border bg-card px-4 py-3 text-sm shadow-xs">
       <p className="flex items-center gap-2">
         <History className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
         <span className="min-w-0 flex-1">{fillTemplate(text, values)}</span>
