@@ -21,6 +21,23 @@ export const applyPollUpdate = <T extends { id: EntityId; poll?: MessagePoll }>(
   return changed ? next : items;
 };
 
+export interface PollCounts {
+  version: number;
+  total_voters: number;
+  option_counts: number[];
+}
+
+export const applyPollCounts = <T extends { id: EntityId; poll?: MessagePoll }>(items: T[], messageId: EntityId, counts: PollCounts): T[] => {
+  let changed = false;
+  const next = items.map((item) => {
+    if (String(item.id) !== String(messageId) || !item.poll || item.poll.version >= counts.version) return item;
+    changed = true;
+    const options = item.poll.options.map((option, index) => ({ ...option, voter_count: counts.option_counts[index] ?? option.voter_count }));
+    return { ...item, poll: { ...item.poll, version: counts.version, total_voters: counts.total_voters, options } };
+  });
+  return changed ? next : items;
+};
+
 export const notifyPollUpdated = (chatId: EntityId, messageId: EntityId, poll: MessagePoll) => {
   window.dispatchEvent(new CustomEvent<PollUpdateDetail>(POLL_EVENT, { detail: { chatId, messageId, poll } }));
 };

@@ -78,6 +78,11 @@ describe('own reactions in a channel', () => {
 });
 
 describe('post_stats and new posts on the socket', () => {
+  it('parses poll_counts as a known event', () => {
+    const event = { type: 'poll_counts', message_id: '9', version: 3, total_voters: 2, option_counts: [1, 1] };
+    expect(parseServerEvent(event)).toEqual(event);
+  });
+
   it('parses post_stats as a known event', () => {
     expect(parseServerEvent({ type: 'post_stats', items: [] })).toEqual({ type: 'post_stats', items: [] });
   });

@@ -135,6 +135,14 @@ export interface PollUpdatedEvent {
   poll: MessagePoll;
 }
 
+export interface PollCountsEvent {
+  type: 'poll_counts';
+  message_id: EntityId;
+  version: number;
+  total_voters: number;
+  option_counts: number[];
+}
+
 export interface PostStatsItem {
   message_id: EntityId;
   view_count: number;
@@ -176,6 +184,7 @@ export type ServerEvent =
   | GroupInviteEvent
   | AttachmentUpdatedEvent
   | PollUpdatedEvent
+  | PollCountsEvent
   | PostStatsEvent
   | UnknownEvent;
 
@@ -183,7 +192,7 @@ const KNOWN_TYPES = new Set<string>([
   'ack',
   'message', 'file', 'edit', 'delete', 'reaction_add', 'reaction_remove', 'is_read', 'chat_list_read',
   'chat_read_batch', 'error', 'chat_deleted', 'presence_update', 'group_updated', 'group_invite_rejected',
-  'group_invite_approved', 'history_cleared', 'attachment_updated', 'poll_updated', 'post_stats',
+  'group_invite_approved', 'history_cleared', 'attachment_updated', 'poll_updated', 'poll_counts', 'post_stats',
 ]);
 
 const isRecord = (value: unknown): value is Record<string, unknown> => (
