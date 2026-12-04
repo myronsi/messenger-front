@@ -142,6 +142,11 @@ describe('one user realtime connection', () => {
     expect(parseRealtimeEvent(event)).toEqual(event);
   });
 
+  it('passes channel poll counts on instead of dropping them', () => {
+    const event = { type: 'poll_counts', event_id: '5', chat_id: '1', data: { message_id: '9', version: 3, total_voters: 2, option_counts: [1, 1] } };
+    expect(parseRealtimeEvent(event)).toEqual(event);
+  });
+
   it('passes poll updates on to the open chat', () => {
     expect(parseRealtimeEvent({ type: 'poll_updated', event_id: '4', chat_id: '1', data: { message_id: '9', poll: { version: 2 } } })).not.toBeNull();
   });
