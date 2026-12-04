@@ -6,7 +6,7 @@ import type { components } from '@/shared/api/generated/schema';
 import { groupModel } from '@/shared/api/goModels';
 
 type Schema = components['schemas'];
-export type ChannelSettingsPatch = Pick<Schema['UpdateGroupRequest'], 'category' | 'tags' | 'sensitive' | 'recommendable'>;
+export type ChannelSettingsPatch = Pick<Schema['UpdateGroupRequest'], 'category' | 'tags' | 'sensitive' | 'recommendable' | 'sign_posts'>;
 
 const detailsTag = (chatId: EntityId) => ({ type: 'Chat' as const, id: `group-details-${chatId}` });
 

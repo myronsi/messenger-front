@@ -91,7 +91,8 @@ const ChatListItem: React.FC<ChatListItemProps> = ({
   const muted = isActive ? 'text-muted-foreground md:text-primary-foreground/80' : 'text-muted-foreground';
   const isSystemEvent = !!chat.last_message?.system_event;
   const isNotice = isSystemEvent || !chat.last_message;
-  const showSender = chat.type === 'group' && !!chat.last_message && !isSystemEvent && !chat.last_message.delivery_error;
+  const postedAsChannel = channel && !ownLastMessage && (!chat.last_message?.sender_id || String(chat.last_message.sender_id) === '0');
+  const showSender = chat.type === 'group' && !!chat.last_message && !isSystemEvent && !chat.last_message.delivery_error && !postedAsChannel;
   const sender = ownLastMessage ? translations.replyFromYou : chat.last_message?.sender_name;
   const previewTone = unreadCount && !isNotice ? 'text-foreground' : 'text-muted-foreground';
   const ticksTone = ownLastMessageRead ? 'text-primary' : 'text-muted-foreground';

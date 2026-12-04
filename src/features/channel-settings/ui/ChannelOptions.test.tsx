@@ -38,8 +38,10 @@ describe('ChannelOptions', () => {
     expect(screen.getByTestId('channel-sensitive')).toHaveAttribute('aria-checked', 'false');
   });
 
-  it('tells admins that only the owner changes these settings', () => {
+  it('lets admins sign posts and tells them that only the owner changes the rest', () => {
     render(<ChannelOptions chatId="42" role="admin" />);
+    fireEvent.click(screen.getByTestId('channel-sign-posts'));
+    expect(state.update).toHaveBeenCalledWith({ chatId: '42', sign_posts: true });
     expect(screen.queryByTestId('channel-sensitive')).not.toBeInTheDocument();
     expect(screen.getByTestId('channel-options-owner-only')).toBeInTheDocument();
   });

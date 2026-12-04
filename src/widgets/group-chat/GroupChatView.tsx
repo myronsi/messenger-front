@@ -1,7 +1,7 @@
 import { AuthenticatedImage } from '@/shared/ui/AuthenticatedImage';
 import { isPersistedId } from '@/shared/api/entityId';
-import React, { useState } from 'react';
-import { ChatHeaderSearch, PostCommentsContext, type Message, type ReactionInfo } from '@/entities/message';
+import React, { useMemo, useState } from 'react';
+import { ChatHeaderSearch, PostCommentsContext, asChannelPosts, type Message, type ReactionInfo } from '@/entities/message';
 import { CommentThreadPanel } from '@/features/channel-comments';
 import { unescapeCurlyBraces } from '@/features/chat-core';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
@@ -51,6 +51,8 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
   } = model;
   const channel = isChannelMode(groupDetails?.group_mode);
   const canPost = canPostAs(groupDetails?.group_mode, groupDetails?.current_user_role);
+  const shownMessages = useMemo(() => (channel ? asChannelPosts(messages, { name: currentGroupName, avatarUrl: currentGroupAvatar }) : messages),
+    [channel, currentGroupAvatar, currentGroupName, messages]);
   const comments = useChannelThread({ chatId, channel, groupDetails, messages, setMessages, jumpTo: jumpToSearchResult });
   const { selection, clear: clearSelection, selectAll, intercept } = useMessageSelection(chatId, messages);
   useBackToClose(selection.active, clearSelection, 'selection');
@@ -82,7 +84,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
       <PostCommentsContext.Provider value={comments.handlers}>
       <MessageList
         chatId={chatId}
-        messages={messages}
+        messages={shownMessages}
         username={username}
         userId={currentUserId}
         interlocutorDeleted={false}
@@ -157,7 +159,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
         <ContextMenu
           ref={contextMenuRef}
           contextMenu={contextMenu}
-          messages={messages}
+          messages={shownMessages}
           token={token}
           chatId={chatId}
           userId={currentUserId}

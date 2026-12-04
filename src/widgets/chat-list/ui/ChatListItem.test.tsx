@@ -118,6 +118,14 @@ describe('ChatListItem layout', () => {
     clearTypingUsers();
   });
 
+  it('shows an unsigned channel post without a System sender', () => {
+    const unsigned = { ...message, sender_id: '0', sender_name: 'System' };
+    render(<ChatListItem {...base} chat={{ id: '12', name: 'news', display_name: 'News', type: 'group', group_mode: 'channel', last_message: unsigned } as Chat}
+      isOwnLastMessage={() => false} isOwnLastMessageRead={() => false} />);
+    expect(screen.queryByText('System:', { exact: false })).not.toBeInTheDocument();
+    expect(screen.getByText('Hello there')).toBeInTheDocument();
+  });
+
   it('shows a system event in grey italics without a sender or read ticks', () => {
     const event = { ...message, sender_id: '1', system_event: { kind: 'member_added' as const, actor_name: 'You', target_name: 'Bob' } };
     render(<ChatListItem {...base} getLastMessagePreview={() => 'You added Bob'}

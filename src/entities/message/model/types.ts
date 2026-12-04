@@ -149,7 +149,7 @@ export interface Message extends RichFields, CommentFields {
   read_by: ReadReceiptInfo[];
   mentions?: EntityId[];
   mentions_all?: boolean;
-  import?: MessageImportInfo | null;
+  import?: MessageImportInfo | null; signature?: string | null; posted_as_channel?: boolean;
 }
 
 export interface MessageSelection {
