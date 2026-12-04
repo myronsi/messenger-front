@@ -43,6 +43,7 @@ import { chatImport } from './chatImport';
 import { messageTypes } from './messageTypes';
 import { channels } from './channels';
 import { channelComments } from './channelComments';
+import { channelSettings } from './channelSettings';
 
 export const ru = {
   ...auth, ...profile, ...chat, ...group, ...messages,
@@ -50,4 +51,5 @@ export const ru = {
   ...appearance, ...authLayout, ...notificationSettings, ...connections, ...presence, ...drawing, ...typingStatus, ...appLinks, ...stickers, ...stickerPacks,
   ...chatOrganizer, ...chatCleanup, ...profileRework, ...profileExtras, ...customEmoji, ...audioPlayer, ...groupCreate, ...mainNav, ...personalization,
   ...moderation, ...sharing, ...messagePins, ...offlineStorage, ...globalSearch, ...chatImport, ...messageTypes, ...channels, ...channelComments,
+  ...channelSettings,
 };

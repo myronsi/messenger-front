@@ -143,6 +143,8 @@ export interface RawGroupDetails {
   comments_enabled?: boolean;
   comment_slow_mode?: components['schemas']['CommentSlowMode'];
   notify_comments?: boolean;
+  category?: components['schemas']['ChannelCategory'] | null;
+  tags?: string[];
 }
 export interface GroupRoleLogUser { id: EntityId; username: string; display_name: string }
 export interface GroupRoleEvent { id: EntityId; actor: GroupRoleLogUser | null; target: GroupRoleLogUser; role: GroupRole; created_at: string }

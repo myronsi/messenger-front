@@ -55,6 +55,8 @@ export interface GroupDetails {
   comments_enabled?: boolean;
   comment_slow_mode?: number;
   notify_comments?: boolean;
+  category?: string | null;
+  tags?: string[];
 }
 
 export type GroupProfileConfirmState = {

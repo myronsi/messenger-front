@@ -11,8 +11,8 @@ vi.mock('@/shared/api/goSocket', () => ({ isGoApi: () => true }));
 vi.mock('@/entities/message', () => ({ ProfileBio: ({ text }: { text: string }) => <p data-testid="profile-bio">{text}</p> }));
 vi.mock('./GroupRoleHistoryRow', () => ({ default: ({ onOpen }: { onOpen: () => void }) => <button type="button" onClick={onOpen}>Role history</button> }));
 
-const model = (description: string, onDeleteGroup = vi.fn(), group_mode = 'group') => ({
-  chatId: '31', groupDetails: { description, public_name: 'devteam', group_mode }, onDeleteGroup,
+const model = (description: string, onDeleteGroup = vi.fn(), group_mode = 'group', extra: Record<string, unknown> = {}) => ({
+  chatId: '31', groupDetails: { description, public_name: 'devteam', group_mode, ...extra }, onDeleteGroup,
 }) as unknown as GroupProfileDialogProps;
 
 describe('GroupProfileDetailsPanel', () => {
@@ -45,6 +45,23 @@ describe('GroupProfileDetailsPanel', () => {
       onOpenRoleHistory={vi.fn()} onOpenSharing={vi.fn()} />);
     expect(screen.getByTestId('channel-not-encrypted')).toHaveTextContent('Channels are not end-to-end encrypted.');
     expect(screen.queryByRole('button', { name: 'Role history' })).not.toBeInTheDocument();
+  });
+
+  it('shows a channel its category and tags and lets the owner open the editor', () => {
+    const onOpenSharing = vi.fn();
+    render(<GroupProfileDetailsPanel model={model('', vi.fn(), 'channel', { category: 'gaming', tags: ['speedrun'] })} canDeleteGroup
+      currentRole="owner" onOpenRoleHistory={vi.fn()} onOpenSharing={onOpenSharing} />);
+    expect(screen.getByTestId('channel-category-chip')).toHaveTextContent('Gaming');
+    expect(screen.getByTestId('channel-tag-chip')).toHaveTextContent('speedrun');
+    fireEvent.click(screen.getByTestId('channel-topics-row'));
+    expect(onOpenSharing).toHaveBeenCalledWith('topics');
+  });
+
+  it('hides the category editor from subscribers', () => {
+    render(<GroupProfileDetailsPanel model={model('', vi.fn(), 'channel', { category: 'gaming' })} canDeleteGroup={false}
+      currentRole="member" onOpenRoleHistory={vi.fn()} onOpenSharing={vi.fn()} />);
+    expect(screen.getByTestId('channel-category-chip')).toBeInTheDocument();
+    expect(screen.queryByTestId('channel-topics-row')).not.toBeInTheDocument();
   });
 
   it('gives the channel owner Manage channel, the role history and Delete channel', () => {
