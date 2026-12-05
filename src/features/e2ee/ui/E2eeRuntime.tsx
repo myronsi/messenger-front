@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { isE2eeEnabled } from '../model/flag';
+import { isE2eeEnabled } from '@/shared/lib/e2eeFlag';
 import { loadE2eeSession } from '../model/runtimeLoader';
 
 const E2eeRuntime = () => {

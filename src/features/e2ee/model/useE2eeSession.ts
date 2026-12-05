@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { RuntimeState } from './cryptoRuntime';
-import { isE2eeEnabled } from './flag';
+import { isE2eeEnabled } from '@/shared/lib/e2eeFlag';
 import { loadE2eeSession, type SessionModule } from './runtimeLoader';
 
 const idle: RuntimeState = { status: 'idle', userId: null };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isE2eeEnabled } from './flag';
+import { isE2eeEnabled } from './e2eeFlag';
 
 describe('isE2eeEnabled', () => {
   it('follows VITE_E2EE when it is set', () => {
