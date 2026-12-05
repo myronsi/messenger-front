@@ -12,9 +12,10 @@ interface ProfileAudioRowProps {
   isMine: boolean;
   onPlay: (startAt?: number) => void;
   onShowInChat?: () => void;
+  encrypted?: boolean;
 }
 
-const ProfileAudioRow: React.FC<ProfileAudioRowProps> = ({ audio, track, isMine, onPlay, onShowInChat }) => {
+const ProfileAudioRow: React.FC<ProfileAudioRowProps> = ({ audio, track, isMine, onPlay, onShowInChat, encrypted = false }) => {
   const { translations, language } = useLanguage();
   const today = new Date();
   const yesterday = new Date(today);
@@ -33,6 +34,7 @@ const ProfileAudioRow: React.FC<ProfileAudioRowProps> = ({ audio, track, isMine,
           waveform={audio.waveform}
           isMine={isMine}
           variant={audio.kind === 'voice' ? 'voice' : 'music'}
+          encrypted={encrypted}
           onPlay={onPlay}
         />
       </div>

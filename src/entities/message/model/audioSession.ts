@@ -15,6 +15,16 @@ const storageKey = (account: string) => `${KEY}:${account}`;
 
 const lasting = (track: AudioTrack): AudioTrack => ({ ...track, cover: track.cover?.startsWith('blob:') ? undefined : track.cover });
 
+const lastingSnapshot = (snapshot: PlayerSnapshot) => {
+  const current = snapshot.list[snapshot.index];
+  if (!current || current.encrypted) return null;
+  const list = snapshot.list.filter((track) => !track.encrypted);
+  return {
+    ...snapshot, time: Math.floor(snapshot.time), index: list.indexOf(current), list: list.map(lasting),
+    unshuffled: snapshot.unshuffled?.filter((track) => !track.encrypted).map(lasting) ?? null,
+  };
+};
+
 const isTrack = (value: unknown): value is AudioTrack => {
   const track = value as AudioTrack | null;
   return !!track && (typeof track.id === 'string' || typeof track.id === 'number') && typeof track.src === 'string'
@@ -45,15 +55,14 @@ const write = () => {
   if (pending !== null) window.clearTimeout(pending);
   pending = null;
   if (!owner) return;
-  const snapshot = playerSnapshot();
+  const current = playerSnapshot();
+  const snapshot = current && lastingSnapshot(current);
   try {
     if (!snapshot) {
       localStorage.removeItem(storageKey(owner));
       return;
     }
-    localStorage.setItem(storageKey(owner), JSON.stringify({
-      ...snapshot, time: Math.floor(snapshot.time), list: snapshot.list.map(lasting), unshuffled: snapshot.unshuffled?.map(lasting) ?? null,
-    }));
+    localStorage.setItem(storageKey(owner), JSON.stringify(snapshot));
     lastSaved = Date.now();
   } catch {
     return;

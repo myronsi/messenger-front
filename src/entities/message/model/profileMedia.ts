@@ -2,7 +2,7 @@ import type { EntityId } from '@/shared/api/entityId';
 import { resolveMediaUrl } from '@/shared/lib/resolveMediaUrl';
 import type { Drawing } from '@/shared/ui/drawing';
 import type { AudioTrack } from './audioPlayer';
-import type { ChatAudio, ChatPhoto } from './types';
+import type { ChatAudio, ChatPhoto, EncryptedSource } from './types';
 import { isVideoAttachment } from './videoAttachment';
 
 export const normalizeProfileMediaUrl = (mediaUrl: string) => {
@@ -24,6 +24,7 @@ export interface ProfilePhotoItem {
   sender?: string;
   senderUsername?: string | null;
   avatarUrl?: string;
+  encrypted?: EncryptedSource;
 }
 
 export interface ProfileAudioItem {
@@ -36,6 +37,7 @@ export interface ProfileAudioItem {
   waveform?: number[];
   sender?: string;
   senderUsername?: string | null;
+  encrypted?: EncryptedSource;
 }
 
 export const toProfilePhotos = (photos: ChatPhoto[] = [], fallbackName: string): ProfilePhotoItem[] => (
@@ -47,7 +49,7 @@ export const toProfilePhotos = (photos: ChatPhoto[] = [], fallbackName: string):
       return {
         id: photo.id,
         url: url ? normalizeProfileMediaUrl(url) : '',
-        thumbnailUrl: photo.thumbnail_url ? normalizeProfileMediaUrl(photo.thumbnail_url) : (url && !isVideo ? normalizeProfileMediaUrl(url) : ''),
+        thumbnailUrl: photo.encrypted_message ? '' : photo.thumbnail_url ? normalizeProfileMediaUrl(photo.thumbnail_url) : (url && !isVideo ? normalizeProfileMediaUrl(url) : ''),
         isVideo,
         fileType: photo.file_type || '',
         fileSize: photo.file_size ?? 0,
@@ -58,6 +60,7 @@ export const toProfilePhotos = (photos: ChatPhoto[] = [], fallbackName: string):
         sender: photo.sender,
         senderUsername: photo.sender_username,
         avatarUrl: photo.avatar_url,
+        ...(photo.encrypted_message ? { encrypted: photo.encrypted_message } : {}),
       };
     })
     .filter((photo) => !!photo.url)
@@ -87,6 +90,7 @@ export const toProfileAudios = (audios: ChatAudio[] = [], fallbackName: string):
         waveform: audio.audio_metadata?.waveform,
         sender: audio.sender,
         senderUsername: audio.sender_username,
+        ...(audio.encrypted_message ? { encrypted: audio.encrypted_message } : {}),
       };
     })
     .filter((audio) => !!audio.url)

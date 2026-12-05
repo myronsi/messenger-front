@@ -143,6 +143,23 @@ describe('Go migration transport', () => {
     expect((await response.json()).files).toEqual([expect.objectContaining({ id, file_name: 'route.zip', caption: 'pack', file_size: 12 })]);
   });
 
+  it('keeps the envelope of an encrypted media item so the list can decrypt it', async () => {
+    const encrypted = { algorithm: 'm.megolm.v1.aes-sha2', ciphertext: 'c', session_id: 's', sender_key: 'k', device_id: 'D' };
+    const attachments = [
+      { id: 'a1', kind: 'voice', url: '/media/a1', filename: '', content_type: 'application/octet-stream', size: 40, part: null },
+    ];
+    const message = { id, chat_id: '1', sender: user, content: null, attachment: null, attachments, type: 'voice', encrypted,
+      reply_to: null, reactions: [], read_by: [], created_at: '2026-01-01T00:00:00Z', edited_at: null, is_deleted: false };
+    const native = vi.fn().mockResolvedValue(json({ items: [{ message }], next_cursor: null }));
+    const response = await withGoTransport(native, base)(`${base}/messages/audios/1`);
+    expect(native.mock.calls[0][0]).toContain('/chats/1/media?kind=audio');
+    const [audio] = (await response.json()).audios;
+    expect(audio.encrypted_message).toMatchObject({
+      id, encrypted, chat_id: '1', sender_id: id, is_deleted: false,
+      content: { album: [expect.objectContaining({ attachment_id: 'a1', kind: 'voice', file_url: '/media/a1' })] },
+    });
+  });
+
   it('keeps messages deleted for everyone as marked tombstones so replies can name them', async () => {
     const message = { id, chat_id: '1', sender: user, content: 'hi', attachment: null, type: 'text',
       reply_to: null, reactions: [], read_by: [], created_at: '2026-01-01T00:00:00Z', edited_at: null, is_deleted: false };

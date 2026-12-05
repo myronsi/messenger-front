@@ -15,6 +15,7 @@ interface AudioMessageProps {
   waveform?: number[];
   isMine?: boolean;
   variant?: 'voice' | 'music';
+  encrypted?: boolean;
   onPlay: (startAt?: number) => void;
 }
 
@@ -31,6 +32,7 @@ const AudioMessage: React.FC<AudioMessageProps> = ({
   waveform: metadataWaveform,
   isMine = false,
   variant = 'voice',
+  encrypted = false,
   onPlay,
 }) => {
   const speed = usePlaybackSpeed();
@@ -43,7 +45,7 @@ const AudioMessage: React.FC<AudioMessageProps> = ({
   const loadError = useAudioPlayer((player) => player.track?.id === messageId && player.error);
   const [smoothTime, setSmoothTime] = useState<number | null>(null);
   const hasMetadataWaveform = isValidWaveform(metadataWaveform);
-  const needsAnalysis = variant === 'voice' && !hasMetadataWaveform;
+  const needsAnalysis = variant === 'voice' && !hasMetadataWaveform && !encrypted;
   const [analyzed, setAnalyzed] = useState<{ waveform: number[]; duration?: number } | null>(null);
   const analysisUrl = useAuthenticatedMedia(sourceFileUrl, undefined, needsAnalysis && active) || '';
   const waveform = normalizeWaveform(hasMetadataWaveform ? metadataWaveform : analyzed?.waveform ?? FALLBACK_WAVEFORM);
@@ -51,7 +53,7 @@ const AudioMessage: React.FC<AudioMessageProps> = ({
     : isUsableDuration(metadataDuration) ? metadataDuration : analyzed?.duration ?? 0;
   const currentTime = active ? smoothTime ?? playerTime : 0;
   const progress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
-  const streams = variant === 'music';
+  const streams = variant === 'music' && !encrypted;
   const warmRef = useWarmPlaybackUrl(sourceFileUrl, streams);
   const warm = () => { if (streams) warmPlaybackUrl(sourceFileUrl); };
 

@@ -1,4 +1,6 @@
-import { mediaItems, parseMediaContent, type DeclaredAttachment } from '@/shared/e2eeMedia/parseContent';
+import type { Translations } from '@/shared/contexts/LanguageContext';
+import type { MediaContent } from '@/shared/e2eeMedia/content';
+import { declaredMatches, mediaItems, parseMediaContent, type DeclaredAttachment } from '@/shared/e2eeMedia/parseContent';
 import type { Message } from './types';
 
 export type EncryptedAttachment = DeclaredAttachment & { url: string };
@@ -15,9 +17,22 @@ export const encryptedMedia = (content: Record<string, unknown> | undefined, att
   content ? parseMediaContent(content, attachments) : null
 );
 
-export const mediaPreview = (message: Pick<Message, 'content'>, content: Record<string, unknown>, caption: string) => {
-  const parsed = encryptedMedia(content, encryptedAttachments(message));
+export type MediaLabels = Pick<Translations, 'voiceMessagePreview' | 'videoMessagePreview' | 'audioMessagePreview'>;
+
+const itemLabel = (item: MediaContent, attachments: DeclaredAttachment[], labels?: MediaLabels) => {
+  const name = item.info['io.messenger.filename'];
+  const declared = attachments.find((attachment) => attachment.id === item.file.url)?.kind;
+  if (!labels || !declaredMatches(item, declared)) return name;
+  if (declared === 'voice') return labels.voiceMessagePreview;
+  if (declared === 'video') return labels.videoMessagePreview;
+  if (declared === 'audio') return name || labels.audioMessagePreview;
+  return name;
+};
+
+export const mediaPreview = (message: Pick<Message, 'content'>, content: Record<string, unknown>, caption: string, labels?: MediaLabels) => {
+  const attachments = encryptedAttachments(message);
+  const parsed = encryptedMedia(content, attachments);
   if (!parsed) return null;
-  const names = mediaItems(parsed).map((item) => item.info['io.messenger.filename']).filter(Boolean).join(', ');
+  const names = mediaItems(parsed).map((item) => itemLabel(item, attachments, labels)).filter(Boolean).join(', ');
   return [names, caption.trim()].filter(Boolean).join(' · ');
 };

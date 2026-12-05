@@ -26,6 +26,8 @@ interface RecordingSession {
 
 export type { VoicePreview } from './useVoicePreview';
 
+export type VoiceUpload = (request: { url: string; formData: FormData; onProgress?: (percent: number) => void }) => Promise<unknown>;
+
 export const recordedMs = (session: Pick<RecordingSession, 'startedAt' | 'pausedMs' | 'pausedAt'>, now: number) => (
   now - session.startedAt - session.pausedMs - (session.pausedAt === null ? 0 : now - session.pausedAt)
 );
@@ -39,6 +41,7 @@ interface VoiceRecorderOptions {
   onVoiceUploadProgress?: (messageId: EntityId, percent: number) => void;
   onVoiceUploadError?: (messageId: EntityId, errorMessage?: string) => void;
   onVoiceUploadComplete?: (messageId: EntityId, created?: unknown) => void;
+  upload?: VoiceUpload;
 }
 
 const getSupportedOpusMimeType = () => {
@@ -60,6 +63,7 @@ export const useVoiceRecorder = ({
   onVoiceUploadProgress,
   onVoiceUploadError,
   onVoiceUploadComplete,
+  upload = uploadWithProgress,
 }: VoiceRecorderOptions) => {
   const [isRecording, setIsRecording] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
@@ -82,7 +86,7 @@ export const useVoiceRecorder = ({
     if (replyToId != null) formData.append('reply_to', String(replyToId));
     if (optimisticMessageId !== null) formData.append('client_temp_id', String(optimisticMessageId));
     try {
-      const created = await uploadWithProgress({
+      const created = await upload({
         url: `${BASE_URL}/messages/vm`,
         formData,
         onProgress: (percent) => {

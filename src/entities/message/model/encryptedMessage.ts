@@ -30,7 +30,7 @@ export const encryptedNotice = (state: EnvelopeText, translations: Translations)
 
 export const encryptedPreview = (message: Pick<Message, 'content'>, state: EnvelopeText, translations: Translations) => (
   state.kind === 'text' && state.content
-    ? mediaPreview(message, state.content, state.text) || translations.fileMessagePreview
+    ? mediaPreview(message, state.content, state.text, translations) || translations.fileMessagePreview
     : encryptedNotice(state, translations)
 );
 

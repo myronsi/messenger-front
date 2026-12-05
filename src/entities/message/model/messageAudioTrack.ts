@@ -14,7 +14,7 @@ const withoutExtension = (name: string) => name.replace(/\.[^.]+$/, '');
 
 export const messageAudioTrack = (message: Message, voiceTitle: string, chatId?: EntityId): AudioTrack | null => {
   const content = message.content;
-  if (message.type !== 'file' || typeof content === 'string' || !content?.file_url || message.is_deleted) return null;
+  if (message.encrypted || message.type !== 'file' || typeof content === 'string' || !content?.file_url || message.is_deleted) return null;
   if (!isAudioAttachment(content)) return null;
   const voice = isVoiceAttachment(content);
   return {
