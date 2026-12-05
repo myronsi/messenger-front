@@ -5,7 +5,7 @@ import path from 'node:path';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  addHtmlIntegrity, compareHashes, formatHashesFile, hashDist, holdsOriginal, integrityTargets, parseHashesFile, publicEnv, sriSha384,
+  addHtmlIntegrity, compareHashes, formatHashesFile, hashDist, holdsOriginal, integrityTargets, npmVersion, parseHashesFile, publicEnv, sriSha384,
 } from '../../scripts/web-trust.mjs';
 
 const entry = Buffer.from('import "./chunk.js";');
@@ -42,6 +42,11 @@ describe('web trust build helpers', () => {
     expect(result).toContain('<script type="module" src="https://cdn.example/other.js"></script>');
     expect(integrityTargets(result).filter((target) => target.integrity)).toHaveLength(3);
     expect(addHtmlIntegrity(result, (url) => (url in assets ? Buffer.from('changed') : null))).toBe(result);
+  });
+
+  it('puts integrity before the end of a self-closing tag', () => {
+    expect(addHtmlIntegrity('<link rel="modulepreload" href="/assets/chunk-b.js"  />', (url) => assets[url] ?? null))
+      .toBe(`<link crossorigin rel="modulepreload" href="/assets/chunk-b.js" integrity="${sri(chunk)}"  />`);
   });
 
   it('writes a hashes file that parses back and detects a changed list', () => {
@@ -83,5 +88,17 @@ describe('web trust build helpers', () => {
     expect(holdsOriginal('assets/index-a.js.gz', Buffer.from('not gzip'), files)).toBe(false);
     expect(holdsOriginal('assets/other.js.gz', gzipSync(entry), files)).toBe(false);
     expect(holdsOriginal('assets/index-a.js', entry, files)).toBe(false);
+  });
+
+  it('reads the npm version from the npm that runs the script or from the npm next to node', () => {
+    expect(npmVersion({ npm_config_user_agent: 'npm/10.9.9 node/v22.23.5 linux x64 workspaces/false' }, '/nowhere/node')).toBe('10.9.9');
+    const folder = mkdtempSync(path.join(tmpdir(), 'web-trust-npm-'));
+    folders.push(folder);
+    mkdirSync(path.join(folder, 'lib', 'node_modules', 'npm'), { recursive: true });
+    mkdirSync(path.join(folder, 'bin'));
+    writeFileSync(path.join(folder, 'lib', 'node_modules', 'npm', 'package.json'), JSON.stringify({ version: '11.1.0' }));
+    expect(npmVersion({ npm_config_user_agent: 'pnpm/9.0.0 node/v22.23.5' }, path.join(folder, 'bin', 'node'))).toBe('11.1.0');
+    expect(npmVersion({}, path.join(folder, 'bin', 'node'))).toBe('11.1.0');
+    expect(() => npmVersion({}, path.join(folder, 'node'))).toThrow('npm was not found');
   });
 });

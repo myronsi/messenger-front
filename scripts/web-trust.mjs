@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { brotliDecompressSync, gunzipSync } from "node:zlib";
 
@@ -38,14 +38,24 @@ export const integrityTargets = (html) => [...html.matchAll(TAG)].flatMap(([tag,
   return url ? [{ tag, url, integrity: attribute(tag, "integrity") }] : [];
 });
 
+const tagEnd = (tag) => {
+  let at = tag.length - 1;
+  if (tag[at - 1] === "/") at -= 1;
+  while (at > 0 && /\s/.test(tag[at - 1])) at -= 1;
+  return at;
+};
+
 export const addHtmlIntegrity = (html, readAsset) => html.replace(TAG, (tag, name) => {
   const url = integrityUrl(name.toLowerCase(), tag);
   if (!url || attribute(tag, "integrity") !== null) return tag;
   const data = readAsset(url);
   if (!data) return tag;
   const withCors = /\scrossorigin\b/i.test(tag) ? tag : tag.replace(/^<(\w+)/, "<$1 crossorigin");
-  return withCors.replace(/\s*\/?>$/, (end) => ` integrity="${sriSha384(data)}"${end}`);
+  const at = tagEnd(withCors);
+  return `${withCors.slice(0, at)} integrity="${sriSha384(data)}"${withCors.slice(at)}`;
 });
+
+export const byCodeUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 export const listFiles = (root) => {
   const files = [];
@@ -57,7 +67,7 @@ export const listFiles = (root) => {
     }
   };
   walk(root);
-  return files.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return files.sort(byCodeUnit);
 };
 
 export const hashDist = (root) => listFiles(root).map((file) => ({ path: file, sha256: sha256Hex(readFileSync(path.join(root, file))) }));
@@ -67,7 +77,7 @@ const fileLines = (files) => files.map(({ path: file, sha256 }) => `${sha256}  $
 export const listHash = (files) => sha256Hex(`${fileLines(files).join("\n")}\n`);
 
 export const publicEnv = (env) => Object.fromEntries(
-  Object.keys(env).filter((key) => key.startsWith("VITE_")).sort().map((key) => [key, env[key] ?? ""]),
+  Object.keys(env).filter((key) => key.startsWith("VITE_")).sort(byCodeUnit).map((key) => [key, env[key] ?? ""]),
 );
 
 export const formatHashesFile = ({ tag, commit, node, npm, env }, files) => [
@@ -130,4 +140,16 @@ export const compareHashes = (expected, actual) => {
     if (!wanted.has(file)) differences.push(`extra    ${file}`);
   }
   return differences;
+};
+
+export const npmVersion = (env = process.env, nodePath = process.execPath) => {
+  const agent = /(?:^|\s)npm\/(\S+)/.exec(env.npm_config_user_agent ?? "")?.[1];
+  if (agent) return agent;
+  const nodeDir = path.dirname(nodePath);
+  const manifest = [
+    path.join(nodeDir, "node_modules", "npm", "package.json"),
+    path.join(nodeDir, "..", "lib", "node_modules", "npm", "package.json"),
+  ].find((file) => existsSync(file));
+  if (!manifest) throw new Error(`npm was not found next to ${nodePath}`);
+  return JSON.parse(readFileSync(manifest, "utf8")).version;
 };

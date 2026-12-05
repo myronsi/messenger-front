@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { compareHashes, hashDist, holdsOriginal, parseHashesFile, sha256Hex } from "./web-trust.mjs";
+import { byCodeUnit, compareHashes, hashDist, holdsOriginal, parseHashesFile, sha256Hex } from "./web-trust.mjs";
 
 const REPOSITORY = "https://github.com/myronsi/messenger-front";
 const LIVE_PARALLEL = 8;
@@ -12,7 +12,7 @@ const usage = `Usage: node scripts/verify-build.mjs <tag> [--live <origin>] [--h
 
 Builds <tag> from source with the values in its release hashes file and compares every file.
 --live <origin>  also downloads every listed file from <origin> and compares it
---hashes <file>  use a local hashes file instead of the one attached to the GitHub release
+--hashes <file>  use a hashes file inside the current folder instead of the one attached to the GitHub release
 --repo <url>     clone from another repository (default ${REPOSITORY})
 --keep           keep the temporary build folder`;
 
@@ -44,8 +44,15 @@ const capture = (command, args, options = {}) => {
   return result.stdout.trim();
 };
 
+const insideCurrentFolder = (file) => {
+  const base = process.cwd();
+  const resolved = path.resolve(base, file);
+  if (!resolved.startsWith(`${base}${path.sep}`)) throw new Error(`${file} is not inside the current folder`);
+  return resolved;
+};
+
 const readHashesFile = async () => {
-  if (values.hashes) return readFileSync(values.hashes, "utf8");
+  if (values.hashes) return readFileSync(insideCurrentFolder(values.hashes), "utf8");
   const url = `${REPOSITORY}/releases/download/${tag}/messenger-front-${tag}-hashes.txt`;
   const response = await fetch(url);
   if (!response.ok) throw new Error(`could not download ${url} (HTTP ${response.status})`);
@@ -74,10 +81,11 @@ const buildFromSource = (expected, folder, recompressed) => {
 
 const compareLive = async (expected, origin) => {
   const differences = [];
+  const base = origin.endsWith("/") ? origin : `${origin}/`;
   const queue = [...expected.files];
   const worker = async () => {
     for (let file = queue.shift(); file; file = queue.shift()) {
-      const url = new URL(file.path, `${origin.replace(/\/+$/, "")}/`);
+      const url = new URL(file.path, base);
       try {
         const response = await fetch(url, { headers: { "accept-encoding": "identity" }, redirect: "error" });
         const data = response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
@@ -90,7 +98,7 @@ const compareLive = async (expected, origin) => {
     }
   };
   await Promise.all(Array.from({ length: LIVE_PARALLEL }, worker));
-  return differences.sort();
+  return differences.sort(byCodeUnit);
 };
 
 const main = async () => {

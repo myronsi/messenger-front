@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { CRYPTO_WASM_FILE, integrityTargets, listFiles, sriSha384 } from "./web-trust.mjs";
 
-const root = path.resolve(process.argv[2] ?? "dist");
+const root = path.resolve("dist");
 const problems = [];
 const files = listFiles(root);
 const read = (file) => readFileSync(path.join(root, file));

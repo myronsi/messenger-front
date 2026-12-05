@@ -24,6 +24,7 @@ export declare const holdsOriginal: (file: string, data: Uint8Array, files: read
 export declare const sriSha384: (data: Uint8Array | string) => string;
 export declare const integrityTargets: (html: string) => IntegrityTarget[];
 export declare const addHtmlIntegrity: (html: string, readAsset: (url: string) => Uint8Array | null) => string;
+export declare const byCodeUnit: (a: string, b: string) => number;
 export declare const listFiles: (root: string) => string[];
 export declare const hashDist: (root: string) => FileHash[];
 export declare const listHash: (files: readonly FileHash[]) => string;
@@ -31,3 +32,4 @@ export declare const publicEnv: (env: Record<string, string | undefined>) => Rec
 export declare const formatHashesFile: (header: HashesHeader, files: readonly FileHash[]) => string;
 export declare const parseHashesFile: (text: string) => HashesHeader & { files: FileHash[] };
 export declare const compareHashes: (expected: readonly FileHash[], actual: readonly FileHash[]) => string[];
+export declare const npmVersion: (env?: Record<string, string | undefined>, nodePath?: string) => string;
