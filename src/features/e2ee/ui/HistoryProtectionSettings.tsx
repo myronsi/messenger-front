@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Loader2, ShieldCheck } from 'lucide-react';
 import { problemCode, problemStatus } from '@/shared/api/problem';
 import { createRecoveryKey, deriveRecoveryVerifier, formatRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
+import { getAccessToken } from '@/shared/auth/session';
+import { getTokenSubject } from '@/shared/auth/tokenClaims';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
@@ -9,30 +11,25 @@ import { Label } from '@/shared/ui/label';
 import { RecoveryKeyReceipt } from '@/shared/ui/RecoveryKeyReceipt';
 import { isTwoFactorCancelled, useTwoFactorConfirm } from '@/shared/ui/useTwoFactorConfirm';
 import { reauthWithRecoveryKey, replaceWithDeviceRecoveryKey } from '../model/accountApi';
+import { markSetupStarted, readInterruptedSetup, untilLeft } from '../model/interruptedSetup';
 import { keyApi } from '../model/keyApi';
 import { randomKeyId } from '../model/secretStorage';
 import { isSetupRunning, protectHistory, ReauthAfterRecovery, readProtection, type ProtectionStatus, type SetupStep } from '../model/setup';
+import { clearSetupMarker, type SetupMarker } from '../model/setupMarker';
 import { useE2eeSession } from '../model/useE2eeSession';
+import { FinishSetup } from './FinishSetup';
 
 type Key = Uint8Array<ArrayBuffer>;
 type Phase =
   | { kind: 'status'; notice?: string }
   | { kind: 'key'; key: Key }
   | { kind: 'password'; key: Key; registered: boolean; error?: string }
-  | { kind: 'working'; key: Key; step: SetupStep };
+  | { kind: 'working'; key: Key; step: SetupStep }
+  | { kind: 'finish'; marker: SetupMarker };
 
 const isWrongPassword = (error: unknown) => ['invalid_credentials', 'invalid_password'].includes(problemCode(error) ?? '');
 const isAfterRecovery = (error: unknown) => problemStatus(error) === 409 && problemCode(error) === 'conflict';
-
-class SetupLeft extends Error {
-  constructor() { super('History protection settings were closed during the setup.'); }
-}
-
-const untilLeft = <T,>(task: Promise<T>, signal: AbortSignal | undefined) => new Promise<T>((resolve, reject) => {
-  if (!signal || signal.aborted) return reject(new SetupLeft());
-  signal.addEventListener('abort', () => reject(new SetupLeft()), { once: true });
-  task.then(resolve, reject);
-});
+const isRefused = (error: unknown) => { const status = problemStatus(error) ?? 0; return status >= 400 && status < 500; };
 
 export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDismissSafetyChange }: {
   username: string; onRecoveryKeyChanged?: () => void; onDismissSafetyChange?: (blocked: boolean) => void;
@@ -41,6 +38,8 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
   const { session, state } = useE2eeSession();
   const twoFactor = useTwoFactorConfirm();
   const [status, setStatus] = useState<ProtectionStatus | null>(null);
+  const [interrupted, setInterrupted] = useState<SetupMarker | null>(null);
+  const userId = getTokenSubject(getAccessToken());
   const [phase, setPhase] = useState<Phase>({ kind: 'status' });
   const [password, setPassword] = useState('');
   const pendingKeyId = useRef(randomKeyId());
@@ -53,8 +52,9 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
     if (!ready || phase.kind !== 'status') return undefined;
     let active = true;
     void readProtection({ runtime: session.runtime, api: keyApi }).then((next) => { if (active) setStatus(next); }, () => undefined);
+    if (userId) void readInterruptedSetup(keyApi, userId).then((marker) => { if (active) setInterrupted(marker); }, () => undefined);
     return () => { active = false; };
-  }, [ready, session, phase.kind]);
+  }, [ready, session, phase.kind, userId]);
 
   const blocked = phase.kind !== 'status';
   useEffect(() => { onDismissSafetyChange?.(blocked); }, [blocked, onDismissSafetyChange]);
@@ -92,10 +92,12 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
     const verifier = await deriveRecoveryVerifier(key);
     try {
       if (!registered) {
+        if (userId) await markSetupStarted(keyApi, userId, pendingKeyId.current);
         await twoFactor.confirm((code) => replaceWithDeviceRecoveryKey({ password, code }, verifier));
         onRecoveryKeyChanged?.();
       }
     } catch (error) {
+      if (userId && !registered && (isTwoFactorCancelled(error) || isRefused(error))) clearSetupMarker(userId);
       if (isTwoFactorCancelled(error)) return;
       const message = isWrongPassword(error) ? t.wrongPassword : isAfterRecovery(error) ? t.afterRecovery : t.failed;
       setPhase({ kind: 'password', key, registered, error: message });
@@ -108,6 +110,8 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
         api: keyApi,
         reauth: () => untilLeft(twoFactor.confirm((code) => reauthWithRecoveryKey(verifier, code)), mounted.current?.signal),
       }, key, (step) => setPhase({ kind: 'working', key, step }), pendingKeyId.current);
+      if (userId) clearSetupMarker(userId);
+      setInterrupted(null);
       setStatus('on');
       finish(key, t.done);
     } catch (error) {
@@ -133,8 +137,11 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
     </div>
 
     {phase.kind === 'status' && <>
-      <p role="status" className="text-sm text-subtle-foreground">{phase.notice ?? statusText}</p>
-      {ready && status && <Button className="h-11 self-start font-semibold" variant={status === 'on' ? 'outline' : 'default'}
+      <p role="status" className="text-sm text-subtle-foreground">{phase.notice ?? (ready && interrupted ? t.interrupted : statusText)}</p>
+      {ready && interrupted && <Button className="h-11 self-start font-semibold" onClick={() => setPhase({ kind: 'finish', marker: interrupted })}>
+        {t.finishSetup}
+      </Button>}
+      {ready && status && <Button className="h-11 self-start font-semibold" variant={status === 'on' || interrupted ? 'outline' : 'default'}
         onClick={() => setPhase({ kind: 'key', key: createRecoveryKey() })}>{status === 'off' ? t.turnOn : t.setUpAgain}</Button>}
     </>}
 
@@ -160,6 +167,10 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
         <Button type="button" variant="outline" className="h-11" disabled={running} onClick={() => finish(phase.key)}>{t.cancel}</Button>
       </div>
     </form>}
+
+    {phase.kind === 'finish' && session && <FinishSetup runtime={session.runtime} marker={phase.marker}
+      onDone={() => { setInterrupted(null); setStatus('on'); setPhase({ kind: 'status', notice: t.done }); }}
+      onCancel={() => setPhase({ kind: 'status' })} />}
 
     {phase.kind === 'working' && <p role="status" className="flex items-center gap-2 text-sm text-subtle-foreground">
       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{stepText(phase.step)}

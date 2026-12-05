@@ -6,6 +6,8 @@ import { fakeLocks, memoryEngines, memoryStoreKeys, serverApi, timers } from '..
 import { createCryptoRuntime, type CryptoRuntime } from './cryptoRuntime';
 import type { KeyApi } from './keyApi';
 import { checkSecretStorageKey, decryptSecret, type EncryptedSecret } from './secretStorage';
+import { markSetupStarted, readInterruptedSetup } from './interruptedSetup';
+import { PreviousKeyMismatch, restoreFromPreviousKey } from './previousKey';
 import { DEFAULT_KEY_TYPE, isSetupRunning, protectHistory, ReauthAfterRecovery, readProtection, SECRET_NAMES, type SetupStep } from './setup';
 
 const userId = '@0b6a2a9e-3f7e-4c41-9d0b-5d7f3f1e2a10:messenger';
@@ -116,8 +118,9 @@ describe('history protection setup', () => {
     await first;
     expect(createBackup).toHaveBeenCalledTimes(1);
     await expect(readProtection({ runtime, api })).resolves.toBe('on');
-    await protectHistory({ runtime, api, reauth }, createRecoveryKey());
-    expect(createBackup).toHaveBeenCalledTimes(2);
+    const next = protectHistory({ runtime, api, reauth }, createRecoveryKey());
+    expect(next).not.toBe(first);
+    await next;
   });
 
   it('keeps one secret storage key id across retries and later setups', async () => {
@@ -168,5 +171,85 @@ describe('history protection setup', () => {
 
     await expect(protectHistory({ runtime: second.runtime, api: second.api, reauth: async () => { throw problem(409, 'conflict'); } }, createRecoveryKey()))
       .rejects.toBeInstanceOf(ReauthAfterRecovery);
+  });
+
+  const readSeeds = async (server: FakeKeyServer, recoveryKey: Uint8Array<ArrayBuffer>) => {
+    const storageKey = await deriveSecretStorageKey(recoveryKey);
+    const keyId = (server.getAccountData(userId, DEFAULT_KEY_TYPE) as { key: string }).key;
+    const read = (name: string) => {
+      const stored = server.getAccountData(userId, name) as { encrypted: Record<string, EncryptedSecret> };
+      return decryptSecret(stored.encrypted[keyId], storageKey, name);
+    };
+    return { master: await read(SECRET_NAMES.master), backup: await read(SECRET_NAMES.backup) };
+  };
+
+  it('keeps the cross-signing keys and the backup of this device when it sets up again', async () => {
+    const server = new FakeKeyServer();
+    const { runtime, api } = await device(server);
+    const reauth = async () => { server.reauth(sessionId); };
+    const firstKey = createRecoveryKey();
+    await protectHistory({ runtime, api, reauth }, firstKey);
+    const master = server.signingKeys(userId).master;
+    const before = await readSeeds(server, firstKey);
+    const send = vi.spyOn(api, 'send');
+    const createBackup = vi.spyOn(api, 'createBackup');
+
+    const secondKey = createRecoveryKey();
+    await protectHistory({ runtime, api, reauth }, secondKey);
+
+    expect(server.signingKeys(userId).master).toEqual(master);
+    expect(send.mock.calls.some(([call]) => call.kind === 'signing-keys-upload')).toBe(false);
+    expect(createBackup).not.toHaveBeenCalled();
+    expect(server.backups.get(userId)!.version).toBe('1');
+    expect(await readSeeds(server, secondKey)).toEqual(before);
+    await expect(readProtection({ runtime, api })).resolves.toBe('on');
+  });
+
+  it('finds a setup that stopped after the recovery key changed and finishes it with the same keys', async () => {
+    const server = new FakeKeyServer();
+    const { runtime, api } = await device(server);
+    const reauth = async () => { server.reauth(sessionId); };
+    const firstKey = createRecoveryKey();
+    await protectHistory({ runtime, api, reauth }, firstKey);
+    const master = server.signingKeys(userId).master;
+    const before = await readSeeds(server, firstKey);
+    const appUser = '42';
+
+    const marker = await markSetupStarted(api, appUser, 'pending-key-id');
+    const newKey = createRecoveryKey();
+    const cut = { ...api, putAccountData: vi.fn(api.putAccountData).mockRejectedValueOnce(new TypeError('Failed to fetch')) };
+    await expect(protectHistory({ runtime, api: cut, reauth }, newKey, undefined, marker.pendingKeyId)).rejects.toThrow('Failed to fetch');
+    await expect(readInterruptedSetup(api, appUser)).resolves.toEqual(marker);
+    await expect(readInterruptedSetup(api, '43')).resolves.toBeNull();
+
+    await protectHistory({ runtime, api, reauth }, newKey, undefined, marker.pendingKeyId);
+
+    await expect(readInterruptedSetup(api, appUser)).resolves.toBeNull();
+    expect(localStorage.getItem(`e2ee-setup-pending:${appUser}`)).toBeNull();
+    expect(server.signingKeys(userId).master).toEqual(master);
+    expect(await readSeeds(server, newKey)).toEqual(before);
+  });
+
+  it('moves the secrets of the previous key to the new key on a device that lost its own keys', async () => {
+    const server = new FakeKeyServer();
+    const first = await device(server, otherSession);
+    const previousKey = createRecoveryKey();
+    await protectHistory({ runtime: first.runtime, api: first.api, reauth: async () => undefined }, previousKey);
+    const master = server.signingKeys(userId).master;
+    const before = await readSeeds(server, previousKey);
+    const second = await device(server);
+    await vi.waitFor(async () => expect(await second.runtime.use((engine, id) => engine.keptCrossSigning(id))).toBeNull());
+
+    await expect(restoreFromPreviousKey(second, createRecoveryKey())).rejects.toBeInstanceOf(PreviousKeyMismatch);
+    const restored = await restoreFromPreviousKey(second, previousKey);
+    expect(Object.keys(restored).sort()).toEqual(['backup', 'crossSigning']);
+    const newKey = createRecoveryKey();
+    const createBackup = vi.spyOn(second.api, 'createBackup');
+    await protectHistory({ runtime: second.runtime, api: second.api, reauth: async () => { server.reauth(sessionId); } }, newKey);
+
+    expect(server.signingKeys(userId).master).toEqual(master);
+    expect(createBackup).not.toHaveBeenCalled();
+    expect(await readSeeds(server, newKey)).toEqual(before);
+    await expect(readProtection(second)).resolves.toBe('on');
   });
 });

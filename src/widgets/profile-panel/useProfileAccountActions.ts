@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useDeleteAccountMutation, useUpdateUserMutation } from '@/features/profile';
 import { WINDOW_MOTION_MS } from '@/shared/ui/windowMotion';
 import { useLogoutMutation } from '@/features/auth';
+import { clearSetupMarker } from '@/features/e2ee';
 import { authFetch, endSession, getAccessToken } from '@/shared/auth/session';
 import { getTokenSubject } from '@/shared/auth/tokenClaims';
 import { countUnsentMessages } from '@/shared/lib/unsentMessages';
@@ -161,7 +162,9 @@ export const useProfileAccountActions = ({ userData, refetchCurrentUser, onClose
     message: translations.deleteAccountConfirm,
     onConfirm: async (password) => {
       try {
+        const subject = getTokenSubject(getAccessToken());
         await deleteAccount(password || '').unwrap();
+        if (subject) clearSetupMarker(subject);
         endSession();
         onLogout();
       } catch (error) {

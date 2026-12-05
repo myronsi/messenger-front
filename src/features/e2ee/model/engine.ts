@@ -16,6 +16,16 @@ export interface PreparedBackup {
   privateKey: string;
 }
 
+export interface ServerBackup {
+  version: string;
+  publicKey: string;
+}
+
+export interface KeptSecrets {
+  crossSigning?: CrossSigningSeeds;
+  backup?: { privateKey: string; version: string };
+}
+
 export interface EngineStatus {
   crossSigning: boolean;
   backupVersion: string | null;
@@ -29,16 +39,40 @@ export interface CryptoEngine {
   trackUsers(userIds: string[]): Promise<void>;
   bootstrapCrossSigning(): Promise<KeyRequest[]>;
   exportCrossSigning(): Promise<CrossSigningSeeds | null>;
+  keptCrossSigning(userId: string): Promise<CrossSigningSeeds | null>;
+  keptBackupKey(server: ServerBackup): Promise<string | null>;
+  importSecrets(userId: string, secrets: KeptSecrets, server: ServerBackup | null): Promise<KeptSecrets>;
   prepareBackup(): Promise<PreparedBackup>;
   activateBackup(version: string): Promise<void>;
   status(): Promise<EngineStatus>;
   close(): Promise<void>;
 }
 
+const backupPublicKey = (privateKey: string) => {
+  try {
+    const key = BackupDecryptionKey.fromBase64(privateKey);
+    const publicKey = key.megolmV1PublicKey.publicKeyBase64;
+    key.free();
+    return publicKey;
+  } catch {
+    return null;
+  }
+};
+
 const known = (request: KeyRequest | null): request is KeyRequest => request !== null;
 
 export const createCryptoEngine = (machine: OlmMachine): CryptoEngine => {
   let pendingBackup: BackupDecryptionKey | null = null;
+  const exportCrossSigning = async (): Promise<CrossSigningSeeds | null> => {
+    const keys = await machine.exportCrossSigningKeys();
+    if (!keys?.masterKey || !keys.self_signing_key || !keys.userSigningKey) return null;
+    return { master: keys.masterKey, selfSigning: keys.self_signing_key, userSigning: keys.userSigningKey };
+  };
+  const keptCrossSigning = async (userId: string) => {
+    const identity = await machine.getIdentity(new UserId(userId));
+    if (!identity || !('trustsOurOwnDevice' in identity) || !identity.isVerified()) return null;
+    return exportCrossSigning();
+  };
   return {
     async identity() {
       const keys = machine.identityKeys;
@@ -71,10 +105,34 @@ export const createCryptoEngine = (machine: OlmMachine): CryptoEngine => {
       const upload = requests.uploadKeysRequest ? toKeyRequest(requests.uploadKeysRequest as OutgoingKeyRequest) : null;
       return [upload, signingKeysRequest(requests.uploadSigningKeysRequest), toKeyRequest(requests.uploadSignaturesRequest)].filter(known);
     },
-    async exportCrossSigning() {
-      const keys = await machine.exportCrossSigningKeys();
-      if (!keys?.masterKey || !keys.self_signing_key || !keys.userSigningKey) return null;
-      return { master: keys.masterKey, selfSigning: keys.self_signing_key, userSigning: keys.userSigningKey };
+    exportCrossSigning,
+    keptCrossSigning,
+    async keptBackupKey(server) {
+      const keys = await machine.getBackupKeys();
+      const decryption = keys.decryptionKey;
+      const privateKey = decryption?.toBase64();
+      decryption?.free();
+      if (!privateKey || keys.backupVersion !== server.version) return null;
+      return backupPublicKey(privateKey) === server.publicKey ? privateKey : null;
+    },
+    async importSecrets(userId, secrets, server) {
+      const imported: KeptSecrets = {};
+      if (secrets.crossSigning) {
+        const { master, selfSigning, userSigning } = secrets.crossSigning;
+        const status = await machine.importCrossSigningKeys(master, selfSigning, userSigning);
+        if (status.hasMaster && status.hasSelfSigning && status.hasUserSigning && await keptCrossSigning(userId)) imported.crossSigning = secrets.crossSigning;
+      }
+      if (secrets.backup && server && backupPublicKey(secrets.backup.privateKey) === server.publicKey) {
+        const key = BackupDecryptionKey.fromBase64(secrets.backup.privateKey);
+        try {
+          await machine.saveBackupDecryptionKey(key, server.version);
+          await machine.enableBackupV1(server.publicKey, server.version);
+        } finally {
+          key.free();
+        }
+        imported.backup = { privateKey: secrets.backup.privateKey, version: server.version };
+      }
+      return imported;
     },
     async prepareBackup() {
       pendingBackup?.free();
