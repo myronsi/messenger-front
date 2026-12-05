@@ -6,7 +6,7 @@ import { parseScannedQrCode, qrLoginPath } from '@/shared/lib/qrLoginPath';
 import { useLatestRef } from '@/shared/lib/useLatestRef';
 import { Button } from '@/shared/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/shared/ui/dialog';
-import { cameraProblem, createQrDecoder, openRearCamera, qrCodeOrigins, stopCamera, type CameraProblem } from '../model/qrCamera';
+import { cameraProblem, createQrDecoder, openRearCamera, qrCodeOrigins, stopCamera, type CameraProblem } from '@/shared/lib/qrCamera';
 
 const SCAN_INTERVAL_MS = 200;
 const INVALID_NOTICE_MS = 3000;
