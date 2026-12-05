@@ -44,7 +44,7 @@ const VerificationPanel = ({ view, siblings, flow, onClose }: {
     ? view.weStarted ? t.ownTitle : t.incomingOwnTitle
     : fill(view.weStarted ? t.userTitle : t.incomingUserTitle);
 
-  const text = view.stage === 'done' ? (view.own ? t.doneOwn : fill(t.doneUser))
+  const text = view.stage === 'done' ? (view.own ? (view.weStarted ? t.doneOwn : t.doneOtherOwn) : fill(t.doneUser))
     : view.stage === 'cancelled' ? (view.cancelCode === MISMATCH ? t.mismatch : t.cancelled)
       : view.stage === 'emoji' ? t.compareHint
         : view.stage === 'confirmed' ? t.waitingConfirm

@@ -71,6 +71,7 @@ export const e2ee: typeof en = {
     noMatch: "No coinciden",
     waitingConfirm: "Esperando la confirmación del otro dispositivo…",
     doneOwn: "Este dispositivo está verificado. Tus claves están en camino.",
+    doneOtherOwn: "Tu otro dispositivo está verificado y recibe tus claves.",
     doneUser: "{user} está verificado.",
     cancelled: "La verificación se detuvo. No se cambió nada.",
     mismatch: "Los emojis no coincidían, así que no se verificó nada.",

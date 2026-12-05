@@ -89,6 +89,8 @@ const viewOf = (request: VerificationRequest): VerificationView => {
 
 export const createVerifications = (machine: OlmMachine) => {
   const watched = new Set<string>();
+  const lastSeen = new Map<string, VerificationView>();
+  const KEEP_FINISHED = 20;
 
   const all = () => [...new Set([machine.userId.toString(), ...watched])].flatMap((userId) => machine.getVerificationRequests(new UserId(userId)));
 
@@ -118,6 +120,19 @@ export const createVerifications = (machine: OlmMachine) => {
     return passed;
   };
 
+  const outcomeOf = async (view: VerificationView): Promise<VerificationStage> => {
+    if (!view.own) {
+      const identity = await machine.getIdentity(new UserId(view.userId));
+      const verified = !!identity && !('trustsOurOwnDevice' in identity) && identity.isVerified();
+      identity?.free();
+      return verified ? 'done' : 'cancelled';
+    }
+    const device = view.deviceId ? await machine.getDevice(machine.userId, new DeviceId(view.deviceId)) : undefined;
+    const verified = !!device?.isVerified();
+    device?.free();
+    return verified ? 'done' : 'cancelled';
+  };
+
   const noteToDevice = (rawEvents: string[]) => {
     for (const raw of rawEvents) {
       try {
@@ -131,7 +146,16 @@ export const createVerifications = (machine: OlmMachine) => {
 
   const verifications: Verifications = {
     async verifications() {
-      return all().map(viewOf);
+      const current = all().map(viewOf);
+      const ids = new Set(current.map((view) => view.id));
+      const vanished = [...lastSeen.values()].filter((view) => !ids.has(view.id));
+      for (const view of vanished) {
+        if (view.stage === 'done' || view.stage === 'cancelled') continue;
+        lastSeen.set(view.id, { ...view, stage: await outcomeOf(view), emoji: null });
+      }
+      for (const view of current) lastSeen.set(view.id, view);
+      while (lastSeen.size > KEEP_FINISHED + current.length) lastSeen.delete(lastSeen.keys().next().value as string);
+      return [...current, ...[...lastSeen.values()].filter((view) => !ids.has(view.id))];
     },
     async requestOwnVerification() {
       const identity = await machine.getIdentity(machine.userId);

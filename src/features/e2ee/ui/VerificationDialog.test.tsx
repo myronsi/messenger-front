@@ -50,7 +50,7 @@ describe('VerificationDialog', () => {
     await waitFor(() => expect(flow.confirm).toHaveBeenCalledWith('@u:messenger|flow'));
 
     act(() => setViews([view({ stage: 'done' })]));
-    expect(screen.getByRole('status')).toHaveTextContent('This device is verified.');
+    expect(screen.getByRole('status')).toHaveTextContent('Your other device is verified and gets your keys.');
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByTestId('verification-dialog')).not.toBeInTheDocument();
   });

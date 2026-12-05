@@ -1,8 +1,6 @@
-import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
-import {
-  acceptChatRequestIfPresent, closeProfile, confirmRecoveryReceipt, createEnglishContext, createSmokeUser, openChatFromList, openPreviewChat, openProfile,
-  openSecuritySetting, pageAccessToken, registerUser, sendMessage, waitForLoginPage, waitForMessenger, type SmokeUser,
-} from './helpers';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { acceptChatRequestIfPresent, createEnglishContext, openChatFromList, openPreviewChat, pageAccessToken, sendMessage, waitForMessenger } from './helpers';
+import { signedUp, signIn, turnOnHistoryProtection } from './e2eeSteps';
 
 const serverName = process.env.E2E_E2EE_SERVER_NAME ?? 'messenger-dev';
 const sessionCap = Number(process.env.E2E_SESSION_LIMIT ?? 0);
@@ -82,33 +80,7 @@ const matrixId = async (page: Page) => `@${(await callApi<{ id: string | number 
 
 const queryKeys = (page: Page, userId: string) => callApi<KeysQuery>(page, '/e2ee/keys/query', 'POST', { device_keys: { [userId]: [] } });
 
-const turnOnHistoryProtection = async (page: Page, user: SmokeUser) => {
-  await openProfile(page);
-  await openSecuritySetting(page, 'Recovery', 'History protection');
-  await page.getByRole('button', { name: 'Turn on history protection', exact: true }).click({ timeout: 30_000 });
-  await confirmRecoveryReceipt(page);
-  await page.getByLabel('Current password', { exact: true }).fill(user.password);
-  await page.getByRole('button', { name: 'Turn on', exact: true }).click();
-  await expect(page.getByText('History protection is on.', { exact: true })).toBeVisible({ timeout: 30_000 });
-  await closeProfile(page);
-};
-
-const signedUp = async (browser: Browser, label: string) => {
-  const context = await createEnglishContext(browser);
-  const page = await context.newPage();
-  const user = createSmokeUser(label);
-  await registerUser(page, user);
-  return { context, page, user };
-};
-
 const keyId = (key: SignedKeys) => Object.keys(key.keys)[0];
-
-const signIn = async (page: Page, user: SmokeUser) => {
-  await waitForLoginPage(page);
-  await page.getByLabel('Username').fill(user.username);
-  await page.getByLabel('Password', { exact: true }).fill(user.password);
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-};
 
 test.describe('E2EE milestone 1 on a backend with E2EE on', () => {
   test.skip(process.env.E2E_E2EE !== '1', 'Needs a backend with E2EE on; see e2e/smoke/README.md');

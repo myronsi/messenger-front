@@ -69,6 +69,7 @@ export const e2ee = {
     noMatch: "They don't match",
     waitingConfirm: "Waiting for the other device to confirm…",
     doneOwn: "This device is verified. Your keys are on their way.",
+    doneOtherOwn: "Your other device is verified and gets your keys.",
     doneUser: "{user} is verified.",
     cancelled: "The verification stopped. Nothing was changed.",
     mismatch: "The emoji didn't match, so nothing was verified.",
