@@ -75,6 +75,44 @@ describe('e2ee session', () => {
     await vi.waitFor(() => expect(h.order).toEqual(['stop', 'forget session-a']));
   });
 
+  it('starts the runtime when the session token arrives after the start, as after a page reload', async () => {
+    h.token = null;
+    const { startE2eeSession } = await load();
+    startE2eeSession();
+    expect(h.runtime.start).not.toHaveBeenCalled();
+
+    h.token = 'token-a';
+    h.listener('token-a');
+
+    expect(h.runtime.start).toHaveBeenCalledWith('session-a');
+  });
+
+  it('starts the runtime again for the new session after the old store is gone', async () => {
+    h.runtime.start.mockImplementation((sessionId: string) => { h.order.push(`start ${sessionId}`); });
+    const { startE2eeSession } = await load();
+    startE2eeSession();
+
+    h.listener('token-b');
+
+    await vi.waitFor(() => expect(h.order).toEqual(['start session-a', 'stop', 'forget session-a', 'start session-b']));
+  });
+
+  it('starts nothing for a token while no runtime is wanted', async () => {
+    h.token = null;
+    const { startE2eeSession } = await load();
+    h.token = 'token-a';
+    h.listener('token-a');
+    expect(h.runtime.start).not.toHaveBeenCalled();
+    const end = startE2eeSession();
+    end();
+    h.listener(null);
+    h.listener('token-b');
+    await vi.waitFor(() => expect(h.forget).toHaveBeenCalledWith('session-a'));
+    await Promise.resolve();
+
+    expect(h.runtime.start).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the store when the token is only refreshed for the same session', async () => {
     const { startE2eeSession } = await load();
     startE2eeSession();
