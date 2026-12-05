@@ -28,9 +28,8 @@ export interface MessageAttachment {
   processing?: MediaProcessing;
   source_url?: string;
   animation_url?: string;
-  audio_title?: string;
-  audio_artist?: string;
-  audio_album?: string;
+  audio_title?: string; audio_artist?: string; audio_album?: string;
+  part?: 'thumbnail' | 'display';
 }
 
 export type MediaProcessing = 'queued' | 'running' | 'done' | 'failed';
@@ -147,8 +146,9 @@ export interface Message extends RichFields, CommentFields {
   forwarded_from?: ForwardedFrom | null;
   reactions?: ReactionInfo[]; reaction_counts?: components['schemas']['ReactionCount'][] | null; view_count?: number | null;
   read_by: ReadReceiptInfo[];
-  mentions?: EntityId[]; mentions_all?: boolean; chat_id?: EntityId;
-  encrypted?: components['schemas']['E2EEEnvelope']; franking?: components['schemas']['E2EEFranking'];
+  mentions?: EntityId[];
+  mentions_all?: boolean; encrypted?: components['schemas']['E2EEEnvelope']; chat_id?: EntityId; decrypted_text?: string;
+  franking?: components['schemas']['E2EEFranking'];
   import?: MessageImportInfo | null; signature?: string | null; posted_as_channel?: boolean;
 }
 
@@ -228,7 +228,7 @@ export interface ChatSearchResult extends Pick<CommentFields, 'thread_root_id' |
   content: Message['content'];
   type: Message['type'];
   forwarded_from?: ForwardedFrom | null;
-  timestamp: string;
+  timestamp: string; decrypted_text?: string;
 }
 
 export interface ForwardMessagesResponse {
@@ -237,7 +237,7 @@ export interface ForwardMessagesResponse {
 }
 
 export interface ChatSearchResponse {
-  results: ChatSearchResult[];
+  results: ChatSearchResult[]; on_device?: boolean;
 }
 
 export interface Chat {

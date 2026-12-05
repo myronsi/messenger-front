@@ -131,7 +131,7 @@ export const useMessageSender = ({
     if (caption.trim()) formData.append('caption', caption.trim());
     const signal = uploadAbortSignal(messageId);
     try {
-      const created = await uploadWithProgress({
+      const created = await (encryptPayload?.upload ?? uploadWithProgress)({
         url: `${BASE_URL}/messages/${voice ? 'vm' : 'upload'}`,
         formData,
         signal,

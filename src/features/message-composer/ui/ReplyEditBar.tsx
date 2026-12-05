@@ -1,6 +1,6 @@
 import React from 'react';
 import { File as FileIcon, Mic, Pencil, Reply, X } from 'lucide-react';
-import { decryptedText, formatAudioTime, richLabel, type Message } from '@/entities/message';
+import { decryptedPreview, formatAudioTime, richLabel, type Message } from '@/entities/message';
 import type { Translations } from '@/shared/contexts/LanguageContext';
 import { AuthenticatedImage } from '@/shared/ui/AuthenticatedImage';
 import { DrawingOverlay, type Drawing } from '@/shared/ui/drawing';
@@ -27,7 +27,7 @@ interface ReplyBarPreview {
 const preview = (message: Message, translations: Translations): ReplyBarPreview => {
   const { content, sticker } = message;
   const voiceLabel = translations.voiceMessage || 'Voice message';
-  if (message.encrypted) return { text: decryptedText(message) ?? translations.encryptedMessage };
+  if (message.encrypted) return { text: decryptedPreview(message, translations) ?? translations.encryptedMessage };
   if (sticker) return { text: `${sticker.emoji} ${translations.sticker}`, imageUrl: sticker.image_url };
   const rich = richLabel(message, translations);
   if (rich) return { text: rich };

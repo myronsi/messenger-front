@@ -2,6 +2,7 @@ import type { EntityId } from '@/shared/api/entityId';
 import type { components } from '@/shared/api/generated/schema';
 import type { Translations } from '@/shared/contexts/LanguageContext';
 import { envelopeText, useEnvelopeText, type EnvelopeText, type EnvelopeToRead } from '@/shared/lib/encryptedText';
+import { mediaPreview } from './encryptedMedia';
 import type { Message } from './types';
 
 type Readable = Pick<Message, 'id' | 'encrypted' | 'chat_id' | 'sender_id' | 'timestamp' | 'is_deleted'> & Partial<Pick<Message, 'franking'>>;
@@ -27,11 +28,22 @@ export const encryptedNotice = (state: EnvelopeText, translations: Translations)
   }
 };
 
+export const encryptedPreview = (message: Pick<Message, 'content'>, state: EnvelopeText, translations: Translations) => (
+  state.kind === 'text' && state.content
+    ? mediaPreview(message, state.content, state.text) || translations.fileMessagePreview
+    : encryptedNotice(state, translations)
+);
+
 export const decryptedText = (message: Readable | undefined | null): string | null => {
   const read = envelopeOf(message);
   if (!read) return null;
   const state = envelopeText(read);
   return state.kind === 'text' ? state.text : null;
+};
+
+export const decryptedPreview = (message: Readable & Pick<Message, 'content'>, translations: Translations) => {
+  const read = envelopeOf(message);
+  return read ? encryptedPreview(message, envelopeText(read), translations) : null;
 };
 
 type FrankedMessage = components['schemas']['FrankedMessage'];

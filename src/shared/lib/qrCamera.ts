@@ -1,6 +1,7 @@
 import { configuredWebOrigin } from '@/shared/lib/webOrigin';
 
 export type QrFrameDecoder = (video: HTMLVideoElement) => Promise<string | null>;
+export type QrBytesDecoder = (video: HTMLVideoElement) => Promise<Uint8ClampedArray | null>;
 export type CameraProblem = 'denied' | 'missing' | 'failed';
 
 interface NativeBarcodeDetector {
@@ -27,11 +28,11 @@ const nativeDecoder = async (): Promise<QrFrameDecoder | null> => {
   }
 };
 
-const libraryDecoder = async (): Promise<QrFrameDecoder> => {
+const libraryReader = async <T,>(read: (code: { data: string; binaryData: number[] }) => T) => {
   const { default: jsQR } = await import('jsqr');
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d', { willReadFrequently: true });
-  return async video => {
+  return async (video: HTMLVideoElement): Promise<T | null> => {
     if (!context || !video.videoWidth || !video.videoHeight) return null;
     const scale = Math.min(1, MAX_FRAME_WIDTH / video.videoWidth);
     const width = Math.round(video.videoWidth * scale);
@@ -39,9 +40,14 @@ const libraryDecoder = async (): Promise<QrFrameDecoder> => {
     canvas.width = width;
     canvas.height = height;
     context.drawImage(video, 0, 0, width, height);
-    return jsQR(context.getImageData(0, 0, width, height).data, width, height, { inversionAttempts: 'attemptBoth' })?.data ?? null;
+    const code = jsQR(context.getImageData(0, 0, width, height).data, width, height, { inversionAttempts: 'attemptBoth' });
+    return code ? read(code) : null;
   };
 };
+
+const libraryDecoder = (): Promise<QrFrameDecoder> => libraryReader((code) => code.data);
+
+export const createQrBytesDecoder = (): Promise<QrBytesDecoder> => libraryReader((code) => Uint8ClampedArray.from(code.binaryData));
 
 export const createQrDecoder = async () => (await nativeDecoder()) ?? libraryDecoder();
 

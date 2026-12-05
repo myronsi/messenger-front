@@ -28,6 +28,12 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      TAG: ${{ needs.release-please.outputs.tag_name }}
+      VITE_BASE_URL: ${{ vars.VITE_BASE_URL }}
+      VITE_WS_URL: ${{ vars.VITE_WS_URL }}
+      # The contract version implemented by the target Go backend.
+      VITE_CLIENT_API_VERSION: ${{ vars.VITE_CLIENT_API_VERSION || '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -40,18 +46,17 @@ jobs:
       # Releases only use a stable, exactly pinned contract (docs/api-contract.md).
       - run: npm run check:contract -- --stable
       - run: npm run build
-        env:
-          GITHUB_SHA: ${{ github.sha }}
-          VITE_BASE_URL: ${{ vars.VITE_BASE_URL }}
-          VITE_WS_URL: ${{ vars.VITE_WS_URL }}
-          # The contract version implemented by the target Go backend.
-          VITE_CLIENT_API_VERSION: ${{ vars.VITE_CLIENT_API_VERSION || '' }}
-      - name: Package dist
-        run: tar -czf messenger-front-${{ needs.release-please.outputs.tag_name }}-dist.tar.gz -C dist .
+      - name: Package dist and its hashes
+        run: |
+          tar -czf "messenger-front-$TAG-dist.tar.gz" -C dist .
+          node scripts/build-hashes.mjs dist --tag "$TAG" --commit "$GITHUB_SHA" > "messenger-front-$TAG-hashes.txt"
+          cat "messenger-front-$TAG-hashes.txt"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-dist
-          path: messenger-front-*-dist.tar.gz
+          path: |
+            messenger-front-*-dist.tar.gz
+            messenger-front-*-hashes.txt
           if-no-files-found: error
           retention-days: 1
 
@@ -64,8 +69,8 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: release-dist
-      - name: Attach dist to the GitHub Release
-        run: gh release upload "${{ needs.release-please.outputs.tag_name }}" messenger-front-*-dist.tar.gz --clobber --repo "${{ github.repository }}"
+      - name: Attach dist and its hashes to the GitHub Release
+        run: gh release upload "${{ needs.release-please.outputs.tag_name }}" messenger-front-*-dist.tar.gz messenger-front-*-hashes.txt --clobber --repo "${{ github.repository }}"
         env:
           GH_TOKEN: ${{ github.token }}
 

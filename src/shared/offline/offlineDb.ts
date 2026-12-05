@@ -1,7 +1,7 @@
 import type { EntityId } from '@/shared/api/entityId';
 import { padId, unpadId, type MessageRecord, type OfflineBackend } from './backend';
-import { openBytes, openJson, sealBytes, sealJson, searchToken, type OfflineKeys, type Sealed } from './cipher';
-import { indexWords, matchesQuery, queryWords } from './searchWords';
+import { markerToken, openBytes, openJson, pieceToken, sealBytes, sealJson, searchToken, type OfflineKeys, type Sealed } from './cipher';
+import { hasLink, indexPieces, indexWords, matchesQuery, queryTerms, type QueryTerm } from './searchWords';
 
 export interface OfflineMessage {
   id: EntityId;
@@ -9,12 +9,21 @@ export interface OfflineMessage {
   poll?: { question?: unknown; options?: { text?: unknown }[] };
   contact?: unknown;
   location?: { title?: unknown } | null;
+  encrypted?: { ciphertext?: unknown } | null;
+  is_deleted?: boolean;
+  decrypted_text?: string;
 }
+
+export type OfflineTextSource = (chatId: string, message: OfflineMessage) => string | null;
 
 const words = (parts: unknown[]) => parts.filter((part): part is string => typeof part === 'string' && !!part).join(' ');
 
+export const envelopeKey = (message: OfflineMessage) =>
+  (message.encrypted && !message.is_deleted ? String(message.encrypted.ciphertext ?? '') : null);
+
 export const searchableText = (message: OfflineMessage) => {
-  const { content, poll, contact, location } = message;
+  const { content, poll, contact, location, encrypted } = message;
+  if (encrypted) return message.is_deleted ? '' : message.decrypted_text ?? '';
   if (poll) return words([poll.question, ...(poll.options ?? []).map((option) => option.text)]);
   if (location) return words([location.title]);
   if (contact) return '';
@@ -28,20 +37,67 @@ export interface OfflineSearchHit<T> {
   message: T;
 }
 
+type Hit = { chatId: string; id: string };
+
 const CURSOR = 'sync-cursor';
 const SEALED = 'sealed';
 const SCAN_PAGE = 200;
 const SCAN_MAX = 2000;
+const LINK_MARKER = 'link';
 
-const recordSize = (record: MessageRecord) => record.sealed.data.byteLength + record.tokens.length * 24 + 64;
+const recordSize = (record: MessageRecord) =>
+  record.sealed.data.byteLength + record.tokens.reduce((total, token) => total + token.length, 0) + 64;
+const hitKey = (hit: Hit) => `${hit.chatId}|${hit.id}`;
+const newestFirst = (a: Hit, b: Hit) => (a.id < b.id ? 1 : -1);
+const allOf = (lists: Hit[][]) => {
+  const rest = lists.slice(1).map((list) => new Set(list.map(hitKey)));
+  return lists[0].filter((hit) => rest.every((set) => set.has(hitKey(hit))));
+};
 
-export const createOfflineDb = (backend: OfflineBackend, keys: OfflineKeys, now = () => Date.now()) => {
+const withText = (message: OfflineMessage, text: string | null): OfflineMessage => {
+  const copy = { ...message };
+  delete copy.decrypted_text;
+  return text === null ? copy : { ...copy, decrypted_text: text };
+};
+
+export const createOfflineDb = (backend: OfflineBackend, keys: OfflineKeys, now = () => Date.now(), textOf: OfflineTextSource = () => null) => {
+  let queue: Promise<unknown> = Promise.resolve();
+  const serial = <T>(task: () => Promise<T>): Promise<T> => {
+    const run = queue.then(task, task);
+    queue = run.catch(() => undefined);
+    return run;
+  };
+  const tokensOf = (message: OfflineMessage) => {
+    const text = searchableText(message);
+    const tokens = indexWords(text).map((word) => searchToken(keys, word));
+    if (message.encrypted && text) {
+      tokens.push(...indexPieces(text).map((piece) => pieceToken(keys, piece)));
+      if (hasLink(text)) tokens.push(markerToken(keys, LINK_MARKER));
+    }
+    return Promise.all(tokens);
+  };
   const seal = async (chatId: string, message: OfflineMessage): Promise<MessageRecord> => {
     const sealed = await sealJson(keys, message);
-    const tokens = await Promise.all(indexWords(searchableText(message)).map((word) => searchToken(keys, word)));
-    const record = { chatId, id: padId(message.id), sealed, size: 0, tokens };
+    const record = { chatId, id: padId(message.id), sealed, size: 0, tokens: await tokensOf(message) };
     return { ...record, size: recordSize(record) };
   };
+  const knownText = async (chatId: string, message: OfflineMessage) => {
+    const envelope = envelopeKey(message);
+    if (envelope === null) return null;
+    const fresh = textOf(chatId, message);
+    if (fresh !== null) return fresh;
+    const existing = await backend.getMessage(chatId, padId(message.id));
+    if (!existing) return null;
+    const stored = await openJson<OfflineMessage>(keys, existing.sealed);
+    return envelopeKey(stored) === envelope ? stored.decrypted_text ?? null : null;
+  };
+  const store = (chatId: EntityId, messages: OfflineMessage[]) => serial(async () => {
+    if (!messages.length) return;
+    const id = String(chatId);
+    const records = await Promise.all(messages.map(async (message) => seal(id, withText(message, await knownText(id, message)))));
+    await backend.putMessages(records);
+    await backend.ensureChat(id);
+  });
   const open = <T>(records: MessageRecord[]) => Promise.all(records.map((record) => openJson<T>(keys, record.sealed)));
   const scanChat = async <T>(chatId: string, accept: (message: T) => boolean, limit: number) => {
     const found: { id: string; hit: OfflineSearchHit<T> }[] = [];
@@ -57,17 +113,31 @@ export const createOfflineDb = (backend: OfflineBackend, keys: OfflineKeys, now 
     }
     return found;
   };
+  const termHits = async (term: QueryTerm, inScope: (hit: Hit) => boolean) => {
+    const lookup = async (token: Promise<string>) => (await backend.byToken(await token)).filter(inScope);
+    const byPrefix = await lookup(searchToken(keys, term.prefix));
+    if (!term.pieces.length) return byPrefix;
+    const byPieces = allOf(await Promise.all(term.pieces.map((piece) => lookup(pieceToken(keys, piece)))));
+    const merged = new Map(byPrefix.map((hit) => [hitKey(hit), hit]));
+    byPieces.forEach((hit) => merged.set(hitKey(hit), hit));
+    return [...merged.values()];
+  };
   const sealedValues = async () => (await backend.getMeta<Record<string, Sealed>>(SEALED)) ?? {};
 
   return {
-    async storeMessages(chatId: EntityId, messages: OfflineMessage[]) {
-      if (!messages.length) return;
-      await backend.putMessages(await Promise.all(messages.map((message) => seal(String(chatId), message))));
-      await backend.ensureChat(String(chatId));
-    },
+    storeMessages: store,
     async updateMessage(chatId: EntityId, message: OfflineMessage) {
-      if (await backend.getMessage(String(chatId), padId(message.id))) await this.storeMessages(chatId, [message]);
+      if (await backend.getMessage(String(chatId), padId(message.id))) await store(chatId, [message]);
     },
+    indexText: (chatId: EntityId, messageId: EntityId, envelope: string, text: string) => serial(async () => {
+      const id = String(chatId);
+      const record = await backend.getMessage(id, padId(messageId));
+      if (!record) return false;
+      const message = await openJson<OfflineMessage>(keys, record.sealed);
+      if (envelopeKey(message) !== envelope || message.decrypted_text === text) return false;
+      await backend.putMessages([await seal(id, withText(message, text))]);
+      return true;
+    }),
     removeMessages: (chatId: EntityId, ids: EntityId[]) => backend.deleteMessages(String(chatId), ids.map(padId)),
     clearUpTo: (chatId: EntityId, id: EntityId) => backend.deleteUpTo(String(chatId), padId(id)),
     dropChat: (chatId: EntityId) => backend.deleteChat(String(chatId)),
@@ -88,26 +158,32 @@ export const createOfflineDb = (backend: OfflineBackend, keys: OfflineKeys, now 
       const [newest] = await backend.readBefore(String(chatId), null, 1);
       return newest ? unpadId(newest.id) : null;
     },
+    async oldestId(chatId: EntityId) {
+      const [oldest] = await backend.readAfter(String(chatId), '', 1);
+      return oldest ? unpadId(oldest.id) : null;
+    },
     async search<T extends OfflineMessage>(
       query: string, chatId?: EntityId | null, limit = 100, accept: (message: T) => boolean = () => true,
     ): Promise<OfflineSearchHit<T>[]> {
-      const tokens = await Promise.all(queryWords(query).map((word) => searchToken(keys, word)));
-      if (!tokens.length) return [];
-      const lists = await Promise.all(tokens.map((token) => backend.byToken(token)));
-      const key = (hit: { chatId: string; id: string }) => `${hit.chatId}|${hit.id}`;
-      const rest = lists.slice(1).map((list) => new Set(list.map(key)));
-      const candidates = lists[0]
-        .filter((hit) => (chatId == null || hit.chatId === String(chatId)) && rest.every((set) => set.has(key(hit))))
-        .sort((a, b) => (a.id < b.id ? 1 : -1));
+      const terms = queryTerms(query);
+      if (!terms.length) return [];
+      const inScope = (hit: Hit) => chatId == null || hit.chatId === String(chatId);
+      const candidates = allOf(await Promise.all(terms.map((term) => termHits(term, inScope)))).sort(newestFirst);
       const hits: OfflineSearchHit<T>[] = [];
       for (const candidate of candidates) {
         if (hits.length >= limit) break;
         const record = await backend.getMessage(candidate.chatId, candidate.id);
         if (!record) continue;
         const message = await openJson<T>(keys, record.sealed);
-        if (matchesQuery(searchableText(message), query) && accept(message)) hits.push({ chatId: candidate.chatId, message });
+        if (matchesQuery(searchableText(message), query, !!message.encrypted) && accept(message)) hits.push({ chatId: candidate.chatId, message });
       }
       return hits;
+    },
+    async linkMessages<T extends OfflineMessage>(chatId: EntityId, limit = 100): Promise<T[]> {
+      const token = await markerToken(keys, LINK_MARKER);
+      const hits = (await backend.byToken(token)).filter((hit) => hit.chatId === String(chatId)).sort(newestFirst).slice(0, limit);
+      const records = await Promise.all(hits.map((hit) => backend.getMessage(hit.chatId, hit.id)));
+      return open<T>(records.filter((record): record is MessageRecord => !!record));
     },
     async latest<T extends OfflineMessage>(accept: (message: T) => boolean, limit = 100, chatId?: EntityId | null): Promise<OfflineSearchHit<T>[]> {
       const chats = chatId == null ? (await backend.chats()).map((chat) => chat.chatId) : [String(chatId)];

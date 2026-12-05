@@ -55,6 +55,17 @@ describe('global search hook', () => {
     expect(result.current).toMatchObject({ loading: false, localOnly: false, hasMore: true });
   });
 
+  it('shows device hits of encrypted chats next to server hits of the other chats', async () => {
+    const encrypted = { ...hit('9', '500'), message: { ...hit('9', '500').message, encrypted: { ciphertext: 'c' }, decrypted_text: 'weltmeister' } } as GlobalSearchHit;
+    api.local.mockResolvedValue([encrypted, hit('1', '20')]);
+    api.remote.mockResolvedValue(page([hit('1', '20', 'plain'), hit('2', '300')]));
+    const { result } = mount({ query: 'meister', filters: NO_FILTERS });
+    await settle();
+    expect(ids(result.current.hits)).toEqual(['9:500', '2:300', '1:20']);
+    expect(result.current.hits[0].message.decrypted_text).toBe('weltmeister');
+    expect(result.current.localOnly).toBe(false);
+  });
+
   it('waits until typing stops and searches only the last words', async () => {
     const { rerender } = mount({ query: 'tr', filters: NO_FILTERS });
     rerender({ query: 'tri', filters: NO_FILTERS });

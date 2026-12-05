@@ -3,6 +3,7 @@ import { RuntimeNotReady, type OpenedEngine, type RuntimeDeps, type RuntimeState
 import { isE2eeUnavailable } from './keyApi';
 import { DeviceKeysLost, sendKeyRequests } from './sendKeyRequests';
 import { cryptoStoreName } from './storeKey';
+import { isWasmIntegrityFailure } from './wasmIntegrity';
 import type { E2eeSync } from './syncTypes';
 
 export { RuntimeNotReady } from './runtimeTypes';
@@ -181,6 +182,10 @@ export const createCryptoRuntime = (deps: RuntimeDeps) => {
         if (current.stopped) return;
         await current.opened?.stop().catch(() => undefined);
         current.opened = null;
+        if (isWasmIntegrityFailure(error)) {
+          setState(current, { status: 'integrity-failed' });
+          return;
+        }
         if (isE2eeUnavailable(error)) {
           setState(current, { status: 'unavailable' });
           return;

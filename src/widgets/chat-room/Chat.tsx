@@ -36,10 +36,7 @@ const Chat: React.FC<ChatProps> = ({ chatId, chatName, chatDisplayName, interloc
   const { data: me } = useGetCurrentUserQuery(undefined, { skip: !token });
   const userId = me?.id ?? null;
   const [tempHighlightedMessageId, setTempHighlightedMessageId] = useState<EntityId | null>(null);
-  const [presence, setPresence] = useState({
-    is_online: !!interlocutorIsOnline,
-    last_seen: interlocutorLastSeen || null,
-  });
+  const [presence, setPresence] = useState({ is_online: !!interlocutorIsOnline, last_seen: interlocutorLastSeen || null });
 
   const isPreview = !isPersistedId(chatId);
 
@@ -178,7 +175,8 @@ const Chat: React.FC<ChatProps> = ({ chatId, chatName, chatDisplayName, interloc
 
   return (
     <div data-chat-drop-zone data-chat-id={String(chatId)} className="relative flex h-full flex-col overflow-hidden">
-      {isSearchOpen ? <ChatHeaderSearch chatId={chatId} onClose={() => setIsSearchOpen(false)} onJumpToMessage={jumpToSearchResult} /> : (<ChatHeader
+      {isSearchOpen ? <ChatHeaderSearch chatId={chatId} encrypted={encrypted} onClose={() => setIsSearchOpen(false)} onJumpToMessage={jumpToSearchResult} />
+        : (<ChatHeader
         chatId={chatId} chatName={chatName} chatDisplayName={chatDisplayName} isOnline={presence.is_online} lastSeen={presence.last_seen}
         interlocutorDeleted={interlocutorDeleted} onBack={onBack} onChatDeleted={onBack} onOpenProfile={onOpenProfile} interlocutorAvatar={interlocutorAvatar}
         onOpenSearch={!isPreview && !interlocutorDeleted ? () => setIsSearchOpen(true) : undefined}
@@ -250,7 +248,7 @@ const Chat: React.FC<ChatProps> = ({ chatId, chatName, chatDisplayName, interloc
               }
             }}
             chatId={chatId} token={token}
-            disableVoice={isPreview || encrypted} voiceVideoBlocked={voiceVideoBlocked} textOnly={encrypted}
+            disableVoice={isPreview || encrypted} voiceVideoBlocked={voiceVideoBlocked} singleFile={encrypted}
             isSending={isPreview && isCreatingPreviewChat}
             disabled={isPreview && hasPendingApprovalRequest}
             onVoiceUploadStart={createOptimisticUploadMessage}

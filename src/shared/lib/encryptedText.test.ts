@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  encryptText, envelopeText, readEnvelope, resetEncryptedTextCache, setEncryptedTextProvider, type EncryptedTextProvider, type EnvelopeToRead,
+  encryptText, envelopeText, onDecryptedText, readEnvelope, resetEncryptedTextCache, setEncryptedTextProvider, type EncryptedTextProvider,
+  type EnvelopeToRead,
 } from './encryptedText';
 
 const envelope = { algorithm: 'm.megolm.v1.aes-sha2' as const, ciphertext: 'cipher', session_id: 's', sender_key: 'k', device_id: 'd' };
@@ -88,6 +89,42 @@ describe('encrypted text registry', () => {
 
     resetEncryptedTextCache();
     await expect(readEnvelope({ ...read, messageId: 'm2' })).resolves.toMatchObject({ kind: 'text' });
+  });
+
+  it('hands every newly decrypted text to the listeners once', async () => {
+    const seen = vi.fn();
+    const stop = onDecryptedText(seen);
+    const source = provider({ kind: 'text', text: 'hello', confirmed: true });
+    setEncryptedTextProvider(source);
+    envelopeText(read);
+    await vi.waitFor(() => expect(seen).toHaveBeenCalledWith(read, 'hello'));
+    envelopeText(read);
+    await readEnvelope(read);
+    expect(seen).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it('reads messages asked for before the runtime started once it starts, and again when keys arrive', async () => {
+    const seen = vi.fn();
+    const stop = onDecryptedText(seen);
+    const later = { ...read, messageId: 'm3', envelope: { ...envelope, ciphertext: 'later' } };
+    expect(envelopeText(later)).toEqual({ kind: 'unavailable' });
+    const source = provider({ kind: 'waiting' });
+    setEncryptedTextProvider(source);
+    await vi.waitFor(() => expect(source.read).toHaveBeenCalledWith(later));
+    source.read.mockResolvedValue({ kind: 'text', text: 'now', confirmed: true });
+    source.changed();
+    await vi.waitFor(() => expect(seen).toHaveBeenCalledWith(later, 'now'));
+    stop();
+  });
+
+  it('forgets the wanted messages when the runtime stops', async () => {
+    envelopeText({ ...read, messageId: 'm4', envelope: { ...envelope, ciphertext: 'gone' } });
+    setEncryptedTextProvider(null);
+    const source = provider({ kind: 'text', text: 'x', confirmed: true });
+    setEncryptedTextProvider(source);
+    await Promise.resolve();
+    expect(source.read).not.toHaveBeenCalled();
   });
 });
 

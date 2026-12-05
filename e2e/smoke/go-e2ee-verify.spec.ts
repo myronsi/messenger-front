@@ -23,6 +23,8 @@ test.describe('E2EE device verification on a backend with E2EE on', () => {
       const newDialog = page.getByTestId('verification-dialog');
       await expect(oldDialog).toContainText('asks to be verified', { timeout: 30_000 });
       await oldDialog.getByRole('button', { name: 'Accept', exact: true }).click();
+      await expect(oldDialog.getByTestId('verification-qr')).toBeVisible({ timeout: 30_000 });
+      await newDialog.getByRole('button', { name: 'Use emoji instead', exact: true }).click();
       await expect(newDialog.getByTestId('verification-emoji')).toBeVisible({ timeout: 30_000 });
       await expect(oldDialog.getByTestId('verification-emoji')).toBeVisible({ timeout: 30_000 });
       const shown = await newDialog.getByTestId('verification-emoji').innerText();

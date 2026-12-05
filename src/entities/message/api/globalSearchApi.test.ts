@@ -9,7 +9,7 @@ const client = vi.hoisted(() => ({ GET: vi.fn() }));
 vi.mock('@/shared/offline', () => ({ getOfflineDb: async () => state.db }));
 vi.mock('@/shared/api/client', () => ({ apiClient: client }));
 
-const { globalSearchFilter, messageHasKind, searchMessagesLocal, searchMessagesRemote } = await import('./globalSearchApi');
+const { globalSearchFilter, globalSearchText, messageHasKind, searchMessagesLocal, searchMessagesRemote } = await import('./globalSearchApi');
 
 const text = (id: string, content: string, extra: Partial<Message> = {}): Message => ({
   id, content, sender: 'Alice', sender_id: '7', timestamp: `2026-11-${id.padStart(2, '0')}T10:00:00Z`, type: 'message', read_by: [], ...extra,
@@ -57,6 +57,19 @@ describe('local global search', () => {
     expect((await searchMessagesLocal({ q: 'trip', filters: { senderId: '7' } }))?.map((hit) => hit.message.id)).toEqual(['4', '1']);
     expect((await searchMessagesLocal({ q: '', kind: 'visual', filters: {} }))?.map((hit) => hit.message.id)).toEqual(['5', '2']);
     expect(await searchMessagesLocal({ q: '', filters: {} })).toEqual([]);
+  });
+
+  it('finds decrypted messages of encrypted chats, inside words too, with their text and links', async () => {
+    const envelope = { algorithm: 'm.megolm.v1.aes-sha2', ciphertext: 'c9', session_id: 's', sender_key: 'k', device_id: 'd' } as Message['encrypted'];
+    await state.db!.storeMessages('3', [text('9', '', { encrypted: envelope, chat_id: '3' })]);
+    await state.db!.indexText('3', '9', 'c9', 'Weltmeisterschaft trip https://example.com/wm');
+    const hits = await searchMessagesLocal({ q: 'meister', filters: {} });
+    expect(hits?.map((hit) => [hit.chatId, String(hit.message.id)])).toEqual([['3', '9']]);
+    expect(globalSearchText(hits![0].message)).toBe('Weltmeisterschaft trip https://example.com/wm');
+    expect(messageHasKind(hits![0].message, 'link')).toBe(true);
+    expect((await searchMessagesLocal({ q: 'trip', kind: 'link', filters: {} }))?.map((hit) => hit.message.id)).toEqual(['9', '4']);
+    expect(await searchMessagesLocal({ q: 'eltm', filters: { chatId: '1' } })).toEqual([]);
+    expect(globalSearchText({ ...hits![0].message, is_deleted: true })).toBe('');
   });
 
   it('answers null without an offline database', async () => {

@@ -95,7 +95,7 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
     const isFile = message?.type === 'file';
     const fileContent = message && typeof message.content !== 'string' ? message.content : null;
     const canEdit = !!message && !message.import && !message.forwarded_from && !message.sticker && !message.poll && !message.contact && !message.location
-      && (message.type === 'message' || (isFile && fileContent?.file_type !== 'voice')) && (message.encrypted ? decryptedText(message) !== null : !encryptedChat);
+      && (message.type === 'message' || (isFile && fileContent?.file_type !== 'voice')) && (message.encrypted ? message.type === 'message' && decryptedText(message) !== null : !encryptedChat);
     const stickerSource = fileContent && !fileContent.album?.length ? stickerSourceOf(fileContent) : null;
     const canDelete = message ? (canDeleteMessage ? canDeleteMessage(message) : contextMenu.isMine) : contextMenu.isMine;
     const song = message ? messageAudioTrack(message, translations.voiceMessage, isPersistedId(chatId) ? chatId : undefined) : null;
@@ -167,7 +167,7 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
     };
     const handleCopy = async () => {
       if (message) {
-        const text = richCopyText(message) ?? (message.type === 'file' && typeof message.content !== 'string' ? message.content.file_url : plainText(message));
+        const text = richCopyText(message) ?? (message.type === 'file' && !message.encrypted && typeof message.content !== 'string' ? message.content.file_url : plainText(message));
         await copyText(text);
       }
       closeMenu();

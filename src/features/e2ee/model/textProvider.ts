@@ -10,7 +10,9 @@ const localId = (matrixUserId: string) => matrixUserId.slice(1, matrixUserId.ind
 const withOpenedFranking = async (result: ReadResult, commitment: string | undefined): Promise<ReadResult> => {
   if (result.kind !== 'text' || !result.frankingKey) return result;
   if (commitment && await frankingCommitment(result.frankingKey, result.text) === commitment) return result;
-  return { kind: 'text', text: result.text, confirmed: result.confirmed };
+  const unopened = { ...result };
+  delete unopened.frankingKey;
+  return unopened;
 };
 
 export const createTextProvider = (load: () => Promise<SessionModule>, api: Pick<typeof keyApi, 'send' | 'getBackupKeys'> = keyApi): EncryptedTextProvider => {
@@ -38,9 +40,9 @@ export const createTextProvider = (load: () => Promise<SessionModule>, api: Pick
       const userId = loaded?.runtime.getState().userId;
       return userId ? localId(userId) : null;
     },
-    async encrypt({ chatId, memberIds, body }) {
+    async encrypt({ chatId, memberIds, body, content }) {
       const current = await ready();
-      return encryptText(current.runtime, api.send, chatId, memberIds, { body });
+      return encryptText(current.runtime, api.send, chatId, memberIds, { body, content });
     },
     async read({ chatId, senderId, messageId, sentAt, envelope, commitment }) {
       const current = await session();

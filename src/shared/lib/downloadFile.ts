@@ -1,6 +1,6 @@
 import { fetchMedia } from '@/shared/api/fetchMedia';
 
-const saveBlob = (href: string, fileName: string) => {
+export const saveBlob = (href: string, fileName: string) => {
   const link = document.createElement('a');
   link.href = href;
   link.download = fileName;

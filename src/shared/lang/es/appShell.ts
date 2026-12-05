@@ -64,6 +64,11 @@ export const appShell = {
         notifications: "Notificaciones",
         serviceWorker: "Modo sin conexión",
       },
+      integrity: {
+        title: "Comprobación de la compilación",
+        entryScript: "Script de inicio (SHA-256)",
+        release: "Versión y hashes",
+      },
       serverRows: {
         version: "Versión",
         commit: "Compilación",

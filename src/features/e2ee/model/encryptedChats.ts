@@ -13,7 +13,10 @@ const MAX_FLUSH_ROUNDS = 20;
 
 export interface EncryptedText {
   body: string;
+  content?: Record<string, unknown>;
 }
+
+const MEDIA_TYPES = new Set(['m.file', 'm.image', 'm.video', 'm.audio', 'io.messenger.album']);
 
 export interface EnvelopeToRead {
   chatId: string;
@@ -29,7 +32,7 @@ export interface SealedText {
   frankingCommitment: string;
 }
 
-export type ReadResult = { kind: 'text'; text: string; confirmed: boolean; frankingKey?: string } | Exclude<DecryptResult, { kind: 'decrypted' }>;
+export type ReadResult = { kind: 'text'; text: string; confirmed: boolean; frankingKey?: string; content?: Record<string, unknown> } | Exclude<DecryptResult, { kind: 'decrypted' }>;
 
 type Runtime = Pick<CryptoRuntime, 'use' | 'keysChanged'>;
 type Send = KeyApi['send'];
@@ -61,7 +64,7 @@ export const encryptText = (runtime: Runtime, send: Send, chatId: string, member
     if (claim) await sendKeyRequests(engine, send, [claim]);
     await sendKeyRequests(engine, send, await engine.shareRoomKey(roomId, users));
     const frankingKey = createFrankingKey();
-    const content = { msgtype: 'm.text', body: text.body, [FRANKING_FIELD]: frankingKey };
+    const content = { ...(text.content ?? { msgtype: 'm.text', body: text.body }), [FRANKING_FIELD]: frankingKey };
     const encrypted = JSON.parse(await engine.encrypt(roomId, JSON.stringify(content))) as Record<string, unknown>;
     if (!isEnvelope(encrypted)) throw new Error('the crypto engine returned an unexpected envelope');
     const { algorithm, ciphertext, session_id: sessionId, sender_key: senderKey, device_id: deviceId } = encrypted;
@@ -80,9 +83,12 @@ export const decryptEnvelope = (runtime: Runtime, send: Send, read: EnvelopeToRe
       sender, eventId: `$${read.messageId}`, sentAt: Date.parse(read.sentAt) || 0, content: { ...read.envelope },
     });
     if (result.kind !== 'decrypted') return result;
-    const { body, [FRANKING_FIELD]: frankingKey } = result.content;
-    if (typeof body !== 'string' || result.content.msgtype !== 'm.text') return { kind: 'failed' };
-    return { kind: 'text', text: body, confirmed: result.confirmed, ...(isFrankingKey(frankingKey) ? { frankingKey } : {}) };
+    const { [FRANKING_FIELD]: frankingKey, ...content } = result.content;
+    const { body, msgtype } = content;
+    if (typeof body !== 'string' || typeof msgtype !== 'string') return { kind: 'failed' };
+    const franking = isFrankingKey(frankingKey) ? { frankingKey } : {};
+    if (msgtype === 'm.text') return { kind: 'text', text: body, confirmed: result.confirmed, ...franking };
+    return MEDIA_TYPES.has(msgtype) ? { kind: 'text', text: body, confirmed: result.confirmed, content, ...franking } : { kind: 'failed' };
   },
 );
 
