@@ -3,6 +3,7 @@ import { DeleteAccountZone } from './DeleteAccountZone';
 import { useSettingsLayout } from '../model/settingsLayout';
 import { PageBackHeader } from '@/shared/ui/PageBackHeader';
 import { AlertCircle, CheckCircle2, Smartphone } from 'lucide-react';
+import { isE2eeEnabled } from '@/features/e2ee';
 import { useGetRecoveryOverviewQuery } from '@/features/profile';
 import type { SecurityDetail } from '@/shared/lib/urlOverlay';
 import {
@@ -33,8 +34,9 @@ interface SecuritySettingsPanelProps {
 }
 
 const SecuritySettingsPanel: React.FC<SecuritySettingsPanelProps> = ({
-  isActive, username, detail, onOpenDetail, onBack, onLoggedOut, onDismissSafetyChange, onDeleteAccount, isDeletingAccount,
+  isActive, username, detail: requested, onOpenDetail, onBack, onLoggedOut, onDismissSafetyChange, onDeleteAccount, isDeletingAccount,
 }) => {
+  const detail = requested === 'encryption' && !isE2eeEnabled() ? undefined : requested;
   const settings = useSecuritySettings(isActive, onLoggedOut);
   const pane = useSettingsLayout() === 'pane';
   const { translations, status } = settings;

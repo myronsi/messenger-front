@@ -137,6 +137,11 @@ describe('one user realtime connection', () => {
     expect(parseRealtimeEvent({ type: 'security_notice', event_id: '3', chat_id: null, data: { type: 'password_reset' } })).not.toBeNull();
   });
 
+  it('passes the session-scoped e2ee_sync signal on', () => {
+    const event = { type: 'e2ee_sync', event_id: '5', chat_id: null, data: {} };
+    expect(parseRealtimeEvent(event)).toEqual(event);
+  });
+
   it('passes channel post stats on instead of dropping them', () => {
     const event = { type: 'post_stats', event_id: '4', chat_id: '1', data: { items: [{ message_id: '9', view_count: 3, reaction_counts: [] }] } };
     expect(parseRealtimeEvent(event)).toEqual(event);

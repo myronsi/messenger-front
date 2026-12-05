@@ -1,0 +1,120 @@
+import { problemCode, problemStatus } from '@/shared/api/problem';
+import { deriveSecretStorageKey } from '@/shared/auth/deviceRecoveryKey';
+import { RuntimeNotReady, type CryptoRuntime } from './cryptoRuntime';
+import { sendKeyRequests } from './sendKeyRequests';
+import { isReauthRequired, type E2eeObject, type KeyApi } from './keyApi';
+import { createKeyDescription, encryptSecret, randomKeyId } from './secretStorage';
+
+export const SECRET_NAMES = {
+  master: 'm.cross_signing.master',
+  selfSigning: 'm.cross_signing.self_signing',
+  userSigning: 'm.cross_signing.user_signing',
+  backup: 'm.megolm_backup.v1',
+} as const;
+
+export const DEFAULT_KEY_TYPE = 'm.secret_storage.default_key';
+
+export type SetupStep = 'cross-signing' | 'backup' | 'secret-storage' | 'done';
+export type ProtectionStatus = 'off' | 'on' | 'other-device';
+
+export interface SetupDeps {
+  runtime: Pick<CryptoRuntime, 'use' | 'sessionKey'>;
+  api: Pick<KeyApi, 'send' | 'putAccountData' | 'createBackup' | 'getAccountData'>;
+  reauth: () => Promise<void>;
+}
+
+export class ReauthAfterRecovery extends Error {
+  constructor() { super('History protection can only be set up 24 hours after an account recovery.'); }
+}
+
+const withGrant = (reauth: () => Promise<void>) => async <T,>(write: () => Promise<T>): Promise<T> => {
+  try {
+    return await write();
+  } catch (error) {
+    if (!isReauthRequired(error)) throw error;
+    await reauth().catch((failure: unknown) => {
+      throw problemStatus(failure) === 409 && problemCode(failure) === 'conflict' ? new ReauthAfterRecovery() : failure;
+    });
+    return write();
+  }
+};
+
+const storageKeyId = async (api: SetupDeps['api'], pendingKeyId: string) => {
+  const current = (await api.getAccountData(DEFAULT_KEY_TYPE))?.key;
+  return typeof current === 'string' && current ? current : pendingKeyId;
+};
+
+const running = new WeakMap<object, Promise<void>>();
+
+export const isSetupRunning = (runtime: Pick<CryptoRuntime, 'sessionKey'>) => {
+  const key = runtime.sessionKey();
+  return key !== null && running.has(key);
+};
+
+export const protectHistory = (
+  deps: SetupDeps, recoveryKey: Uint8Array<ArrayBuffer>, onStep: (step: SetupStep) => void = () => undefined, pendingKeyId = randomKeyId(),
+) => {
+  const key = deps.runtime.sessionKey();
+  if (!key) return Promise.reject(new RuntimeNotReady());
+  const active = running.get(key);
+  if (active) return active;
+  const run = runSetup(deps, recoveryKey, onStep, pendingKeyId).finally(() => {
+    if (running.get(key) === run) running.delete(key);
+  });
+  running.set(key, run);
+  return run;
+};
+
+const runSetup = async (deps: SetupDeps, recoveryKey: Uint8Array<ArrayBuffer>, onStep: (step: SetupStep) => void, pendingKeyId: string) => {
+  const storageKey = await deriveSecretStorageKey(recoveryKey);
+  const granted = withGrant(deps.reauth);
+  const { runtime, api } = deps;
+  try {
+    onStep('cross-signing');
+    const requests = await runtime.use((engine) => engine.bootstrapCrossSigning());
+    for (const request of requests) {
+      await granted(() => runtime.use((engine) => sendKeyRequests(engine, api.send, [request])));
+    }
+    const seeds = await runtime.use((engine) => engine.exportCrossSigning());
+    if (!seeds) throw new Error('the cross-signing keys were not created');
+
+    onStep('backup');
+    const backup = await runtime.use((engine) => engine.prepareBackup());
+    const version = await granted(() => api.createBackup(backup.algorithm, backup.authData));
+    await runtime.use((engine) => engine.activateBackup(version));
+
+    onStep('secret-storage');
+    const keyId = await storageKeyId(api, pendingKeyId);
+    const description = await createKeyDescription(storageKey);
+    await granted(() => api.putAccountData(`m.secret_storage.key.${keyId}`, { ...description }));
+    const secrets: [string, string][] = [
+      [SECRET_NAMES.master, seeds.master],
+      [SECRET_NAMES.selfSigning, seeds.selfSigning],
+      [SECRET_NAMES.userSigning, seeds.userSigning],
+      [SECRET_NAMES.backup, backup.privateKey],
+    ];
+    for (const [name, secret] of secrets) {
+      const content: E2eeObject = { encrypted: { [keyId]: await encryptSecret(secret, storageKey, name) } };
+      await granted(() => api.putAccountData(name, content));
+    }
+    await granted(() => api.putAccountData(DEFAULT_KEY_TYPE, { key: keyId }));
+    onStep('done');
+  } finally {
+    storageKey.fill(0);
+  }
+};
+
+export interface StatusDeps {
+  runtime: Pick<CryptoRuntime, 'use'>;
+  api: Pick<KeyApi, 'getAccountData' | 'getBackup'>;
+}
+
+export const readProtection = async ({ runtime, api }: StatusDeps): Promise<ProtectionStatus> => {
+  const [local, defaultKey, backup] = await Promise.all([
+    runtime.use((engine) => engine.status()),
+    api.getAccountData(DEFAULT_KEY_TYPE),
+    api.getBackup(),
+  ]);
+  if (local.crossSigning && defaultKey && backup && local.backupVersion === backup.version) return 'on';
+  return defaultKey || backup ? 'other-device' : 'off';
+};

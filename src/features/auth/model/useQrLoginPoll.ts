@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLatestRef } from '@/shared/lib/useLatestRef';
 import { localDeadline, secondsUntil } from '@/shared/lib/countdown';
 import { QR_LOGIN_TTL_MS } from './requestLifetimes';
+import { readSessionLimit, type SessionLimit } from '@/shared/api/sessionLimit';
 import { createQrLogin, isRateLimited, pollQrLogin } from '../api/qrLoginApi';
 import type { QrLoginApproved, QrLoginStart } from './qrLoginTypes';
 
@@ -12,7 +13,7 @@ export const QR_POLL_MAX_BACKOFF_MS = 30_000;
 
 const isVisible = () => document.visibilityState === 'visible';
 
-export const useQrLoginPoll = (onApproved: (result: QrLoginApproved) => void) => {
+export const useQrLoginPoll = (onApproved: (result: QrLoginApproved) => void, onSessionLimit?: (limit: SessionLimit) => void) => {
   const [request, setRequest] = useState<QrLoginStart | null>(null);
   const [deadline, setDeadline] = useState(0);
   const [status, setStatus] = useState<QrSignInStatus>('creating');
@@ -22,6 +23,7 @@ export const useQrLoginPoll = (onApproved: (result: QrLoginApproved) => void) =>
   const autoRefreshed = useRef(false);
   const generation = useRef(0);
   const onApprovedRef = useLatestRef(onApproved);
+  const onSessionLimitRef = useLatestRef(onSessionLimit);
 
   const create = useCallback(async () => {
     const run = ++generation.current;
@@ -71,6 +73,13 @@ export const useQrLoginPoll = (onApproved: (result: QrLoginApproved) => void) =>
         } else setStatus(result.status);
       } catch (error) {
         if (!active || current.signal.aborted) return;
+        const limit = onSessionLimitRef.current ? readSessionLimit(error) : null;
+        if (limit) {
+          active = false;
+          setStatus('approved');
+          onSessionLimitRef.current?.(limit);
+          return;
+        }
         if (isRateLimited(error)) {
           backoff = Math.min(QR_POLL_MAX_BACKOFF_MS, backoff ? backoff * 2 : QR_POLL_INTERVAL_MS * 2);
           resumeAt = Date.now() + backoff;
@@ -92,7 +101,7 @@ export const useQrLoginPoll = (onApproved: (result: QrLoginApproved) => void) =>
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [request, live, onApprovedRef]);
+  }, [request, live, onApprovedRef, onSessionLimitRef]);
 
   useEffect(() => {
     if (!request || !live) return;

@@ -10,7 +10,7 @@ export const PRIVACY_DETAILS = [
 ] as const;
 export type PrivacyDetail = typeof PRIVACY_DETAILS[number];
 
-export const SECURITY_DETAILS = ['password', 'two-factor', 'passkeys', 'recovery-key', 'recovery-email', 'sessions', 'activity'] as const;
+export const SECURITY_DETAILS = ['password', 'two-factor', 'passkeys', 'recovery-key', 'recovery-email', 'sessions', 'activity', 'encryption'] as const;
 export type SecurityDetail = typeof SECURITY_DETAILS[number];
 
 export type UrlOverlay =

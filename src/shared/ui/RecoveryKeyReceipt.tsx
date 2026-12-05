@@ -18,8 +18,8 @@ const download = (content: string, type: string, name: string) => {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
-export const RecoveryKeyReceipt = ({ recoveryKey, username, onContinue, context = 'account' }: {
-  recoveryKey: string; username: string; onContinue: () => void; context?: 'signup' | 'account';
+export const RecoveryKeyReceipt = ({ recoveryKey, username, onContinue, context = 'account', required = false, fileNote }: {
+  recoveryKey: string; username: string; onContinue: () => void; context?: 'signup' | 'account'; required?: boolean; fileNote?: string;
 }) => {
   const { language, translations } = useLanguage();
   const t = translations.recoveryReceipt;
@@ -46,8 +46,7 @@ export const RecoveryKeyReceipt = ({ recoveryKey, username, onContinue, context 
     `${t.fileAccount}: ${username}`,
     `${t.fileCreated}: ${new Date().toLocaleDateString(localeOf(language), { day: 'numeric', month: 'short', year: 'numeric' })}`,
     '',
-    groups.slice(0, 4).join('-'),
-    groups.slice(4).join('-'),
+    ...Array.from({ length: Math.ceil(groups.length / 4) }, (_, line) => groups.slice(line * 4, line * 4 + 4).join('-')),
     '',
     t.fileHowTo,
     `1. ${fillTemplate(t.fileStep1, { forgot: translations.signInScreen.forgotPassword })}`,
@@ -55,7 +54,7 @@ export const RecoveryKeyReceipt = ({ recoveryKey, username, onContinue, context 
     `3. ${t.fileStep3}`,
     ...(showTwoFactor ? ['', t.twoFactorNote] : []),
     '',
-    t.fileSingleUse,
+    fileNote ?? t.fileSingleUse,
     t.filePrivate,
     '',
   ].filter((line, index, lines) => line !== '' || lines[index - 1] !== '').join('\n');
@@ -139,8 +138,10 @@ export const RecoveryKeyReceipt = ({ recoveryKey, username, onContinue, context 
 
     <div className="flex flex-col gap-1">
       <Button className="h-11 w-full text-[15px] font-semibold" disabled={!confirmed} onClick={() => finish(false)}>{t.continue}</Button>
-      <p className="mt-2 text-sm text-muted-foreground">{t.skipWarning}</p>
-      <Button variant="outline" className="h-11" onClick={() => finish(true)}>{t.continueWithoutSaving}</Button>
+      {!required && <>
+        <p className="mt-2 text-sm text-muted-foreground">{t.skipWarning}</p>
+        <Button variant="outline" className="h-11" onClick={() => finish(true)}>{t.continueWithoutSaving}</Button>
+      </>}
     </div>
   </div>;
 };

@@ -4,7 +4,7 @@ import type { RecoveryOverview } from './recoveryMethods';
 import { securitySummaries } from './securitySummaries';
 
 const overview = (changes: Partial<RecoveryOverview> = {}): RecoveryOverview => ({
-  recovery_key: { exists: false, created_at: null, locked_until: null },
+  recovery_key: { exists: false, kind: null, created_at: null, locked_until: null },
   other_devices: 0,
   passkeys: 0,
   passkeys_enabled: true,
@@ -17,18 +17,18 @@ const summarize = (options: Partial<Parameters<typeof securitySummaries>[0]> = {
 
 describe('securitySummaries', () => {
   it('shows nothing while the data is still loading', () => {
-    expect(Object.values(summarize())).toEqual(['', '', '', '', '', '', '']);
+    expect(Object.values(summarize())).toEqual(['', '', '', '', '', '', '', '']);
   });
 
   it('describes methods that are not set up yet', () => {
     expect(summarize({ overview: overview(), twoFactorEnabled: false, sessionCount: 1 })).toEqual({
-      password: '', 'two-factor': 'Off', passkeys: 'Not added', 'recovery-key': 'Not set up', 'recovery-email': 'Not added', sessions: 'No other devices', activity: '',
+      password: '', 'two-factor': 'Off', passkeys: 'Not added', 'recovery-key': 'Not set up', 'recovery-email': 'Not added', sessions: 'No other devices', activity: '', encryption: '',
     });
   });
 
   it('describes methods that are ready', () => {
     const data = overview({
-      recovery_key: { exists: true, created_at: '2026-11-06T10:00:00Z', locked_until: null },
+      recovery_key: { exists: true, kind: 'server', created_at: '2026-11-06T10:00:00Z', locked_until: null },
       passkeys: 2,
       email: { address: 'person@example.test', state: 'verified', enabled: true },
     });

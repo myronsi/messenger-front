@@ -1,0 +1,169 @@
+import { useEffect, useRef, useState } from 'react';
+import { Loader2, ShieldCheck } from 'lucide-react';
+import { problemCode, problemStatus } from '@/shared/api/problem';
+import { createRecoveryKey, deriveRecoveryVerifier, formatRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
+import { useLanguage } from '@/shared/contexts/LanguageContext';
+import { Button } from '@/shared/ui/button';
+import { Input } from '@/shared/ui/input';
+import { Label } from '@/shared/ui/label';
+import { RecoveryKeyReceipt } from '@/shared/ui/RecoveryKeyReceipt';
+import { isTwoFactorCancelled, useTwoFactorConfirm } from '@/shared/ui/useTwoFactorConfirm';
+import { reauthWithRecoveryKey, replaceWithDeviceRecoveryKey } from '../model/accountApi';
+import { keyApi } from '../model/keyApi';
+import { randomKeyId } from '../model/secretStorage';
+import { isSetupRunning, protectHistory, ReauthAfterRecovery, readProtection, type ProtectionStatus, type SetupStep } from '../model/setup';
+import { useE2eeSession } from '../model/useE2eeSession';
+
+type Key = Uint8Array<ArrayBuffer>;
+type Phase =
+  | { kind: 'status'; notice?: string }
+  | { kind: 'key'; key: Key }
+  | { kind: 'password'; key: Key; registered: boolean; error?: string }
+  | { kind: 'working'; key: Key; step: SetupStep };
+
+const isWrongPassword = (error: unknown) => ['invalid_credentials', 'invalid_password'].includes(problemCode(error) ?? '');
+const isAfterRecovery = (error: unknown) => problemStatus(error) === 409 && problemCode(error) === 'conflict';
+
+class SetupLeft extends Error {
+  constructor() { super('History protection settings were closed during the setup.'); }
+}
+
+const untilLeft = <T,>(task: Promise<T>, signal: AbortSignal | undefined) => new Promise<T>((resolve, reject) => {
+  if (!signal || signal.aborted) return reject(new SetupLeft());
+  signal.addEventListener('abort', () => reject(new SetupLeft()), { once: true });
+  task.then(resolve, reject);
+});
+
+export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDismissSafetyChange }: {
+  username: string; onRecoveryKeyChanged?: () => void; onDismissSafetyChange?: (blocked: boolean) => void;
+}) => {
+  const t = useLanguage().translations.historyProtection;
+  const { session, state } = useE2eeSession();
+  const twoFactor = useTwoFactorConfirm();
+  const [status, setStatus] = useState<ProtectionStatus | null>(null);
+  const [phase, setPhase] = useState<Phase>({ kind: 'status' });
+  const [password, setPassword] = useState('');
+  const pendingKeyId = useRef(randomKeyId());
+  const busy = useRef(false);
+  const [running, setRunning] = useState(false);
+  const mounted = useRef<AbortController | null>(null);
+  const ready = state.status === 'ready' && session !== null;
+
+  useEffect(() => {
+    if (!ready || phase.kind !== 'status') return undefined;
+    let active = true;
+    void readProtection({ runtime: session.runtime, api: keyApi }).then((next) => { if (active) setStatus(next); }, () => undefined);
+    return () => { active = false; };
+  }, [ready, session, phase.kind]);
+
+  const blocked = phase.kind !== 'status';
+  useEffect(() => { onDismissSafetyChange?.(blocked); }, [blocked, onDismissSafetyChange]);
+  useEffect(() => () => onDismissSafetyChange?.(false), [onDismissSafetyChange]);
+  useEffect(() => {
+    const controller = new AbortController();
+    mounted.current = controller;
+    return () => controller.abort();
+  }, []);
+
+  const finish = (key: Key, notice?: string) => {
+    key.fill(0);
+    setPassword('');
+    setPhase({ kind: 'status', notice });
+  };
+
+  const run = async (key: Key, registered: boolean) => {
+    if (busy.current) return;
+    busy.current = true;
+    setRunning(true);
+    try {
+      await runOnce(key, registered);
+    } finally {
+      busy.current = false;
+      setRunning(false);
+    }
+  };
+
+  const runOnce = async (key: Key, registered: boolean) => {
+    if (!session) return;
+    if (isSetupRunning(session.runtime)) {
+      setPhase({ kind: 'password', key, registered, error: t.failed });
+      return;
+    }
+    const verifier = await deriveRecoveryVerifier(key);
+    try {
+      if (!registered) {
+        await twoFactor.confirm((code) => replaceWithDeviceRecoveryKey({ password, code }, verifier));
+        onRecoveryKeyChanged?.();
+      }
+    } catch (error) {
+      if (isTwoFactorCancelled(error)) return;
+      const message = isWrongPassword(error) ? t.wrongPassword : isAfterRecovery(error) ? t.afterRecovery : t.failed;
+      setPhase({ kind: 'password', key, registered, error: message });
+      return;
+    }
+    setPassword('');
+    try {
+      await protectHistory({
+        runtime: session.runtime,
+        api: keyApi,
+        reauth: () => untilLeft(twoFactor.confirm((code) => reauthWithRecoveryKey(verifier, code)), mounted.current?.signal),
+      }, key, (step) => setPhase({ kind: 'working', key, step }), pendingKeyId.current);
+      setStatus('on');
+      finish(key, t.done);
+    } catch (error) {
+      setPhase({ kind: 'password', key, registered: true, error: error instanceof ReauthAfterRecovery ? t.afterRecovery : t.failed });
+    }
+  };
+
+  const statusText = !session ? t.statusStarting
+    : state.status === 'unavailable' ? t.statusUnavailable
+      : state.status === 'waiting' ? t.statusWaiting
+        : !ready || !status ? t.statusStarting
+          : status === 'on' ? t.statusOn : status === 'other-device' ? t.statusOtherDevice : t.statusOff;
+
+  const stepText = (step: SetupStep) => (step === 'cross-signing' ? t.stepCrossSigning : step === 'backup' ? t.stepBackup : t.stepSecretStorage);
+
+  return <div className="flex flex-col gap-3 px-4 py-3">
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+        {t.title}
+        {status === 'on' && <ShieldCheck className="h-4 w-4 text-primary" aria-label={t.summaryOn} />}
+      </div>
+      <p className="text-xs text-muted-foreground">{t.description}</p>
+    </div>
+
+    {phase.kind === 'status' && <>
+      <p role="status" className="text-sm text-subtle-foreground">{phase.notice ?? statusText}</p>
+      {ready && status && <Button className="h-11 self-start font-semibold" variant={status === 'on' ? 'outline' : 'default'}
+        onClick={() => setPhase({ kind: 'key', key: createRecoveryKey() })}>{status === 'off' ? t.turnOn : t.setUpAgain}</Button>}
+    </>}
+
+    {phase.kind === 'key' && <>
+      <p className="text-sm text-subtle-foreground">{t.keyIntro}</p>
+      <RecoveryKeyReceipt recoveryKey={formatRecoveryKey(phase.key)} username={username} required fileNote={t.fileNote}
+        onContinue={() => setPhase({ kind: 'password', key: phase.key, registered: false })} />
+    </>}
+
+    {phase.kind === 'password' && <form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void run(phase.key, phase.registered); }}>
+      <div className="flex flex-col gap-1">
+        <h3 className="text-sm font-medium text-foreground">{t.confirmTitle}</h3>
+        <p className="text-xs text-muted-foreground">{t.confirmDescription}</p>
+      </div>
+      {!phase.registered && <div className="flex flex-col gap-1.5">
+        <Label htmlFor="history-protection-password" className="text-[13px] font-medium text-subtle-foreground">{t.password}</Label>
+        <Input id="history-protection-password" type="password" autoComplete="current-password" className="h-11 border-input" required
+          value={password} onChange={(event) => setPassword(event.target.value)} />
+      </div>}
+      {phase.error && <p role="alert" className="text-sm text-destructive">{phase.error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button className="h-11 font-semibold" disabled={running || (!phase.registered && !password)}>{phase.registered ? t.tryAgain : t.confirm}</Button>
+        <Button type="button" variant="outline" className="h-11" disabled={running} onClick={() => finish(phase.key)}>{t.cancel}</Button>
+      </div>
+    </form>}
+
+    {phase.kind === 'working' && <p role="status" className="flex items-center gap-2 text-sm text-subtle-foreground">
+      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{stepText(phase.step)}
+    </p>}
+    {twoFactor.dialog}
+  </div>;
+};

@@ -58,6 +58,7 @@ export const recoveryUi = {
     keyTooManyAttempts: "Too many attempts. Please try again later.",
     keyWeakPassword: "Check your new password. It must contain at least 8 characters.",
     keyFailed: "Recovery failed. Check your username, recovery key and authentication code.",
+    keyInvalid: "Check the recovery key. It has 32 characters, or 52 if you made it for history protection.",
     keyIncomplete: "The server returned an incomplete response. Try signing in with your new password.",
     connectFailed: "Unable to connect. Please try again.",
     deviceTitle: "Approve on another device",

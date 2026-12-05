@@ -126,6 +126,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/session-limit/resolve": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+                /**
+                 * @description Proof that the request comes from the device the session is bound to: a compact JWS (`typ` `dpop+jwt`,
+                 *     `alg` `ES256`, the public P-256 key as `jwk` in the protected header) over `htm` (HTTP method), `htu`
+                 *     (absolute request URL without query and fragment), `iat` (Unix seconds) and `jti` (unique per proof).
+                 *     A session created with a proof is bound to its key; an unbound session is bound at its first refresh
+                 *     with a proof. Refreshing a bound session without a proof of its key ends the session (`401`). Bad
+                 *     proofs are answered `400` (`invalid_request`), an `iat` more than 5 minutes off with `401`
+                 *     (`device_proof_stale`); the session survives, and the client may retry with its clock corrected by the
+                 *     `Date` response header.
+                 */
+                "Device-Proof"?: components["parameters"]["DeviceProof"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign one session out and finish a sign-in that hit the session limit
+         * @description Takes the `pending_login` of a `409` `session_limit_reached` answer (single use) and the id of one of the listed
+         *     sessions. Signs that session out and finishes the sign-in with the same tokens, cookie and security events as
+         *     the original request would have given; the answer is always a `TokenResponse`, also for a QR sign-in (no
+         *     `status` field). Send it from the same client, with the same device key, as the sign-in.
+         *     If the limit is still reached afterwards (the user was more than one session over the limit, or the chosen
+         *     session was already gone), the chosen session stays signed out and the answer is `409` `session_limit_reached`
+         *     again with a new `pending_login`, the original deadline and the remaining sessions: pick another one.
+         *     An unknown, used or expired `pending_login` answers `401` `unauthenticated`: sign in again.
+         */
+        post: operations["resolveSessionLimit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/refresh": {
         parameters: {
             query?: never;
@@ -232,7 +275,11 @@ export interface paths {
         /** Get recovery-key status without revealing its hash */
         get: operations["getRecoveryKey"];
         put?: never;
-        /** Create or regenerate a recovery key after password and second-factor confirmation */
+        /**
+         * Create or regenerate a recovery key after password and second-factor confirmation
+         * @description Success also opens the calling session's E2EE re-auth grant for 300 seconds, exactly like `POST /e2ee/reauth`,
+         *     so a setup flow can write protected `e2ee` keys next without sending the same two-factor code again.
+         */
         post: operations["replaceRecoveryKey"];
         delete?: never;
         options?: never;
@@ -4868,7 +4915,9 @@ export interface paths {
          *     client address). While the request is open the answer is `pending` or `scanned`. The first poll after
          *     approval signs the device in exactly like a successful `POST /auth/login`: it sets the refresh cookie and
          *     returns `status: approved` with the token fields. Later polls, unknown requests, a wrong `poll_token` and
-         *     expired requests all answer `expired`.
+         *     expired requests all answer `expired`. Like a login, the approved poll can answer `409`
+         *     `session_limit_reached`; stop polling then and resolve it. It does so once per request; later polls answer
+         *     `expired`. Its `expires_in` never runs past the QR request's own expiry.
          */
         post: operations["pollQrLogin"];
         delete?: never;
@@ -5511,10 +5560,558 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/e2ee/reauth": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm the account once for the protected writes of one setup or reset
+         * @description Checks the password, or the verifier of a recovery key made on the device, plus the two-factor code (or a backup
+         *     code) when two-factor is on. On success this session may send the protected E2EE writes (replacing cross-signing
+         *     keys, changing secret storage, creating, replacing or deleting a backup version, changing its `auth_data`) without
+         *     `auth` for `expires_in` seconds. The grant belongs to this session only and ends with it; it is not extended by
+         *     use. A successful `auth` in one of those writes opens the same grant. Not allowed for 24 hours after an account
+         *     recovery (`409` `conflict`).
+         */
+        post: operations["reauthenticateE2EE"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/e2ee/keys/upload": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish the keys of the caller's crypto device
+         * @description Matrix `POST /keys/upload` shape (see `docs/e2ee-keys.md`). The crypto device is the caller's session: `device_id`
+         *     is the session ID and `user_id` is `@<user id>:<server name>`. `device_keys` must be signed by the device's own
+         *     ed25519 key and cannot change once stored. One-time and fallback keys use the algorithm `signed_curve25519`
+         *     only. Stores at most 100 one-time keys and one fallback key per device.
+         */
+        post: operations["uploadE2EEKeys"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/e2ee/keys/query": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Device and cross-signing keys of users
+         * @description Matrix `POST /keys/query` shape. Only the caller's own keys and those of people who share a direct chat with the
+         *     caller (message requests included) are returned; blocks in either direction hide them. Anyone else looks like a
+         *     user without keys. `user_signing_keys` holds only the caller's own key. No device names or other session details.
+         */
+        post: operations["queryE2EEKeys"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/e2ee/keys/claim": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take one-time keys of other devices to start sessions with them
+         * @description Matrix `POST /keys/claim` shape. The same reach rule as `queryE2EEKeys`. Each claim removes one one-time key;
+         *     when none is left the device's fallback key is returned. The device that lost a key gets `e2ee_sync`.
+         */
+        post: operations["claimE2EEKeys"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/e2ee/keys/device-signing/upload": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish the caller's cross-signing keys
+         * @description Matrix `POST /keys/device-signing/upload` shape. The first upload needs only the session. Replacing a key that
+         *     exists needs `auth` (password, plus the two-factor code when two-factor is on); without it the answer is `403`
+         *     `reauth_required`. A new master key needs new self-signing and user-signing keys in the same request.
+         */
+        post: operations["uploadE2EESigningKeys"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/e2ee/keys/signatures/upload": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish signatures of devices and master keys
+         * @description Matrix `POST /keys/signatures/upload` shape: the caller's self-signing key over its own devices, a device of the
+         *     caller over its own master key, or the caller's user-signing key over the master key of someone they reach.
+         *     Signatures over other users' keys are only shown to the signer. Rejected entries are listed in `failures`.
+         */
+        post: operations["uploadE2EESignatures"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/e2ee/to-device/{event_type}/{txn_id}": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                event_type: string;
+                /** @description Chosen by the client; the same ID from the same session is stored once. */
+                txn_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Send messages to single devices
+         * @description Matrix `PUT /sendToDevice` shape. Event types start with `m.`, `org.matrix.` or `io.messenger.`. The reach rule
+         *     of `queryE2EEKeys` applies; messages to anyone else are dropped without an error. `*` means every device of
+         *     that user. Each inbox holds at most 1,000 messages or 8 MiB, and at most 200 of them from one other user;
+         *     messages over these limits are dropped. Every device that received something gets `e2ee_sync`.
+         */
+        put: operations["sendE2EEToDevice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/e2ee/sync": {
+        parameters: {
+            query?: {
+                /** @description `next_batch` of the previous answer. Passing it confirms every to-device message up to it, which the server then deletes. */
+                since?: string;
+            };
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * New to-device messages, device-list changes and key counts of the caller's device
+         * @description Replaces the parts of Matrix `/sync` the crypto library needs. Without `since`, `device_lists.changed` is
+         *     empty. Up to 100 messages per answer; call again with `next_batch` while messages keep coming.
+         */
+        get: operations["syncE2EE"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/e2ee/account-data/{type}": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                /** @description `m.secret_storage.default_key`, `m.secret_storage.key.<id>`, `m.cross_signing.master`, `m.cross_signing.self_signing`, `m.cross_signing.user_signing` or `m.megolm_backup.v1`. */
+                type: string;
+            };
+            cookie?: never;
+        };
+        /** An encrypted secret-storage entry of the caller */
+        get: operations["getE2EEAccountData"];
+        /**
+         * Store an encrypted secret-storage entry
+         * @description The first write needs only the session. Changing a stored entry needs `auth`, else `403` `reauth_required`.
+         *     At most 64 KiB per entry, 32 entries and 256 KiB per user (`409` `limit_reached`).
+         */
+        put: operations["putE2EEAccountData"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/e2ee/room-keys/version": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's current key backup */
+        get: operations["getCurrentE2EEBackup"];
+        put?: never;
+        /**
+         * Start a new key backup
+         * @description Matrix `POST /room_keys/version` shape. When a backup exists it is replaced and its keys deleted, which needs
+         *     `auth`, else `403` `reauth_required`.
+         */
+        post: operations["createE2EEBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/e2ee/room-keys/version/{version}": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                version: components["parameters"]["E2EEBackupVersionPath"];
+            };
+            cookie?: never;
+        };
+        /** One key backup version of the caller */
+        get: operations["getE2EEBackup"];
+        /**
+         * Change the signatures in a backup's auth data
+         * @description The algorithm and `auth_data.public_key` cannot change. Any other change to `auth_data` needs `auth`, else `403`
+         *     `reauth_required`; sending the stored `auth_data` again needs nothing.
+         */
+        put: operations["updateE2EEBackup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/e2ee/room-keys/version/{version}/delete": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                version: components["parameters"]["E2EEBackupVersionPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete a key backup and its keys
+         * @description Always needs `auth`, else `403` `reauth_required`. A POST, because the body carries `auth`.
+         */
+        post: operations["deleteE2EEBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/e2ee/room-keys/keys": {
+        parameters: {
+            query: {
+                version: string;
+            };
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Keys of a backup version, one page at a time
+         * @description Matrix `GET /room_keys/keys` shape, paged: at most `limit` keys (default and maximum 1,000) in room and
+         *     session order. When more keys follow, `next_batch` is set; send it back as `from` for the next page.
+         */
+        get: operations["getE2EEBackupKeys"];
+        /**
+         * Add encrypted room keys to the current backup
+         * @description Matrix `PUT /room_keys/keys` shape. A stored key is only replaced by a better one (verified, earlier first
+         *     index, fewer forwards). `409` when `version` is not the current backup. At most 1,000 keys per request and
+         *     100,000 keys or 128 MiB per backup (`limit_reached`).
+         */
+        put: operations["putE2EEBackupKeys"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description A JSON object in Matrix format, passed through as is. */
+        E2EEObject: {
+            [key: string]: unknown;
+        };
+        E2EEEmpty: Record<string, never>;
+        /**
+         * @description Confirms a protected change with the account password or with the verifier of a recovery key made on the device
+         *     (one of the two), plus the two-factor code (or a backup code) when two-factor is on. Without `auth`, a write
+         *     succeeds only while this session holds a grant from `POST /e2ee/reauth`.
+         */
+        E2EEReauth: {
+            password?: string;
+            recovery_verifier?: components["schemas"]["RecoveryVerifier"];
+            code?: string;
+        };
+        E2EEReauthGrant: {
+            /** @description Seconds the grant lasts */
+            expires_in: number;
+        };
+        E2EEKeysUploadRequest: {
+            device_keys?: components["schemas"]["E2EEObject"];
+            one_time_keys?: {
+                [key: string]: components["schemas"]["E2EEObject"];
+            };
+            fallback_keys?: {
+                [key: string]: components["schemas"]["E2EEObject"];
+            };
+        };
+        E2EEKeyCounts: {
+            [key: string]: number;
+        };
+        E2EEKeysUploadResponse: {
+            one_time_key_counts: components["schemas"]["E2EEKeyCounts"];
+        };
+        E2EEKeysQueryRequest: {
+            /** @description Matrix user IDs, each with the device IDs wanted (empty for all). */
+            device_keys: {
+                [key: string]: string[];
+            };
+            timeout?: number;
+        };
+        E2EEKeysQueryResponse: {
+            device_keys: {
+                [key: string]: {
+                    [key: string]: components["schemas"]["E2EEObject"];
+                };
+            };
+            master_keys: {
+                [key: string]: components["schemas"]["E2EEObject"];
+            };
+            self_signing_keys: {
+                [key: string]: components["schemas"]["E2EEObject"];
+            };
+            user_signing_keys: {
+                [key: string]: components["schemas"]["E2EEObject"];
+            };
+            failures: components["schemas"]["E2EEObject"];
+        };
+        E2EEKeysClaimRequest: {
+            /** @description Matrix user ID → device ID → key algorithm (usually `signed_curve25519`). */
+            one_time_keys: {
+                [key: string]: {
+                    [key: string]: string;
+                };
+            };
+            timeout?: number;
+        };
+        E2EEKeysClaimResponse: {
+            one_time_keys: {
+                [key: string]: {
+                    [key: string]: {
+                        [key: string]: components["schemas"]["E2EEObject"];
+                    };
+                };
+            };
+            failures: components["schemas"]["E2EEObject"];
+        };
+        E2EESigningKeysRequest: {
+            master_key?: components["schemas"]["E2EEObject"];
+            self_signing_key?: components["schemas"]["E2EEObject"];
+            user_signing_key?: components["schemas"]["E2EEObject"];
+            auth?: components["schemas"]["E2EEReauth"];
+        };
+        /** @description Matrix user ID → key ID (device ID or master public key) → the signed key object. */
+        E2EESignaturesUploadRequest: {
+            [key: string]: {
+                [key: string]: components["schemas"]["E2EEObject"];
+            };
+        };
+        E2EESignaturesUploadResponse: {
+            failures: {
+                [key: string]: {
+                    [key: string]: {
+                        errcode: string;
+                        error: string;
+                    };
+                };
+            };
+        };
+        E2EEToDeviceRequest: {
+            /** @description Matrix user ID → device ID or `*` → message content (at most 64 KiB each, 1,000 per request). */
+            messages: {
+                [key: string]: {
+                    [key: string]: components["schemas"]["E2EEObject"];
+                };
+            };
+        };
+        E2EEToDeviceEvent: {
+            /** @description Matrix user ID of the sender */
+            sender: string;
+            type: string;
+            content: components["schemas"]["E2EEObject"];
+        };
+        E2EESyncResponse: {
+            next_batch: string;
+            to_device: {
+                events: components["schemas"]["E2EEToDeviceEvent"][];
+                /** @description More events are waiting: sync again with `next_batch` right away. */
+                more: boolean;
+            };
+            device_lists: {
+                changed: string[];
+                left: string[];
+            };
+            device_one_time_keys_count: components["schemas"]["E2EEKeyCounts"];
+            device_unused_fallback_key_types: string[];
+            /** @description The caller as a Matrix user ID: `@<user id>:<server name>`. */
+            user_id: string;
+            /** @description The caller's session ID. */
+            device_id: string;
+        };
+        E2EEAccountDataRequest: {
+            content: components["schemas"]["E2EEObject"];
+            auth?: components["schemas"]["E2EEReauth"];
+        };
+        E2EEBackupVersionRequest: {
+            algorithm: string;
+            auth_data: components["schemas"]["E2EEObject"];
+            version?: string;
+            auth?: components["schemas"]["E2EEReauth"];
+        };
+        E2EEBackupVersionCreated: {
+            version: string;
+        };
+        E2EEBackupVersion: {
+            algorithm: string;
+            auth_data: components["schemas"]["E2EEObject"];
+            count: number;
+            etag: string;
+            version: string;
+        };
+        E2EEBackupDeleteRequest: {
+            auth?: components["schemas"]["E2EEReauth"];
+        };
+        E2EEKeyBackupData: {
+            first_message_index: number;
+            forwarded_count: number;
+            is_verified: boolean;
+            session_data: components["schemas"]["E2EEObject"];
+        };
+        E2EEBackupKeys: {
+            rooms: {
+                [key: string]: {
+                    sessions: {
+                        [key: string]: components["schemas"]["E2EEKeyBackupData"];
+                    };
+                };
+            };
+            /** @description Set when more keys follow; send it as `from` for the next page. Ignored on upload. */
+            next_batch?: string;
+        };
+        E2EEBackupKeysResult: {
+            count: number;
+            etag: string;
+        };
         NotificationPreferences: {
             enabled: boolean;
             sound: boolean;
@@ -5585,7 +6182,7 @@ export interface components {
          *     codes must be treated like `internal_error`.
          * @enum {string}
          */
-        ErrorCode: "invalid_request" | "validation_failed" | "unauthenticated" | "invalid_credentials" | "two_factor_required" | "invalid_two_factor_code" | "token_expired" | "forbidden" | "not_found" | "conflict" | "already_exists" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "client_outdated" | "device_proof_stale" | "invalid_client_version" | "blocked_by_user" | "approval_required" | "user_verification_required" | "session_too_new" | "calls_unavailable" | "calls_not_allowed" | "call_identity_required" | "call_full" | "call_ended" | "already_in_call" | "stale_epoch" | "limit_reached" | "account_restricted" | "poll_closed" | "quiz_answered" | "internal_error";
+        ErrorCode: "invalid_request" | "validation_failed" | "unauthenticated" | "invalid_credentials" | "two_factor_required" | "invalid_two_factor_code" | "token_expired" | "forbidden" | "not_found" | "conflict" | "already_exists" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "client_outdated" | "device_proof_stale" | "invalid_client_version" | "blocked_by_user" | "approval_required" | "user_verification_required" | "session_too_new" | "calls_unavailable" | "calls_not_allowed" | "call_identity_required" | "call_full" | "call_ended" | "already_in_call" | "stale_epoch" | "limit_reached" | "reauth_required" | "session_limit_reached" | "account_restricted" | "poll_closed" | "quiz_answered" | "internal_error";
         /** @description RFC 9457 problem details. `426 Upgrade Required` (`client_outdated`) uses the same format. */
         Problem: {
             /**
@@ -5678,6 +6275,8 @@ export interface components {
              *     `false` is refused with `422` and the field `age_confirmed`.
              */
             age_confirmed?: boolean;
+            /** @description Sets a recovery key made on the device instead of a server-made one; the response then has no `recovery_key`. */
+            recovery_verifier?: components["schemas"]["RecoveryVerifier"];
         };
         LoginRequest: {
             username: components["schemas"]["Username"];
@@ -5695,21 +6294,44 @@ export interface components {
             /** @description Seconds until the access token expires */
             expires_in: number;
         };
+        /**
+         * @description Login verifier of a recovery key made on the device: 32 bytes in unpadded base64url. The client derives it from
+         *     the key with HKDF-SHA-256 (`docs/e2ee-keys.md`); the key itself never reaches the server. The server keeps only
+         *     a keyed hash.
+         */
+        RecoveryVerifier: string;
+        /**
+         * @description `server` for a key the server made and showed once, `device` for a key made on the device.
+         * @enum {string}
+         */
+        RecoveryKeyKind: "server" | "device";
+        /**
+         * @description Proves the current recovery key with `recovery_key` (a server-made key as shown) or `recovery_verifier` (derived
+         *     from a key made on the device). Exactly one of the two.
+         */
         RecoverWithKeyRequest: {
             username: string;
-            recovery_key: string;
+            recovery_key?: string;
+            recovery_verifier?: components["schemas"]["RecoveryVerifier"];
             new_password: string;
             code?: string;
+            /** @description The replacement key, made on the device; the response then has no `recovery_key`. */
+            new_recovery_verifier?: components["schemas"]["RecoveryVerifier"];
         };
         ReplaceRecoveryKeyRequest: {
             password: string;
             code?: string;
+            /** @description Sets a recovery key made on the device instead of a server-made one; the response then has no `recovery_key`. */
+            recovery_verifier?: components["schemas"]["RecoveryVerifier"];
         };
+        /** @description `recovery_key` is missing when the request set a key made on the device. */
         RecoveryKeyResult: {
-            recovery_key: string;
+            recovery_key?: string;
         };
         RecoveryKeyStatus: {
             exists: boolean;
+            /** @description `null` without a key. */
+            kind: components["schemas"]["RecoveryKeyKind"] | null;
             /** Format: date-time */
             created_at: string | null;
             /** Format: date-time */
@@ -5775,6 +6397,19 @@ export interface components {
         };
         UpdateSecuritySettingsRequest: {
             session_duration_days: number;
+        };
+        SessionLimitProblem: components["schemas"]["Problem"] & {
+            /** @description Single use; bound to this sign-in attempt and its device key. Only good for the resolve call. */
+            pending_login: string;
+            /** @description Seconds until `pending_login` expires */
+            expires_in: number;
+            /** @description The user's active sessions, most recently used first. `is_current` is always false. */
+            sessions: components["schemas"]["Session"][];
+        };
+        SessionLimitResolveRequest: {
+            pending_login: string;
+            /** Format: uuid */
+            revoke_session_id: string;
         };
         Session: {
             /** Format: uuid */
@@ -7531,6 +8166,8 @@ export interface components {
         };
         DeviceRecoveryComplete: {
             new_password: string;
+            /** @description Sets a recovery key made on the device instead of a server-made one; the response then has no `recovery_key`. */
+            recovery_verifier?: components["schemas"]["RecoveryVerifier"];
         };
         /**
          * @description `pending` until a signed-in device opens the request, `scanned` once it did, then `approved` or `denied`.
@@ -7640,6 +8277,8 @@ export interface components {
             token: string;
             new_password: string;
             code?: string;
+            /** @description Sets a recovery key made on the device instead of a server-made one; the response then has no `recovery_key`. */
+            recovery_verifier?: components["schemas"]["RecoveryVerifier"];
         };
         EmailResetAccepted: {
             message: string;
@@ -7855,6 +8494,19 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /**
+         * @description Every factor passed, but the user already has as many active sessions as the server allows
+         *     (`AUTH_MAX_SESSIONS`). No session was created. Show `sessions` and let the user sign one out with
+         *     `POST /auth/session-limit/resolve` before `expires_in` runs out.
+         */
+        SessionLimitReached: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["SessionLimitProblem"];
+            };
+        };
         /** @description Upload exceeds the size limit */
         PayloadTooLarge: {
             headers: {
@@ -7910,6 +8562,7 @@ export interface components {
         };
     };
     parameters: {
+        E2EEBackupVersionPath: string;
         ConnectionProviderPath: components["schemas"]["ConnectionProvider"];
         /** @description ID of a QR sign-in request, from the QR code link `/qr/<request_id>`. */
         QrLoginRequestId: string;
@@ -8072,6 +8725,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["SessionLimitReached"];
             426: components["responses"]["ClientOutdated"];
             429: components["responses"]["TooManyRequests"];
         };
@@ -8117,6 +8771,53 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["SessionLimitReached"];
+            426: components["responses"]["ClientOutdated"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    resolveSessionLimit: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+                /**
+                 * @description Proof that the request comes from the device the session is bound to: a compact JWS (`typ` `dpop+jwt`,
+                 *     `alg` `ES256`, the public P-256 key as `jwk` in the protected header) over `htm` (HTTP method), `htu`
+                 *     (absolute request URL without query and fragment), `iat` (Unix seconds) and `jti` (unique per proof).
+                 *     A session created with a proof is bound to its key; an unbound session is bound at its first refresh
+                 *     with a proof. Refreshing a bound session without a proof of its key ends the session (`401`). Bad
+                 *     proofs are answered `400` (`invalid_request`), an `iat` more than 5 minutes off with `401`
+                 *     (`device_proof_stale`); the session survives, and the client may retry with its clock corrected by the
+                 *     `Date` response header.
+                 */
+                "Device-Proof"?: components["parameters"]["DeviceProof"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionLimitResolveRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed in */
+            200: {
+                headers: {
+                    "Set-Cookie": components["headers"]["RefreshCookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["SessionLimitReached"];
             426: components["responses"]["ClientOutdated"];
             429: components["responses"]["TooManyRequests"];
         };
@@ -15530,6 +16231,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            409: components["responses"]["SessionLimitReached"];
             426: components["responses"]["ClientOutdated"];
             429: components["responses"]["TooManyRequests"];
         };
@@ -16328,13 +17030,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Conflict */
+            /** @description Conflict, or the session limit (`session_limit_reached`, see `SessionLimitReached`) */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["SessionLimitProblem"] | components["schemas"]["Problem"];
                 };
             };
             /** @description Invalid input */
@@ -17480,6 +18182,576 @@ export interface operations {
             426: components["responses"]["ClientOutdated"];
             429: components["responses"]["TooManyRequests"];
             503: components["responses"]["CallsUnavailable"];
+        };
+    };
+    reauthenticateE2EE: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["E2EEReauth"];
+            };
+        };
+        responses: {
+            /** @description Grant opened */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["E2EEReauthGrant"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            426: components["responses"]["ClientOutdated"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    uploadE2EEKeys: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["E2EEKeysUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description One-time keys stored for this device, by algorithm */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["E2EEKeysUploadResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            426: components["responses"]["ClientOutdated"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    queryE2EEKeys: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["E2EEKeysQueryRequest"];
+            };
+        };
+        responses: {
+            /** @description Keys */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["E2EEKeysQueryResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            426: components["responses"]["ClientOutdated"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    claimE2EEKeys: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["E2EEKeysClaimRequest"];
+            };
+        };
+        responses: {
+            /** @description Claimed keys */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["E2EEKeysClaimResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            426: components["responses"]["ClientOutdated"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    uploadE2EESigningKeys: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["E2EESigningKeysRequest"];
+            };
+        };
+        responses: {
+            /** @description Stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["E2EEEmpty"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            426: components["responses"]["ClientOutdated"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    uploadE2EESignatures: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["E2EESignaturesUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["E2EESignaturesUploadResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            426: components["responses"]["ClientOutdated"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    sendE2EEToDevice: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                event_type: string;
+                /** @description Chosen by the client; the same ID from the same session is stored once. */
+                txn_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["E2EEToDeviceRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["E2EEEmpty"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            426: components["responses"]["ClientOutdated"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    syncE2EE: {
+        parameters: {
+            query?: {
+                /** @description `next_batch` of the previous answer. Passing it confirms every to-device message up to it, which the server then deletes. */
+                since?: string;
+            };
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["E2EESyncResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            426: components["responses"]["ClientOutdated"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getE2EEAccountData: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                /** @description `m.secret_storage.default_key`, `m.secret_storage.key.<id>`, `m.cross_signing.master`, `m.cross_signing.self_signing`, `m.cross_signing.user_signing` or `m.megolm_backup.v1`. */
+                type: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored content */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["E2EEObject"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["ClientOutdated"];
+        };
+    };
+    putE2EEAccountData: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                /** @description `m.secret_storage.default_key`, `m.secret_storage.key.<id>`, `m.cross_signing.master`, `m.cross_signing.self_signing`, `m.cross_signing.user_signing` or `m.megolm_backup.v1`. */
+                type: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["E2EEAccountDataRequest"];
+            };
+        };
+        responses: {
+            /** @description Stored */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            426: components["responses"]["ClientOutdated"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getCurrentE2EEBackup: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Backup version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["E2EEBackupVersion"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["ClientOutdated"];
+        };
+    };
+    createE2EEBackup: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["E2EEBackupVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["E2EEBackupVersionCreated"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            426: components["responses"]["ClientOutdated"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getE2EEBackup: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                version: components["parameters"]["E2EEBackupVersionPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Backup version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["E2EEBackupVersion"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["ClientOutdated"];
+        };
+    };
+    updateE2EEBackup: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                version: components["parameters"]["E2EEBackupVersionPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["E2EEBackupVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["E2EEEmpty"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["ClientOutdated"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    deleteE2EEBackup: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                version: components["parameters"]["E2EEBackupVersionPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["E2EEBackupDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["ClientOutdated"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getE2EEBackupKeys: {
+        parameters: {
+            query: {
+                version: string;
+                from?: string;
+                limit?: number;
+            };
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Keys */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["E2EEBackupKeys"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["ClientOutdated"];
+        };
+    };
+    putE2EEBackupKeys: {
+        parameters: {
+            query: {
+                version: string;
+            };
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["E2EEBackupKeys"];
+            };
+        };
+        responses: {
+            /** @description Stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["E2EEBackupKeysResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            426: components["responses"]["ClientOutdated"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
 }

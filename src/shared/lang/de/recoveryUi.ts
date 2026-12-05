@@ -58,6 +58,7 @@ export const recoveryUi = {
     keyTooManyAttempts: "Zu viele Versuche. Bitte versuch es später noch einmal.",
     keyWeakPassword: "Prüfe dein neues Passwort. Es muss mindestens 8 Zeichen enthalten.",
     keyFailed: "Wiederherstellung fehlgeschlagen. Prüfe Benutzernamen, Wiederherstellungsschlüssel und Authentifizierungscode.",
+    keyInvalid: "Prüfe den Wiederherstellungsschlüssel. Er hat 32 Zeichen, oder 52, wenn du ihn für den Verlaufsschutz erstellt hast.",
     keyIncomplete: "Der Server hat eine unvollständige Antwort gesendet. Versuch, dich mit deinem neuen Passwort anzumelden.",
     connectFailed: "Verbindung nicht möglich. Bitte versuch es noch einmal.",
     deviceTitle: "Auf einem anderen Gerät bestätigen",

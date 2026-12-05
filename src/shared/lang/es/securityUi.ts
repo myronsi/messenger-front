@@ -99,6 +99,7 @@ export const securityUi = {
     keySavingUnconfirmed: "Hay una clave de recuperación. Este navegador no puede confirmar que guardaste una copia.",
     keyCreatedOn: "Creada el {date}.",
     keyReplaceHint: "Si creas una nueva, la anterior deja de funcionar.",
+    keyDeviceManaged: "Esta clave también desbloquea tu historial de mensajes protegido. Para cambiarla, usa Protección del historial → Configurar de nuevo en este dispositivo.",
     keyMissing: "Crea una clave de recuperación para poder restablecer una contraseña olvidada. Guárdala en un lugar seguro.",
     keyLoading: "Cargando ajustes de recuperación…",
     keyLoadFailed: "No se pudieron cargar los ajustes de la clave de recuperación.",

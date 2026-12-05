@@ -8,6 +8,8 @@ import { ProgressRing } from '@/shared/ui/ProgressRing';
 import { finishQrSignIn } from '../api/qrLoginApi';
 import type { QrLoginApproved } from '../model/qrLoginTypes';
 import { useQrLoginPoll, type QrSignInStatus } from '../model/useQrLoginPoll';
+import { useSessionLimit } from '../model/useSessionLimit';
+import type { SessionLimit } from '@/shared/api/sessionLimit';
 
 const dotClass: Partial<Record<QrSignInStatus, string>> = {
   pending: 'bg-warning motion-safe:animate-pulse',
@@ -22,11 +24,16 @@ const dotClass: Partial<Record<QrSignInStatus, string>> = {
 export const QrSignIn = ({ onSignedIn, onBack }: { onSignedIn: (username: string) => void; onBack: () => void }) => {
   const t = useLanguage().translations.qrLogin;
   const [finishFailed, setFinishFailed] = useState(false);
-  const finish = useCallback((result: QrLoginApproved) => {
+  const sessionLimit = useSessionLimit();
+  const askSessionLimit = sessionLimit.ask;
+  const finish = useCallback((result: Pick<QrLoginApproved, 'access_token'>) => {
     setFinishFailed(false);
     void finishQrSignIn(result).then(onSignedIn).catch(() => setFinishFailed(true));
   }, [onSignedIn]);
-  const { request, status, seconds, totalSeconds, connectionError, refresh } = useQrLoginPoll(finish);
+  const onSessionLimit = useCallback((limit: SessionLimit) => {
+    void askSessionLimit(limit).then(finish, () => setFinishFailed(true));
+  }, [askSessionLimit, finish]);
+  const { request, status, seconds, totalSeconds, connectionError, refresh } = useQrLoginPoll(finish, onSessionLimit);
   const ended = status === 'denied' || status === 'expired' || status === 'failed' || status === 'rateLimited' || finishFailed;
   const live = status === 'pending' || status === 'scanned';
   const time = formatCountdown(seconds);
@@ -56,5 +63,6 @@ export const QrSignIn = ({ onSignedIn, onBack }: { onSignedIn: (username: string
       {ended && <Button className="h-11 w-full font-semibold" onClick={() => { setFinishFailed(false); refresh(); }}>{t.newCode}</Button>}
       <Button variant="link" className="h-11" onClick={onBack}>{t.backToSignIn}</Button>
     </div>
+    {sessionLimit.dialog}
   </div>;
 };

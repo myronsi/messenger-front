@@ -3,6 +3,7 @@ import { apiClient, publicApiClient } from './client';
 import { setAccessToken } from '@/shared/auth/session';
 import type { components } from './generated/schema';
 import { ApiProblem } from './problem';
+import { readSessionLimit, SessionLimitReached } from './sessionLimit';
 
 export const registerPasskey = async (body: components['schemas']['PasskeyRegistration']) => {
   const options = await apiClient.POST('/auth/passkeys/register/options', { body });
@@ -40,9 +41,15 @@ export const signInWithPasskey = async (username = '', autofill = false, signal?
     if (signal?.aborted) throw failure;
     throw new PasskeyVerifyError();
   });
+  const limit = result.response.status === 409 ? readSessionLimit(result.error) : null;
+  if (limit) throw new SessionLimitReached(limit);
   if (result.error || !result.data?.access_token) throw new PasskeyVerifyError();
   if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
-  setAccessToken(result.data.access_token);
+  return completeSignIn(result.data.access_token);
+};
+
+export const completeSignIn = async (accessToken: string) => {
+  setAccessToken(accessToken);
   const me = await apiClient.GET('/me');
   if (!me.data) throw new Error('Signed in. Please reload to open your account.');
   return me.data.username;
