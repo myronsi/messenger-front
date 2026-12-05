@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { videoContent, voiceContent } from '@/shared/e2eeMedia/content';
+import type { UploadedParts } from './encryptedItem';
 
 const authFetch = vi.fn();
 const uploadCiphertext = vi.fn();
@@ -33,7 +34,7 @@ describe('encrypted voice and video send', () => {
 
   it('sends a recorded voice message as declared voice with the measured duration and waveform inside the envelope', async () => {
     const { createEncryptedUpload } = await import('./encryptedUpload');
-    prepareAv.mockResolvedValue({ kind: 'voice', content: (source: Parameters<typeof voiceContent>[0]) => voiceContent({ ...source, duration: 2345, waveform }) });
+    prepareAv.mockResolvedValue({ kind: 'voice', parts: [], content: (source: Parameters<typeof voiceContent>[0]) => voiceContent({ ...source, duration: 2345, waveform }) });
     encryptMedia.mockResolvedValue({ ciphertext: new Blob(['cipher']), info: info('v'.repeat(43)) });
     uploadCiphertext.mockResolvedValue({ id: 'att-voice' });
     encryptText.mockResolvedValue(envelope);
@@ -57,9 +58,9 @@ describe('encrypted voice and video send', () => {
     const { createEncryptedUpload } = await import('./encryptedUpload');
     const poster = new Blob([new Uint8Array(900)], { type: 'image/webp' });
     prepareAv.mockResolvedValue({
-      kind: 'video', poster: { blob: poster, w: 480, h: 270 },
-      content: (source: Parameters<typeof videoContent>[0], caption: string, thumbnail?: Parameters<typeof videoContent>[0]['thumbnail']) => videoContent({
-        ...source, w: 1280, h: 720, duration: 12300, thumbhash: 'HASH', ...(thumbnail ? { thumbnail } : {}),
+      kind: 'video', parts: [{ part: 'thumbnail', blob: poster, w: 480, h: 270 }],
+      content: (source: Parameters<typeof videoContent>[0], caption: string, parts: UploadedParts) => videoContent({
+        ...source, w: 1280, h: 720, duration: 12300, thumbhash: 'HASH', ...(parts.thumbnail ? { thumbnail: parts.thumbnail } : {}),
       }, caption),
     });
     encryptMedia
@@ -91,7 +92,7 @@ describe('encrypted voice and video send', () => {
 
   it('refuses a video over the video limit before encrypting it', async () => {
     const { createEncryptedUpload } = await import('./encryptedUpload');
-    prepareAv.mockResolvedValue({ kind: 'video', content: vi.fn() });
+    prepareAv.mockResolvedValue({ kind: 'video', parts: [], content: vi.fn() });
     const clip = new File(['x'], 'clip.mp4', { type: 'video/mp4' });
     Object.defineProperty(clip, 'size', { value: 100 * 1024 * 1024 + 1 });
 

@@ -4,6 +4,7 @@ import { LockKeyhole } from 'lucide-react';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { genericFileType, type FileTypeConfig } from '@/shared/contexts/fileTypesConfig';
 import { saveDecryptedFile } from '@/shared/e2eeMedia/decryptedMedia';
+import type { MediaContent } from '@/shared/e2eeMedia/content';
 import { DamagedFile } from '@/shared/e2eeMedia/encryptedFile';
 import { mediaItems, shownAsFile, type DeclaredAttachment } from '@/shared/e2eeMedia/parseContent';
 import { resolveMediaUrl } from '@/shared/lib/resolveMediaUrl';
@@ -39,30 +40,33 @@ export const EncryptedFiles: React.FC<EncryptedFilesProps> = ({ message, content
   }
   const describe = (error: unknown) => (error instanceof DamagedFile ? translations.encryptedFileDamaged : translations.encryptedFileFailed);
   const caption = parsed.body.trim();
-  return (
-    <>
-      {mediaItems(parsed).map((item) => {
-        const declared = attachments.find((attachment) => attachment.id === item.file.url)?.kind;
-        const shown = shownAsFile(item, declared);
+  const renderItem = (item: MediaContent) => {
+    const declared = attachments.find((attachment) => attachment.id === item.file.url)?.kind;
+    const shown = shownAsFile(item, declared);
+    const url = urlOf(attachments, item.file.url);
+    switch (shown.msgtype) {
+      case 'm.audio':
+        return (
+          <div key={item.file.url} data-testid="encrypted-audio">
+            <EncryptedAudio messageId={message.id} item={shown} url={url} isMine={isMine} onPlay={(startAt) => onPlayAudio?.(message.id, startAt)} />
+          </div>
+        );
+      case 'm.video':
+        return <EncryptedVideo key={item.file.url} item={shown} url={url} attachments={attachments} />;
+      default: {
         const name = shown.info['io.messenger.filename'] || translations.genericFile;
-        const url = urlOf(attachments, item.file.url);
-        if (shown.msgtype === 'm.audio') {
-          return (
-            <div key={item.file.url} data-testid="encrypted-audio">
-              <EncryptedAudio messageId={message.id} item={shown} url={url} isMine={isMine} onPlay={(startAt) => onPlayAudio?.(message.id, startAt)} />
-            </div>
-          );
-        }
-        if (shown.msgtype === 'm.video') {
-          return <EncryptedVideo key={item.file.url} item={shown} url={url} attachments={attachments} />;
-        }
         return (
           <div key={item.file.url} data-testid="encrypted-file">
             <FileMessage config={getFileTypeConfig(name) ?? genericFileType(translations.genericFile)} fileName={name} fileUrl={url} isMobile={isMobile}
               fileSize={shown.info.size} describeFailure={describe} onDownload={(signal) => saveDecryptedFile(url, item.file, name, signal)} />
           </div>
         );
-      })}
+      }
+    }
+  };
+  return (
+    <>
+      {mediaItems(parsed).map((item) => renderItem(item))}
       {caption && (
         <div data-testid="message-caption" className="mt-2 whitespace-pre-wrap text-sm leading-snug">
           <LinkedMessageText text={caption} mentionsAll={message.mentions_all} />

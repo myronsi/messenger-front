@@ -1,10 +1,9 @@
-import type { EncryptedFile } from '@/shared/e2eeMedia/encryptedFile';
 import {
-  audioContent, THUMBNAIL_LIMIT, videoContent, voiceContent, WAVEFORM_BARS,
-  type FileSource, type MediaContent, type MediaKind, type PartInfo,
+  audioContent, THUMBNAIL_LIMIT, videoContent, voiceContent, WAVEFORM_BARS, type FileSource, type MediaContent, type MediaKind,
 } from '@/shared/e2eeMedia/content';
 import { MAX_THUMBHASH_SIDE, rgbaToThumbHash, thumbHashBase64 } from '@/shared/lib/thumbhash';
 import { readWaveform } from '@/shared/lib/waveform';
+import type { EncryptedItem } from './encryptedItem';
 
 export interface Poster {
   blob: Blob;
@@ -12,16 +11,7 @@ export interface Poster {
   h: number;
 }
 
-export interface EncryptedPart {
-  file: EncryptedFile;
-  info: PartInfo;
-}
-
-export interface AvMedia {
-  kind: Extract<MediaKind, 'voice' | 'audio' | 'video'>;
-  poster?: Poster;
-  content: (source: FileSource, caption: string, thumbnail?: EncryptedPart) => MediaContent;
-}
+export type AvKind = Extract<MediaKind, 'voice' | 'audio' | 'video'>;
 
 export interface VideoProbe {
   duration: number;
@@ -46,7 +36,7 @@ export const waveformBytes = (peaks: readonly number[]) => Array.from(
   { length: WAVEFORM_BARS }, (_, bar) => Math.round(Math.min(1, Math.max(0, peaks[bar] ?? 0)) * 255),
 );
 
-export const avKindOf = (file: Pick<File, 'type' | 'name'>, voice: boolean): AvMedia['kind'] | null => {
+export const avKindOf = (file: Pick<File, 'type' | 'name'>, voice: boolean): AvKind | null => {
   if (voice) return 'voice';
   if (file.type.startsWith('video/') || (!file.type && VIDEO_NAME.test(file.name))) return 'video';
   if (file.type.startsWith('audio/') || (!file.type && AUDIO_NAME.test(file.name))) return 'audio';
@@ -137,25 +127,25 @@ const plainVideo = (source: FileSource, caption: string): MediaContent => ({
   msgtype: 'm.video', body: caption, file: source.file, info: { mimetype: source.mimetype, size: source.size, 'io.messenger.filename': source.name },
 });
 
-export const prepareAv = async (file: File, voice: boolean): Promise<AvMedia | null> => {
+export const prepareAv = async (file: File, voice: boolean): Promise<EncryptedItem | null> => {
   const kind = avKindOf(file, voice);
   if (kind === 'voice') {
     const measured = await probeVoice(file);
-    return { kind, content: (source) => voiceContent({ ...source, ...measured }) };
+    return { kind, parts: [], content: (source) => voiceContent({ ...source, ...measured }) };
   }
   if (kind === 'audio') {
     const duration = await probeDuration(file);
-    return { kind, content: (source, caption) => audioContent({ ...source, ...(duration ? { duration } : {}) }, caption) };
+    return { kind, parts: [], content: (source, caption) => audioContent({ ...source, ...(duration ? { duration } : {}) }, caption) };
   }
   if (kind === 'video') {
     const video = await probeVideo(file);
-    if (!video) return { kind, content: plainVideo };
+    if (!video) return { kind, parts: [], content: plainVideo };
     return {
       kind,
-      ...(video.poster ? { poster: video.poster } : {}),
-      content: (source, caption, thumbnail) => videoContent({
+      parts: video.poster ? [{ part: 'thumbnail', ...video.poster }] : [],
+      content: (source, caption, parts) => videoContent({
         ...source, w: video.w, h: video.h, duration: video.duration,
-        ...(thumbnail ? { thumbnail } : {}), ...(video.thumbhash ? { thumbhash: video.thumbhash } : {}),
+        ...(parts.thumbnail ? { thumbnail: parts.thumbnail } : {}), ...(video.thumbhash ? { thumbhash: video.thumbhash } : {}),
       }, caption),
     };
   }

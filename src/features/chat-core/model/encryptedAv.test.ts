@@ -89,7 +89,7 @@ describe('encrypted voice, audio and video preparation', () => {
     const recorded = new File([wav(FIXTURE_SECONDS)], 'voice.wav', { type: 'audio/wav' });
     const av = await prepareAv(recorded, true);
     const file: EncryptedFile = { url: 'att-1', key: { kty: 'oct', alg: 'A256CTR', key_ops: ['encrypt', 'decrypt'], ext: true, k: 'k' }, iv: 'iv', hashes: { sha256: 'h' }, v: 'v2' };
-    const content = av!.content({ file, name: recorded.name, mimetype: recorded.type, size: recorded.size }, 'not a caption');
+    const content = av!.content({ file, name: recorded.name, mimetype: recorded.type, size: recorded.size }, 'not a caption', {});
 
     expect(av!.kind).toBe('voice');
     expect(content).toMatchObject({ msgtype: 'm.audio', body: '', 'io.messenger.voice': true });
