@@ -1,7 +1,7 @@
 import { expect, type Browser, type Page } from '@playwright/test';
 import {
-  closeProfile, confirmRecoveryReceipt, createEnglishContext, createSmokeUser, openChatFromList, openProfile, openSecuritySetting,
-  pageAccessToken, registerUser, waitForLoginPage, waitForMessenger, type SmokeUser,
+  acceptChatRequestIfPresent, closeProfile, confirmRecoveryReceipt, createEnglishContext, createSmokeUser, openChatFromList, openPreviewChat,
+  openProfile, openSecuritySetting, pageAccessToken, registerUser, sendMessage, waitForLoginPage, waitForMessenger, type SmokeUser,
 } from './helpers';
 
 export const callApi = async <T,>(page: Page, path: string, method = 'GET', body?: unknown) => {
@@ -81,3 +81,26 @@ export const signIn = async (page: Page, user: SmokeUser) => {
 };
 
 export type Person = Awaited<ReturnType<typeof signedUp>>;
+
+export const switchedChat = async (anna: Person, ben: Person, opener: string) => {
+  await turnOnHistoryProtection(anna.page, anna.user);
+  await turnOnHistoryProtection(ben.page, ben.user);
+  await openPreviewChat(anna.page, ben.user.username);
+  await sendMessage(anna.page, opener);
+  await expect(encryptionLine(anna.page)).toBeVisible({ timeout: 30_000 });
+  if (!await acceptChatRequestIfPresent(ben.page, anna.user.username)) await openChatFromList(ben.page, anna.user.username);
+  await expect(encryptionLine(ben.page)).toBeVisible({ timeout: 30_000 });
+  const chats = await callApi<{ items: { id: string; encrypted_since?: string | null }[] }>(ben.page, '/chats');
+  const chat = chats.items.find((item) => item.encrypted_since);
+  expect(chat, 'chat with encrypted_since').toBeDefined();
+  return chat!.id;
+};
+
+export const deleteAccounts = async (people: Person[]) => {
+  for (const person of people) {
+    const answer = await callApiStatus(person.page, '/me', 'DELETE', { password: person.user.password }).catch(() => null);
+    expect.soft([200, 204], 'DELETE /me of a throwaway account, which the page transport reports as 200').toContain(answer?.status);
+    const after = await callApiStatus(person.page, '/me', 'GET', undefined).catch(() => null);
+    expect.soft(after?.status, 'GET /me after the account was deleted').not.toBe(200);
+  }
+};
