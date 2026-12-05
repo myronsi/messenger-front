@@ -79,22 +79,33 @@ const closeAll = async (people: (Person | null)[]) => {
   for (const person of people) await person?.context.close();
 };
 
+type SharedHistory = { anna: Person; ben: Person; history: string; opened: Person[] };
+
+const withSharedHistory = async (browser: Browser, moment: string, body: (scene: SharedHistory) => Promise<void>) => {
+  const run = Date.now().toString(36);
+  const anna = await signedUp(browser, 'e2ee_anna');
+  const ben = await signedUp(browser, 'e2ee_ben');
+  const opened: Person[] = [];
+  try {
+    await switchedChat(anna, ben, `opener ${run}`);
+    const history = `history before ${moment} ${run}`;
+    await typeAndSend(anna.page, history);
+    await expect(bubble(ben.page, history)).toBeVisible({ timeout: 30_000 });
+    await body({ anna, ben, history, opened });
+  } finally {
+    await deleteAccounts([anna, ben]);
+    await closeAll([anna, ben, ...opened]);
+  }
+};
+
 test.describe('E2EE device verification on a backend with E2EE on', () => {
   test.skip(process.env.E2E_E2EE !== '1', 'Needs a backend with E2EE on; see e2e/smoke/README.md');
 
   test('a second sign-in verified with emoji on the first device reads the encrypted history without the recovery key', async ({ browser }) => {
     test.setTimeout(240_000);
-    const run = Date.now().toString(36);
-    const anna = await signedUp(browser, 'e2ee_anna');
-    const ben = await signedUp(browser, 'e2ee_ben');
-    let second: Person | null = null;
-    try {
-      await switchedChat(anna, ben, `opener ${run}`);
-      const history = `history before the second device ${run}`;
-      await typeAndSend(anna.page, history);
-      await expect(bubble(ben.page, history)).toBeVisible({ timeout: 30_000 });
-
-      second = await signedInAgain(browser, anna);
+    await withSharedHistory(browser, 'the second device', async ({ anna, ben, history, opened }) => {
+      const second = await signedInAgain(browser, anna);
+      opened.push(second);
       await startOwnVerification(anna.page, second.page);
       await verificationDialog(second.page).getByRole('button', { name: 'They match', exact: true }).click();
       await verificationDialog(anna.page).getByRole('button', { name: 'They match', exact: true }).click();
@@ -107,25 +118,14 @@ test.describe('E2EE device verification on a backend with E2EE on', () => {
       await openChatFromList(second.page, ben.user.username);
       await expect(bubble(second.page, history)).toBeVisible({ timeout: 60_000 });
       await expect(undecrypted(second.page)).toHaveCount(0, { timeout: 30_000 });
-    } finally {
-      await deleteAccounts([anna, ben]);
-      await closeAll([anna, ben, second]);
-    }
+    });
   });
 
   test('a device signed in by QR approval gets no keys, and a mismatched emoji comparison changes nothing', async ({ browser }) => {
     test.setTimeout(240_000);
-    const run = Date.now().toString(36);
-    const anna = await signedUp(browser, 'e2ee_anna');
-    const ben = await signedUp(browser, 'e2ee_ben');
-    let second: Person | null = null;
-    try {
-      await switchedChat(anna, ben, `opener ${run}`);
-      const history = `history before the QR sign-in ${run}`;
-      await typeAndSend(anna.page, history);
-      await expect(bubble(ben.page, history)).toBeVisible({ timeout: 30_000 });
-
-      second = await signedInByQr(browser, anna);
+    await withSharedHistory(browser, 'the QR sign-in', async ({ anna, ben, history, opened }) => {
+      const second = await signedInByQr(browser, anna);
+      opened.push(second);
       await openChatFromList(second.page, ben.user.username);
       await expect(undecrypted(second.page).first()).toBeVisible({ timeout: 30_000 });
       await expect(bubble(second.page, history)).toHaveCount(0);
@@ -142,10 +142,7 @@ test.describe('E2EE device verification on a backend with E2EE on', () => {
       await reopenChat(second.page, ben.user.username);
       await expect(undecrypted(second.page).first()).toBeVisible({ timeout: 30_000 });
       await expect(bubble(second.page, history)).toHaveCount(0);
-    } finally {
-      await deleteAccounts([anna, ben]);
-      await closeAll([anna, ben, second]);
-    }
+    });
   });
 
   test('a contact verified with emoji shows Verified, and a changed identity pauses sending until OK', async ({ browser }) => {
