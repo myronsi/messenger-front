@@ -236,7 +236,7 @@ export const createCryptoRuntime = (deps: RuntimeDeps) => {
     },
     start(sessionId: string) {
       if (session && !session.stopped && session.sessionId === sessionId) return;
-      if (session) this.stop();
+      if (session) void this.stop();
       let release = () => undefined as void;
       const done = new Promise<void>((resolve) => { release = resolve; });
       const current: Session = {

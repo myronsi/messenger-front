@@ -65,10 +65,16 @@ const hkdf = async (key: Uint8Array<ArrayBuffer>, info: string) => {
   return new Uint8Array(bits);
 };
 
+export const stripBase64Padding = (text: string) => {
+  let end = text.length;
+  while (end > 0 && text[end - 1] === '=') end -= 1;
+  return text.slice(0, end);
+};
+
 export const base64Url = (bytes: Uint8Array) => {
   let binary = '';
   bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return stripBase64Padding(btoa(binary).replace(/\+/g, '-').replace(/\//g, '_'));
 };
 
 export const deriveRecoveryVerifier = async (key: Uint8Array<ArrayBuffer>) => base64Url(await hkdf(key, VERIFIER_INFO));

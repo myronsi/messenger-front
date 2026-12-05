@@ -1,3 +1,5 @@
+import { stripBase64Padding } from '@/shared/auth/deviceRecoveryKey';
+
 export const SECRET_STORAGE_ALGORITHM = 'm.secret_storage.v1.aes-hmac-sha2';
 
 export interface EncryptedSecret {
@@ -21,11 +23,11 @@ const KEY_ID_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012
 export const encodeBase64 = (bytes: Uint8Array) => {
   let binary = '';
   bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
-  return btoa(binary).replace(/=+$/, '');
+  return stripBase64Padding(btoa(binary));
 };
 
 export const decodeBase64 = (text: string) => {
-  const standard = text.replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, '');
+  const standard = stripBase64Padding(text.replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from(atob(standard.padEnd(Math.ceil(standard.length / 4) * 4, '=')), (char) => char.charCodeAt(0));
 };
 
@@ -77,7 +79,7 @@ export const checkSecretStorageKey = async (key: Uint8Array<ArrayBuffer>, descri
   if (description.algorithm !== SECRET_STORAGE_ALGORITHM) return false;
   if (typeof description.mac !== 'string' || typeof description.iv !== 'string') return false;
   const { mac } = await calculateKeyCheck(key, decodeBase64(description.iv));
-  return mac === description.mac.replace(/=+$/, '');
+  return mac === stripBase64Padding(description.mac);
 };
 
 export const createKeyDescription = async (key: Uint8Array<ArrayBuffer>): Promise<SecretStorageKeyDescription> => ({
