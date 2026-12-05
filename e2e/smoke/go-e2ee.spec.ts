@@ -44,8 +44,22 @@ const turnOnHistoryProtection = async (page: Page, user: SmokeUser) => {
   await closeProfile(page);
 };
 
+type ReportLog = Window & { reportBodies?: string[] };
+
+const recordReports = () => {
+  const original = window.fetch;
+  const log = window as ReportLog;
+  log.reportBodies = [];
+  window.fetch = async (input, init) => {
+    const request = new Request(input, init);
+    if (request.method === 'POST' && /\/report$/.test(new URL(request.url).pathname)) log.reportBodies?.push(await request.clone().text());
+    return original(request);
+  };
+};
+
 const signedUp = async (browser: Browser, label: string) => {
   const context = await createEnglishContext(browser);
+  await context.addInitScript(recordReports);
   const page = await context.newPage();
   const user = createSmokeUser(label);
   await registerUser(page, user);
@@ -139,6 +153,19 @@ test.describe('E2EE milestone 1 on a backend with E2EE on', () => {
       await anna.page.locator('[data-message-id]').filter({ hasText: 'hello before the switch' }).click({ button: 'right' });
       await expect(anna.page.getByRole('button', { name: 'Reply', exact: true })).toBeVisible();
       await expect(anna.page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
+
+      await ben.page.locator('[data-message-id]').filter({ hasText: `${secret} edited` }).click({ button: 'right' });
+      await ben.page.getByRole('button', { name: 'Report', exact: true }).click();
+      await ben.page.getByText('Spam', { exact: true }).click();
+      const report = ben.page.waitForResponse((response) => /\/messages\/[^/]+\/report$/.test(response.url()) && response.request().method() === 'POST');
+      await ben.page.getByRole('button', { name: 'Send report', exact: true }).click();
+      const answer = await report;
+      expect(answer.status(), JSON.stringify(await answer.json().catch(() => null))).toBeLessThan(300);
+      const bodies = await ben.page.evaluate(() => (window as ReportLog).reportBodies ?? []);
+      expect(bodies).toHaveLength(1);
+      const franked = (JSON.parse(bodies[0]) as { franked?: { text: string }[] }).franked ?? [];
+      expect(franked.map((entry) => entry.text).sort()).toEqual([`${secret} back`, `${secret} edited`]);
+      await expect(ben.page.getByText('Report sent. Thank you.')).toBeVisible();
     } finally {
       await anna.context.close();
       await ben.context.close();
