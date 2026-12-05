@@ -103,6 +103,23 @@ describe('history protection setup', () => {
     expect(server.getAccountData(userId, DEFAULT_KEY_TYPE)).toEqual(keyId);
     expect(server.backups.get(userId)!.version).toBe('1');
   });
+  it('runs one setup at a time per runtime and hands a second call the running one', async () => {
+    const server = new FakeKeyServer();
+    const { runtime, api } = await device(server);
+    const createBackup = vi.spyOn(api, 'createBackup');
+    const reauth = async () => { server.reauth(sessionId); };
+
+    const first = protectHistory({ runtime, api, reauth }, createRecoveryKey());
+    const second = protectHistory({ runtime, api, reauth }, createRecoveryKey());
+
+    expect(second).toBe(first);
+    await first;
+    expect(createBackup).toHaveBeenCalledTimes(1);
+    await expect(readProtection({ runtime, api })).resolves.toBe('on');
+    await protectHistory({ runtime, api, reauth }, createRecoveryKey());
+    expect(createBackup).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps one secret storage key id across retries and later setups', async () => {
     const server = new FakeKeyServer();
     const { runtime, api } = await device(server);

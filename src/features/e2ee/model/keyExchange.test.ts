@@ -1,7 +1,7 @@
 import { DecryptedToDeviceEvent, DeviceId, DeviceLists, initAsync, OlmMachine, UserId } from '@matrix-org/matrix-sdk-crypto-wasm';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { FakeKeyServer } from '../test/fakeKeyServer';
-import { sendKeyRequests } from './cryptoRuntime';
+import { sendKeyRequests } from './sendKeyRequests';
 import { createCryptoEngine, type CryptoEngine } from './engine';
 
 const aliceId = '@0b6a2a9e-3f7e-4c41-9d0b-5d7f3f1e2a10:messenger';

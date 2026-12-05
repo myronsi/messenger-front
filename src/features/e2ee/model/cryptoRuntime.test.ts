@@ -162,17 +162,40 @@ describe('crypto runtime', () => {
     await runtime.stop();
   });
 
-  it('starts a new engine when the worker crashes and goes back to ready', async () => {
-    const { runtime, engines } = setup();
+  it('starts a new engine after a worker crash, waiting longer each time it crashes again soon', async () => {
+    const clock = timers();
+    const setTimer = vi.fn(clock.setTimer);
+    const { runtime, engines } = setup(new FakeKeyServer(), fakeLocks(), { retryDelays: [10, 20, 30], setTimer, clearTimer: clock.clearTimer, now: () => 0 });
     runtime.start(sessionId);
     await until(runtime, 'ready');
 
     engines.crash(0);
+    await until(runtime, 'retrying');
+    expect(engines.started).toHaveLength(1);
+    expect(setTimer).toHaveBeenLastCalledWith(expect.any(Function), 10);
+    clock.runAll();
+    await until(runtime, 'ready');
+    expect(engines.started).toHaveLength(2);
 
-    await vi.waitFor(() => expect(engines.started).toHaveLength(2));
+    engines.crash(1);
+    await until(runtime, 'retrying');
+    expect(setTimer).toHaveBeenLastCalledWith(expect.any(Function), 20);
+    clock.runAll();
     await until(runtime, 'ready');
     await expect(runtime.use(async () => 'works')).resolves.toBe('works');
     await runtime.stop();
+  });
+
+  it('stops at once while the start waits to retry and lets go of the lock', async () => {
+    const { runtime, api, locks } = setup();
+    vi.spyOn(api, 'sync').mockRejectedValue(new TypeError('Failed to fetch'));
+    runtime.start(sessionId);
+    await until(runtime, 'retrying');
+
+    await runtime.stop();
+
+    expect(locks.isHeld(lockName)).toBe(false);
+    expect(runtime.getState().status).toBe('stopped');
   });
 
   it('runs setup work one task at a time with the engine and the Matrix user id', async () => {

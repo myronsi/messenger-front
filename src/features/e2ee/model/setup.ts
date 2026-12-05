@@ -1,6 +1,7 @@
 import { problemCode, problemStatus } from '@/shared/api/problem';
 import { deriveSecretStorageKey } from '@/shared/auth/deviceRecoveryKey';
-import { sendKeyRequests, type CryptoRuntime } from './cryptoRuntime';
+import type { CryptoRuntime } from './cryptoRuntime';
+import { sendKeyRequests } from './sendKeyRequests';
 import { isReauthRequired, type E2eeObject, type KeyApi } from './keyApi';
 import { createKeyDescription, encryptSecret, randomKeyId } from './secretStorage';
 
@@ -43,9 +44,19 @@ const storageKeyId = async (api: SetupDeps['api'], pendingKeyId: string) => {
   return typeof current === 'string' && current ? current : pendingKeyId;
 };
 
-export const protectHistory = async (
+const running = new WeakMap<object, Promise<void>>();
+
+export const protectHistory = (
   deps: SetupDeps, recoveryKey: Uint8Array<ArrayBuffer>, onStep: (step: SetupStep) => void = () => undefined, pendingKeyId = randomKeyId(),
 ) => {
+  const active = running.get(deps.runtime);
+  if (active) return active;
+  const run = runSetup(deps, recoveryKey, onStep, pendingKeyId).finally(() => running.delete(deps.runtime));
+  running.set(deps.runtime, run);
+  return run;
+};
+
+const runSetup = async (deps: SetupDeps, recoveryKey: Uint8Array<ArrayBuffer>, onStep: (step: SetupStep) => void, pendingKeyId: string) => {
   const storageKey = await deriveSecretStorageKey(recoveryKey);
   const granted = withGrant(deps.reauth);
   const { runtime, api } = deps;

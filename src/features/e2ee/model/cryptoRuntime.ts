@@ -1,51 +1,16 @@
 import type { CryptoEngine } from './engine';
-import { problemCode, problemStatus } from '@/shared/api/problem';
-import { isE2eeUnavailable, type KeyApi } from './keyApi';
-import type { KeyRequest } from './keyRequests';
-import { cryptoStoreName, type StoreKeys } from './storeKey';
+import { RuntimeNotReady, type OpenedEngine, type RuntimeDeps, type RuntimeState } from './runtimeTypes';
+import { isE2eeUnavailable } from './keyApi';
+import { DeviceKeysLost, sendKeyRequests } from './sendKeyRequests';
+import { cryptoStoreName } from './storeKey';
 import type { E2eeSync } from './syncTypes';
 
-export type RuntimeStatus = 'idle' | 'waiting' | 'starting' | 'ready' | 'retrying' | 'unavailable' | 'lost' | 'stopped';
-
-export interface RuntimeState {
-  status: RuntimeStatus;
-  userId: string | null;
-}
-
-export interface EngineStart {
-  userId: string;
-  deviceId: string;
-  storeName: string;
-  storeKey: Uint8Array;
-}
-
-export interface OpenedEngine {
-  engine: CryptoEngine;
-  stop: () => Promise<void>;
-  crashed?: Promise<void>;
-}
-
-export interface RuntimeDeps {
-  api: Pick<KeyApi, 'send' | 'sync'>;
-  storeKeys: Pick<StoreKeys, 'open' | 'saveSince' | 'forgetOthers'>;
-  lock: (name: string, task: () => Promise<void>, signal: AbortSignal) => Promise<void>;
-  openEngine: (start: EngineStart) => Promise<OpenedEngine>;
-  onDeviceLost?: (sessionId: string) => void;
-  retryDelays?: readonly number[];
-  setTimer?: (run: () => void, ms: number) => unknown;
-  clearTimer?: (timer: unknown) => void;
-}
-
-export class RuntimeNotReady extends Error {
-  constructor() { super('End-to-end encryption is not ready on this device yet.'); }
-}
-
-export class DeviceKeysLost extends Error {
-  constructor() { super('The server holds other keys for this session; the local crypto store was lost.'); }
-}
+export { RuntimeNotReady } from './runtimeTypes';
+export type { EngineStart, OpenedEngine, RuntimeDeps, RuntimeState, RuntimeStatus } from './runtimeTypes';
 
 const RETRY_DELAYS = [1_000, 2_000, 5_000, 10_000, 30_000, 60_000];
 const MAX_FLUSH_ROUNDS = 20;
+const STABLE_MS = 60_000;
 
 interface Session {
   sessionId: string;
@@ -57,6 +22,9 @@ interface Session {
   flushWanted: boolean;
   drainQueued: boolean;
   attempt: number;
+  crashes: number;
+  openedAt: number;
+  opening: Promise<void> | null;
   timer: unknown;
   queue: Promise<unknown>;
   release: () => void;
@@ -65,19 +33,11 @@ interface Session {
   abort: AbortController;
 }
 
-export const sendKeyRequests = async (engine: CryptoEngine, send: KeyApi['send'], requests: KeyRequest[]) => {
-  for (const request of requests) {
-    const response = await send(request.call).catch((error: unknown) => {
-      throw request.call.kind === 'keys-upload' && problemStatus(error) === 409 && problemCode(error) === 'conflict' ? new DeviceKeysLost() : error;
-    });
-    if (request.id && request.type !== undefined) await engine.markSent(request.id, request.type, response);
-  }
-};
-
 export const createCryptoRuntime = (deps: RuntimeDeps) => {
   const delays = deps.retryDelays ?? RETRY_DELAYS;
   const setTimer = deps.setTimer ?? ((run, ms) => setTimeout(run, ms));
   const clearTimer = deps.clearTimer ?? ((timer) => clearTimeout(timer as ReturnType<typeof setTimeout>));
+  const now = deps.now ?? Date.now;
   const listeners = new Set<() => void>();
   let state: RuntimeState = { status: 'idle', userId: null };
   let session: Session | null = null;
@@ -125,8 +85,17 @@ export const createCryptoRuntime = (deps: RuntimeDeps) => {
     }
   };
 
+  const delayAt = (index: number) => delays[Math.min(index, delays.length - 1)];
+
+  const pause = (current: Session, ms: number) => new Promise<void>((resolve) => {
+    const { signal } = current.abort;
+    if (signal.aborted) return resolve();
+    const timer = setTimer(resolve, ms);
+    signal.addEventListener('abort', () => { clearTimer(timer); resolve(); }, { once: true });
+  });
+
   const retryLater = (current: Session, run: () => void) => {
-    const delay = delays[Math.min(current.attempt, delays.length - 1)];
+    const delay = delayAt(current.attempt);
     current.attempt += 1;
     clearTimer(current.timer);
     current.timer = setTimer(() => {
@@ -178,6 +147,7 @@ export const createCryptoRuntime = (deps: RuntimeDeps) => {
         return;
       }
       current.opened = opened;
+      current.openedAt = now();
       current.userId = first.user_id;
       void opened.crashed?.then(() => restartAfterCrash(current, opened));
       await exclusive(current, async () => {
@@ -194,7 +164,7 @@ export const createCryptoRuntime = (deps: RuntimeDeps) => {
     kick(current);
   };
 
-  const openUntilReady = async (current: Session) => {
+  const openLoop = async (current: Session) => {
     setState(current, { status: 'starting' });
     for (;;) {
       try {
@@ -209,16 +179,24 @@ export const createCryptoRuntime = (deps: RuntimeDeps) => {
           return;
         }
         setState(current, { status: 'retrying' });
-        await new Promise<void>((resolve) => retryLater(current, resolve));
+        await pause(current, delayAt(current.attempt++));
         if (current.stopped) return;
       }
     }
+  };
+
+  const openUntilReady = (current: Session) => {
+    current.opening ??= openLoop(current).finally(() => { current.opening = null; });
+    return current.opening;
   };
 
   const restartAfterCrash = async (current: Session, crashed: OpenedEngine) => {
     if (current.stopped || current.opened !== crashed) return;
     current.opened = null;
     await crashed.stop().catch(() => undefined);
+    if (now() - current.openedAt >= STABLE_MS) current.crashes = 0;
+    setState(current, { status: 'retrying' });
+    await pause(current, delayAt(current.crashes++));
     if (!current.stopped) await openUntilReady(current);
   };
 
@@ -241,8 +219,8 @@ export const createCryptoRuntime = (deps: RuntimeDeps) => {
       const done = new Promise<void>((resolve) => { release = resolve; });
       const current: Session = {
         sessionId, stopped: false, opened: null, userId: null, since: null, syncWanted: true, flushWanted: true,
-        drainQueued: false, attempt: 0, timer: undefined, queue: Promise.resolve(), release, done, locked: Promise.resolve(),
-        abort: new AbortController(),
+        drainQueued: false, attempt: 0, crashes: 0, openedAt: 0, opening: null, timer: undefined, queue: Promise.resolve(), release, done,
+        locked: Promise.resolve(), abort: new AbortController(),
       };
       session = current;
       setState(current, { status: 'waiting', userId: null });

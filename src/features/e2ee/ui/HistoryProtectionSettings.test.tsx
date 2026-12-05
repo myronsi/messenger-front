@@ -102,6 +102,33 @@ describe('HistoryProtectionSettings', () => {
     expect(protectHistory).not.toHaveBeenCalled();
   });
 
+  it('sends the password once when Turn on is clicked twice', async () => {
+    let finish = () => undefined as void;
+    replaceKey.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+    render(<HistoryProtectionSettings username="anna" />);
+    await throughReceipt();
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'pass-word' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Turn on' })).toBeDisabled());
+    await act(async () => { finish(); });
+    expect(await screen.findByText('History protection is on.')).toBeInTheDocument();
+    expect(replaceKey).toHaveBeenCalledTimes(1);
+    expect(protectHistory).toHaveBeenCalledTimes(1);
+  });
+
+  it('explains the 24-hour wait when replacing the recovery key is refused after a recovery', async () => {
+    replaceKey.mockRejectedValueOnce({ status: 409, problem: { status: 409, code: 'conflict' } });
+    render(<HistoryProtectionSettings username="anna" />);
+    await throughReceipt();
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'pass-word' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
+
+    expect(await screen.findByText(/24 hours after an account recovery/)).toBeInTheDocument();
+    expect(protectHistory).not.toHaveBeenCalled();
+  });
+
   it('explains the 24-hour wait after an account recovery', async () => {
     protectHistory.mockRejectedValueOnce(new ReauthAfterRecovery());
     render(<HistoryProtectionSettings username="anna" />);

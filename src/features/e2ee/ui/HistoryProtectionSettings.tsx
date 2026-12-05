@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, ShieldCheck } from 'lucide-react';
-import { problemCode } from '@/shared/api/problem';
+import { problemCode, problemStatus } from '@/shared/api/problem';
 import { createRecoveryKey, deriveRecoveryVerifier, formatRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { Button } from '@/shared/ui/button';
@@ -22,6 +22,7 @@ type Phase =
   | { kind: 'working'; key: Key; step: SetupStep };
 
 const isWrongPassword = (error: unknown) => ['invalid_credentials', 'invalid_password'].includes(problemCode(error) ?? '');
+const isAfterRecovery = (error: unknown) => problemStatus(error) === 409 && problemCode(error) === 'conflict';
 
 export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDismissSafetyChange }: {
   username: string; onRecoveryKeyChanged?: () => void; onDismissSafetyChange?: (blocked: boolean) => void;
@@ -33,6 +34,8 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
   const [phase, setPhase] = useState<Phase>({ kind: 'status' });
   const [password, setPassword] = useState('');
   const pendingKeyId = useRef(randomKeyId());
+  const busy = useRef(false);
+  const [running, setRunning] = useState(false);
   const ready = state.status === 'ready' && session !== null;
 
   useEffect(() => {
@@ -53,6 +56,18 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
   };
 
   const run = async (key: Key, registered: boolean) => {
+    if (busy.current) return;
+    busy.current = true;
+    setRunning(true);
+    try {
+      await runOnce(key, registered);
+    } finally {
+      busy.current = false;
+      setRunning(false);
+    }
+  };
+
+  const runOnce = async (key: Key, registered: boolean) => {
     if (!session) return;
     const verifier = await deriveRecoveryVerifier(key);
     try {
@@ -62,7 +77,8 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
       }
     } catch (error) {
       if (isTwoFactorCancelled(error)) return;
-      setPhase({ kind: 'password', key, registered, error: isWrongPassword(error) ? t.wrongPassword : t.failed });
+      const message = isWrongPassword(error) ? t.wrongPassword : isAfterRecovery(error) ? t.afterRecovery : t.failed;
+      setPhase({ kind: 'password', key, registered, error: message });
       return;
     }
     setPassword('');
@@ -120,8 +136,8 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
       </div>}
       {phase.error && <p role="alert" className="text-sm text-destructive">{phase.error}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button className="h-11 font-semibold" disabled={!phase.registered && !password}>{phase.registered ? t.tryAgain : t.confirm}</Button>
-        <Button type="button" variant="outline" className="h-11" onClick={() => finish(phase.key)}>{t.cancel}</Button>
+        <Button className="h-11 font-semibold" disabled={running || (!phase.registered && !password)}>{phase.registered ? t.tryAgain : t.confirm}</Button>
+        <Button type="button" variant="outline" className="h-11" disabled={running} onClick={() => finish(phase.key)}>{t.cancel}</Button>
       </div>
     </form>}
 
