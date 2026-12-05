@@ -81,16 +81,16 @@ describe('session limit at sign-in', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('switches to the new pending sign-in when the chosen session had already ended', async () => {
+  it('switches to the new pending sign-in and leaves the signed-out session off the list', async () => {
     const onResolved = vi.fn();
-    const again = { status: 409, code: 'session_limit_reached', pending_login: 'pending-2', expires_in: 300, sessions: [sessions[1]] };
+    const again = { status: 409, code: 'session_limit_reached', pending_login: 'pending-2', expires_in: 300, sessions };
     resolve.mockRejectedValueOnce(new ApiProblem(409, again)).mockResolvedValueOnce({ access_token: 'token-3' });
     render(<SessionLimitDialog limit={{ pendingLogin: 'pending-1', expiresAt: 10_000, sessions }} onResolved={onResolved} onCancel={vi.fn()}
       now={() => 2_000} />);
     fireEvent.click(screen.getAllByRole('radio')[0]);
     fireEvent.click(screen.getByRole('button', { name: 'Sign out and continue' }));
 
-    expect(await screen.findByText('That session had already ended. Choose another one.')).toBeInTheDocument();
+    expect(await screen.findByText('That session is signed out. Choose one more to continue.')).toBeInTheDocument();
     expect(screen.getAllByRole('radio')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Sign out and continue' })).toBeDisabled();
     fireEvent.click(screen.getByRole('radio'));

@@ -39,6 +39,6 @@ export const e2ee = {
     cancel: "Cancel",
     expired: "This sign-in took too long. Sign in again.",
     failed: "The session could not be signed out. Try again.",
-    alreadyEnded: "That session had already ended. Choose another one.",
+    alreadyEnded: "That session is signed out. Choose one more to continue.",
   },
 };

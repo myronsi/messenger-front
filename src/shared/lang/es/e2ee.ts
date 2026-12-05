@@ -41,6 +41,6 @@ export const e2ee: typeof en = {
     cancel: "Cancelar",
     expired: "El inicio de sesión tardó demasiado. Inicia sesión de nuevo.",
     failed: "No se pudo cerrar la sesión. Inténtalo de nuevo.",
-    alreadyEnded: "Esa sesión ya había terminado. Elige otra.",
+    alreadyEnded: "Esa sesión está cerrada. Elige una más para continuar.",
   },
 };

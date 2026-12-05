@@ -41,6 +41,6 @@ export const e2ee: typeof en = {
     cancel: "Abbrechen",
     expired: "Die Anmeldung hat zu lange gedauert. Melde dich erneut an.",
     failed: "Die Sitzung konnte nicht abgemeldet werden. Versuche es erneut.",
-    alreadyEnded: "Diese Sitzung war schon beendet. Wähle eine andere.",
+    alreadyEnded: "Diese Sitzung ist abgemeldet. Wähle noch eine, um fortzufahren.",
   },
 };

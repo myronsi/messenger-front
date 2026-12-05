@@ -39,7 +39,7 @@ export const SessionLimitDialog = ({ limit, onResolved, onCancel, now = Date.now
     } catch (caught) {
       const next = readSessionLimit(caught, now());
       if (next) {
-        setCurrent({ ...next, expiresAt: current.expiresAt });
+        setCurrent({ ...next, expiresAt: current.expiresAt, sessions: next.sessions.filter((session) => session.id !== chosen) });
         setChosen('');
         setError(t.alreadyEnded);
       } else if (isExpired(caught)) setExpired(true);
