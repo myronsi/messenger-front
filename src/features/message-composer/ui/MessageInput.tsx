@@ -9,7 +9,7 @@ import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { UPLOAD_ACCEPT } from '@/shared/lib/uploadValidation';
 import { canCompressImage, compressImagesForUpload } from '@/shared/lib/compressImage';
 import { isGoApi } from '@/shared/api/goSocket';
-import { useVoiceRecorder } from '../model/useVoiceRecorder';
+import { useVoiceRecorder, type VoiceUpload } from '../model/useVoiceRecorder';
 import { useLatestRef } from '@/shared/lib/useLatestRef';
 import { useHoldToRecord } from '../model/useHoldToRecord';
 import ReplyEditBar from './ReplyEditBar';
@@ -51,6 +51,7 @@ interface MessageInputProps {
   mentions?: ComposerMentions;
   textOnly?: boolean;
   singleFile?: boolean;
+  voiceUpload?: VoiceUpload;
 }
 
 const editableCaption = (message: Message | null) => (typeof message?.content === 'string' ? message.content : message?.content?.caption || '');
@@ -60,7 +61,7 @@ const sendsOnEnter = () => !window.matchMedia?.('(pointer: coarse)').matches;
 const MessageInput = forwardRef<HTMLTextAreaElement, MessageInputProps>(({
   messageInput, setMessageInput, replyTo, editingMessage,
   onSendMessage, onSendSticker, onSendRich,
-  onFileUpload, textOnly = false, singleFile = false,
+  onFileUpload, textOnly = false, singleFile = false, voiceUpload,
   onCancelReplyOrEdit,
   chatId,
   disableVoice = false, voiceVideoBlocked = false,
@@ -88,7 +89,7 @@ const MessageInput = forwardRef<HTMLTextAreaElement, MessageInputProps>(({
     isRecording, isStarting, recordingDuration, liveStream, isPaused, togglePause,
     errorMessage, setErrorMessage, stopRecording, handleStartRecording, preview: voicePreview, sendPreview, discardPreview, setPreviewTrim,
   } = useVoiceRecorder({
-    chatId, isDisabled, disableVoice: voiceOff, onVoiceUploadStart, onVoiceUploadProgress, onVoiceUploadError, onVoiceUploadComplete,
+    chatId, isDisabled, disableVoice: voiceOff, onVoiceUploadStart, onVoiceUploadProgress, onVoiceUploadError, onVoiceUploadComplete, upload: voiceUpload,
     getReplyToId: () => replyToRef.current?.id ?? null,
   });
   const canSend = ((hasDraft || isEditing) && !isUnchangedEdit) || !!voicePreview;

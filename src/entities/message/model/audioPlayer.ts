@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { acquireMedia, isProtectedMedia } from '@/shared/api/mediaCache';
+import { acquireDecryptedMedia } from '@/shared/e2eeMedia/decryptedMedia';
 import { getAccessToken, subscribeToAccessToken } from '@/shared/auth/session';
 import { resolveMediaUrl } from '@/shared/lib/resolveMediaUrl';
 import { getPlaybackSpeed, subscribePlaybackSpeed } from './playbackSpeed';
@@ -86,10 +87,11 @@ const load = async (index: number, startAt = 0) => {
   emit({ track, index, playing: false, loading: true, error: false, time: startAt, duration: usable(track.duration) ? track.duration : 0 });
   updateMediaSession();
   const url = resolveMediaUrl(track.src);
-  let source = (await streamingSource(track)) ?? url;
+  const secret = track.encrypted;
+  let source = secret ? url : (await streamingSource(track)) ?? url;
   if (run !== loadRun) return;
-  if (source === url && isProtectedMedia(url)) {
-    const current = acquireMedia(url);
+  if (secret || (source === url && isProtectedMedia(url))) {
+    const current = secret ? acquireDecryptedMedia(url, secret.file, secret.mimetype) : acquireMedia(url);
     lease = current;
     try {
       source = await current.promise;
@@ -100,7 +102,7 @@ const load = async (index: number, startAt = 0) => {
     if (run !== loadRun) return;
   }
   audio.src = source;
-  enrichWhenPlaying(audio, run, track, source);
+  if (!secret) enrichWhenPlaying(audio, run, track, source);
   audio.defaultPlaybackRate = getPlaybackSpeed();
   audio.playbackRate = getPlaybackSpeed();
   if (startAt > 0) audio.currentTime = startAt;

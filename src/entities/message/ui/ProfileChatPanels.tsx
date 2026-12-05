@@ -1,5 +1,9 @@
 import { profileAudioTrack, type ProfileAudioItem, type ProfilePhotoItem } from '../model/profileMedia';
-import { playAudio } from '../model/audioPlayer';
+import { playAudio, type AudioTrack } from '../model/audioPlayer';
+import { encryptedAudioTrack } from '../model/encryptedAudio';
+import { EncryptedAudioRow, EncryptedMediaTile } from './EncryptedListItems';
+import { useFileTypes } from '@/shared/contexts/fileTypesConfig';
+import { useIsMobile } from '@/shared/hooks/use-mobile';
 import MediaTile from './MediaTile';
 import ProfileAudioRow from './ProfileAudioRow';
 import { isPersistedId } from '@/shared/api/entityId';
@@ -98,7 +102,8 @@ export const ProfilePhotosPanel: React.FC<{
 }> = ({ photos, isLoading, error, currentUsername, onJumpToMessage }) => {
   const { translations } = useLanguage();
   const [openIndex, setOpenIndex] = useState<number | null>(null);
-  const viewerImages = useMemo(() => photos.map((photo) => {
+  const plainPhotos = useMemo(() => photos.filter((photo) => !photo.encrypted), [photos]);
+  const viewerImages = useMemo(() => plainPhotos.map((photo) => {
     const isMine = !!currentUsername && photo.senderUsername?.toLowerCase() === currentUsername.toLowerCase();
     const info = photo.sender
       ? { sender: isMine ? translations.replyFromYou : photo.sender, avatarName: photo.sender, avatarUrl: photo.avatarUrl, sentAt: photo.timestamp }
@@ -111,7 +116,7 @@ export const ProfilePhotosPanel: React.FC<{
       onForward: isPersistedId(photo.id) ? () => { setOpenIndex(null); requestMediaForward(photo.id); } : undefined,
       onMakeSticker: sticker && (() => { setOpenIndex(null); sticker(); }),
     };
-  }), [currentUsername, onJumpToMessage, photos, translations.replyFromYou]);
+  }), [currentUsername, onJumpToMessage, plainPhotos, translations.replyFromYou]);
 
   return (
     <section className="border-b border-border px-5 py-4">
@@ -133,10 +138,13 @@ export const ProfilePhotosPanel: React.FC<{
       ) : photos.length > 0 ? (
         <div className="space-y-3">
           <div className="grid grid-cols-3 gap-2">
-            {photos.map((photo, index) => (
+            {photos.map((photo) => (photo.encrypted ? (
+              <EncryptedMediaTile key={String(photo.id) + photo.url} source={photo.encrypted}
+                onOpen={onJumpToMessage && isPersistedId(photo.id) ? () => onJumpToMessage(photo.id) : undefined} />
+            ) : (
               <MediaTile key={String(photo.id) + photo.url} url={photo.url} poster={photo.thumbnailUrl || undefined} name={photo.name}
-                isVideo={!!photo.isVideo} badge="sm" className="aspect-square rounded-md" drawing={photo.drawing} aspect={photo.aspect} onOpen={() => setOpenIndex(index)} />
-            ))}
+                isVideo={!!photo.isVideo} badge="sm" className="aspect-square rounded-md" drawing={photo.drawing} aspect={photo.aspect} onOpen={() => setOpenIndex(plainPhotos.indexOf(photo))} />
+            )))}
           </div>
         </div>
       ) : (
@@ -159,8 +167,13 @@ export const ProfileAudiosPanel: React.FC<{
   onJumpToMessage?: (messageId: EntityId) => void;
 }> = ({ audios, isLoading, error, currentUsername, onJumpToMessage }) => {
   const { translations } = useLanguage();
+  const { getFileTypeConfig } = useFileTypes();
+  const isMobile = !!useIsMobile();
+  const trackOf = (audio: ProfileAudioItem) => (audio.encrypted
+    ? encryptedAudioTrack({ ...audio.encrypted, sender: audio.sender ?? '' }, translations.voiceMessage)
+    : profileAudioTrack(audio, translations.voiceMessage));
   const play = (id: EntityId, startAt?: number) => {
-    const tracks = audios.map((audio) => profileAudioTrack(audio, translations.voiceMessage));
+    const tracks = audios.map(trackOf).filter((track): track is AudioTrack => !!track);
     const index = tracks.findIndex((track) => track.id === id);
     if (index < 0) return;
     playAudio(tracks[index], tracks.slice(index + 1).filter((track) => track.kind === tracks[index].kind), startAt);
@@ -185,13 +198,19 @@ export const ProfileAudiosPanel: React.FC<{
         </div>
       ) : audios.length > 0 ? (
         <div className="space-y-3">
-          {audios.map((audio) => (
-            <ProfileAudioRow
-              key={audio.id} audio={audio} track={profileAudioTrack(audio, translations.voiceMessage)} onPlay={(startAt) => play(audio.id, startAt)}
-              onShowInChat={onJumpToMessage && isPersistedId(audio.id) ? () => onJumpToMessage(audio.id) : undefined}
-              isMine={!!currentUsername && audio.senderUsername?.toLowerCase() === currentUsername.toLowerCase()}
-            />
-          ))}
+          {audios.map((audio) => {
+            const showInChat = onJumpToMessage && isPersistedId(audio.id) ? () => onJumpToMessage(audio.id) : undefined;
+            const isMine = !!currentUsername && audio.senderUsername?.toLowerCase() === currentUsername.toLowerCase();
+            return audio.encrypted ? (
+              <EncryptedAudioRow key={audio.id} audio={audio} source={audio.encrypted} isMine={isMine} onPlay={(startAt) => play(audio.id, startAt)}
+                onShowInChat={showInChat} isMobile={isMobile} getFileTypeConfig={getFileTypeConfig} />
+            ) : (
+              <ProfileAudioRow
+                key={audio.id} audio={audio} track={profileAudioTrack(audio, translations.voiceMessage)} onPlay={(startAt) => play(audio.id, startAt)}
+                onShowInChat={showInChat} isMine={isMine}
+              />
+            );
+          })}
         </div>
       ) : (
         <div className="rounded-md border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">

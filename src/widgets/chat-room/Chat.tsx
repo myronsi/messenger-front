@@ -79,7 +79,7 @@ const Chat: React.FC<ChatProps> = ({ chatId, chatName, chatDisplayName, interloc
     markMessagesRead, handleSendMessage, handleSendSticker, handleSendRich, handleResendMessage, handleFileUpload,
     createOptimisticUploadMessage, updateOptimisticUploadProgress, markOptimisticUploadFailed,
     settleOptimisticUpload, getFormattedDateLabel, getMessageTime,
-    renderMessageContent, wsRef, encrypted, encryptedPeerId,
+    renderMessageContent, wsRef, encrypted, encryptedPeerId, encryptedUpload,
   } = useChatRoomState({
     isPreview, chatId, username, token, onBack, userId: userId || 0, firstUnreadMessageId,
     previewModal,
@@ -248,7 +248,7 @@ const Chat: React.FC<ChatProps> = ({ chatId, chatName, chatDisplayName, interloc
               }
             }}
             chatId={chatId} token={token}
-            disableVoice={isPreview || encrypted} voiceVideoBlocked={voiceVideoBlocked} singleFile={encrypted}
+            disableVoice={isPreview} voiceVideoBlocked={voiceVideoBlocked} singleFile={encrypted} voiceUpload={encryptedUpload}
             isSending={isPreview && isCreatingPreviewChat}
             disabled={isPreview && hasPendingApprovalRequest}
             onVoiceUploadStart={createOptimisticUploadMessage}

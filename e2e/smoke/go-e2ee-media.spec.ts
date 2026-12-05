@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   bubble, callApi, callApiStatus, encryptionLine, notDecrypted, reopenChat, signedUp, turnOnHistoryProtection, typeAndSend, type HistoryItem, type Person,
 } from './e2ee';
+import { FAKE_MEDIA_ARGS } from './callHelpers';
 import { acceptChatRequestIfPresent, openChatFromList, openPreviewChat, pageAccessToken, sendMessage } from './helpers';
 
 const ENCRYPTED_MEDIA_API = '2.1.0-alpha.72';
@@ -253,6 +254,59 @@ test.describe('E2EE milestone 3 media on a backend with encrypted uploads', () =
       await reopenChat(ben.page, anna.user.username);
       await showsDecoded(anna.page);
       await showsDecoded(ben.page);
+    } finally {
+      await deleteAccounts([anna, ben]);
+      await anna.context.close();
+      await ben.context.close();
+    }
+  });
+});
+
+test.describe('E2EE milestone 3 voice messages on a backend with encrypted uploads', () => {
+  test.skip(process.env.E2E_E2EE !== '1', 'Needs a backend with E2EE on; see e2e/smoke/README.md');
+  test.use({ launchOptions: { args: FAKE_MEDIA_ARGS } });
+
+  test.beforeEach(async ({ request }) => {
+    const meta = await (await request.get(`${process.env.E2E_API_URL}/meta`)).json() as { api_version: string };
+    test.skip(!hasEncryptedMedia(meta.api_version), `Backend contract ${meta.api_version} is older than ${ENCRYPTED_MEDIA_API}`);
+  });
+
+  test('a voice message recorded in an encrypted chat plays on the other side after a reload, and the server stores only ciphertext', async ({ browser }) => {
+    test.skip(process.env.E2E_E2EE_VOICE !== '1', 'Needs encrypted voice messages in the front (F7); set E2E_E2EE_VOICE=1');
+    test.setTimeout(300_000);
+    const anna = await signedUp(browser, 'e2ee_anna');
+    const ben = await signedUp(browser, 'e2ee_ben');
+    const run = Date.now().toString(36);
+    try {
+      const chatId = await switchedChat(anna, ben, `hello before the switch ${run}`);
+      await anna.context.grantPermissions(['microphone']);
+      await anna.page.getByRole('button', { name: 'Hold to record a voice message' }).hover();
+      await anna.page.mouse.down();
+      await expect(anna.page.getByTestId('recording-bar')).toBeVisible({ timeout: 15_000 });
+      await anna.page.waitForTimeout(2_500);
+      await anna.page.mouse.up();
+
+      const voices = async () => (await callApi<{ items: MediaItem[] }>(ben.page, `/chats/${chatId}/messages`)).items
+        .filter((item) => item.type === 'voice' && !item.is_deleted);
+      await expect.poll(async () => (await voices()).length, { timeout: 60_000, message: 'one voice message on the server' }).toBe(1);
+      const [voice] = await voices();
+      expect(voice.content).toBeNull();
+      expect(voice.encrypted?.ciphertext).toBeTruthy();
+      const attachment = voice.attachment ?? voice.attachments?.[0];
+      expect(attachment).toMatchObject({ encrypted: true, kind: 'voice', filename: '', content_type: 'application/octet-stream' });
+      const stored = await storedBytes(ben.page, attachment!.url);
+      const opening = stored.body.subarray(0, 4).toString('latin1');
+      expect(['\x1aE\xdf\xa3', 'OggS', 'RIFF'], 'stored voice starts like an audio file').not.toContain(opening);
+
+      for (const [viewer, peer] of [[ben, anna], [anna, ben]] as const) {
+        await reopenChat(viewer.page, peer.user.username);
+        const message = viewer.page.locator(`[data-message-id="${voice.id}"]`);
+        await expect(message.getByTestId('encrypted-audio')).toBeVisible({ timeout: 60_000 });
+        await expect(message).not.toContainText(notDecrypted);
+        await message.getByRole('button', { name: /^Play / }).click();
+        await expect(message.getByRole('button', { name: /^Pause / }), 'decrypted voice message plays').toBeVisible({ timeout: 30_000 });
+        await message.getByRole('button', { name: /^Pause / }).click();
+      }
     } finally {
       await deleteAccounts([anna, ben]);
       await anna.context.close();

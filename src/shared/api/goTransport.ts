@@ -24,6 +24,10 @@ const mediaScreenModel = (items: Array<S['Message'] | S['SearchHit']>, kind: str
       sender: message.sender, sender_username: message.sender_username, avatar_url: message.avatar_url,
       ...(typeof message.content === 'string' ? {} : message.content),
       audio_kind: message.attachment?.kind === 'voice' ? 'voice' : 'file',
+      ...(message.encrypted ? { encrypted_message: {
+        id: message.id, encrypted: message.encrypted, chat_id: message.chat_id, sender_id: message.sender_id,
+        timestamp: message.timestamp, is_deleted: message.is_deleted, content: message.content,
+      } } : {}),
     })),
   };
 };
