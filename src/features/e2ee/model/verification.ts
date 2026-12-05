@@ -2,6 +2,8 @@ import { DeviceId, DeviceLists, Sas, UserId, VerificationMethod, VerificationReq
 import type { OlmMachine, OutgoingVerificationRequest, VerificationRequest } from '@matrix-org/matrix-sdk-crypto-wasm';
 import { toKeyRequest, type KeyRequest, type OutgoingKeyRequest } from './keyRequests';
 
+export type ContactTrust = 'unknown' | 'unverified' | 'verified' | 'changed' | 'verified-changed';
+
 export type VerificationStage = 'requested' | 'ready' | 'emoji' | 'confirmed' | 'done' | 'cancelled';
 
 export interface VerificationView {
@@ -28,6 +30,8 @@ export interface Verifications {
   inboxBackupKeys(): Promise<string[]>;
   clearBackupInbox(): Promise<void>;
   replayHeldRequests(): Promise<number>;
+  contactTrust(userId: string): Promise<ContactTrust>;
+  approveIdentity(userId: string): Promise<void>;
 }
 
 const SAS = [VerificationMethod.SasV1];
@@ -157,7 +161,16 @@ export const createVerifications = (machine: OlmMachine) => {
     },
     async advanceVerifications() {
       const outgoing: (OutgoingVerificationRequest | undefined)[] = [];
-      for (const request of all()) {
+      const requests = all();
+      const waiting = (request: VerificationRequest) => [VerificationRequestPhase.Created, VerificationRequestPhase.Requested].includes(request.phase());
+      const answered = new Set(requests
+        .filter((request) => request.weStarted() && !request.isSelfVerification() && !request.isCancelled() && !waiting(request))
+        .map((request) => request.otherUserId.toString()));
+      for (const request of requests) {
+        if (answered.has(request.otherUserId.toString()) && request.weStarted() && request.phase() === VerificationRequestPhase.Requested) {
+          outgoing.push(request.cancel());
+          continue;
+        }
         if (request.isCancelled() || request.isDone()) continue;
         const sas = sasOf(request);
         if (!sas && request.weStarted() && request.phase() === VerificationRequestPhase.Ready) {
@@ -196,6 +209,27 @@ export const createVerifications = (machine: OlmMachine) => {
     },
     async clearBackupInbox() {
       await machine.deleteSecretsFromInbox(BACKUP_SECRET);
+    },
+    async contactTrust(userId) {
+      const identity = await machine.getIdentity(new UserId(userId));
+      if (!identity || 'trustsOurOwnDevice' in identity) return 'unknown';
+      try {
+        if (identity.hasVerificationViolation()) return 'verified-changed';
+        if (identity.identityNeedsUserApproval()) return 'changed';
+        return identity.isVerified() ? 'verified' : 'unverified';
+      } finally {
+        identity.free();
+      }
+    },
+    async approveIdentity(userId) {
+      const identity = await machine.getIdentity(new UserId(userId));
+      if (!identity || 'trustsOurOwnDevice' in identity) return;
+      try {
+        if (identity.hasVerificationViolation()) await identity.withdrawVerification();
+        else if (identity.identityNeedsUserApproval()) await identity.pinCurrentMasterKey();
+      } finally {
+        identity.free();
+      }
     },
     async replayHeldRequests() {
       const waiting = held.filter(fresh);

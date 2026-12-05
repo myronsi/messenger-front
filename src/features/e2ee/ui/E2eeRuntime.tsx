@@ -3,6 +3,7 @@ import { isE2eeEnabled } from '@/shared/lib/e2eeFlag';
 import { setEncryptedTextProvider } from '@/shared/lib/encryptedText';
 import { loadE2eeSession } from '../model/runtimeLoader';
 import { createTextProvider } from '../model/textProvider';
+import { VerificationDialog } from './VerificationDialog';
 
 const E2eeRuntime = () => {
   useEffect(() => {
@@ -19,7 +20,7 @@ const E2eeRuntime = () => {
       stop?.();
     };
   }, []);
-  return null;
+  return isE2eeEnabled() ? <VerificationDialog /> : null;
 };
 
 export default E2eeRuntime;

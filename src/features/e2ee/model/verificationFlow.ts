@@ -1,10 +1,11 @@
 import type { CryptoRuntime } from './cryptoRuntime';
 import type { CryptoEngine } from './engine';
+import { flushKeys, matrixUser, serverNameOf } from './encryptedChats';
 import type { KeyApi } from './keyApi';
 import type { KeyRequest } from './keyRequests';
 import { sendKeyRequests } from './sendKeyRequests';
 import { readServerBackup } from './setup';
-import type { VerificationView } from './verification';
+import type { ContactTrust, VerificationView } from './verification';
 
 type Runtime = Pick<CryptoRuntime, 'use' | 'keysChanged' | 'subscribeKeys' | 'subscribe' | 'getState' | 'flushSoon'>;
 type Api = Pick<KeyApi, 'send' | 'getBackup'>;
@@ -14,7 +15,9 @@ export interface VerificationFlow {
   subscribe(listener: () => void): () => void;
   refresh(): Promise<void>;
   verifyThisDevice(): Promise<string>;
-  verifyUser(userId: string): Promise<string[]>;
+  verifyUser(localUserId: string): Promise<string[]>;
+  contactTrust(localUserId: string): Promise<ContactTrust>;
+  approveIdentity(localUserId: string): Promise<void>;
   accept(id: string): Promise<void>;
   confirm(id: string): Promise<void>;
   cancel(id: string): Promise<void>;
@@ -75,12 +78,19 @@ export const createVerificationFlow = (runtime: Runtime, api: Api): Verification
     publish(await runtime.use((engine) => engine.verifications()));
   });
 
-  const act = async <T,>(task: (engine: CryptoEngine) => Promise<{ value: T; requests: KeyRequest[] }>) => {
+  const act = async <T,>(task: (engine: CryptoEngine, ownUserId: string) => Promise<{ value: T; requests: KeyRequest[] }>) => {
     const { value, requests } = await serial(() => runtime.use(task));
     await serial(() => send(requests));
     runtime.flushSoon();
     await advance().catch(() => undefined);
     return value;
+  };
+
+  const known = async (engine: CryptoEngine, ownUserId: string, localUserId: string) => {
+    const user = matrixUser(localUserId, serverNameOf(ownUserId));
+    await engine.trackUsers([user]);
+    await flushKeys(engine, api.send);
+    return user;
   };
 
   const requestsOnly = (task: (engine: CryptoEngine) => Promise<KeyRequest[]>) => async (engine: CryptoEngine) => ({
@@ -98,10 +108,16 @@ export const createVerificationFlow = (runtime: Runtime, api: Api): Verification
       const { id, requests } = await engine.requestOwnVerification();
       return { value: id, requests };
     }),
-    verifyUser: (userId) => act(async (engine) => {
-      const { ids, requests } = await engine.requestUserVerification(userId);
+    verifyUser: (localUserId) => act(async (engine, ownUserId) => {
+      const user = await known(engine, ownUserId, localUserId);
+      const { ids, requests } = await engine.requestUserVerification(user);
       return { value: ids, requests };
     }),
+    contactTrust: (localUserId) => serial(() => runtime.use(async (engine, ownUserId) => engine.contactTrust(await known(engine, ownUserId, localUserId)))),
+    approveIdentity: async (localUserId) => {
+      await serial(() => runtime.use(async (engine, ownUserId) => engine.approveIdentity(await known(engine, ownUserId, localUserId))));
+      runtime.keysChanged();
+    },
     accept: (id) => act(requestsOnly((engine) => engine.acceptVerification(id))),
     confirm: (id) => act(requestsOnly((engine) => engine.confirmEmoji(id))),
     cancel: (id) => act(requestsOnly((engine) => engine.cancelVerification(id))),

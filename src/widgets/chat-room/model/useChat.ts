@@ -66,7 +66,7 @@ export const useChat = (
     currentUserIdRef, onBackRef, translationsRef, setModal,
   });
 
-  const { encrypted, encryptPayload } = useDirectEncryption(chatId, username);
+  const { encrypted, encryptPayload, encryptedPeerId } = useDirectEncryption(chatId, username);
   const {
     markMessageFailed,
     markLatestPendingMessageFailed,
@@ -167,5 +167,6 @@ export const useChat = (
     renderMessageContent,
     wsRef,
     encrypted,
+    encryptedPeerId,
   };
 };

@@ -18,6 +18,7 @@ import { isSetupRunning, protectHistory, ReauthAfterRecovery, readProtection, ty
 import { clearSetupMarker, type SetupMarker } from '../model/setupMarker';
 import { useE2eeSession } from '../model/useE2eeSession';
 import { FinishSetup } from './FinishSetup';
+import { UnlockWithRecoveryKey } from './UnlockWithRecoveryKey';
 
 type Key = Uint8Array<ArrayBuffer>;
 type Phase =
@@ -25,7 +26,9 @@ type Phase =
   | { kind: 'key'; key: Key }
   | { kind: 'password'; key: Key; registered: boolean; error?: string }
   | { kind: 'working'; key: Key; step: SetupStep }
-  | { kind: 'finish'; marker: SetupMarker };
+  | { kind: 'finish'; marker: SetupMarker }
+  | { kind: 'unlock' }
+  | { kind: 'replace' };
 
 const isWrongPassword = (error: unknown) => ['invalid_credentials', 'invalid_password'].includes(problemCode(error) ?? '');
 const isAfterRecovery = (error: unknown) => problemStatus(error) === 409 && problemCode(error) === 'conflict';
@@ -47,6 +50,13 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
   const [running, setRunning] = useState(false);
   const mounted = useRef<AbortController | null>(null);
   const ready = state.status === 'ready' && session !== null;
+  const [keysTick, setKeysTick] = useState(0);
+  const [verifyError, setVerifyError] = useState('');
+
+  useEffect(() => {
+    if (!ready) return undefined;
+    return session.runtime.subscribeKeys(() => setKeysTick((tick) => tick + 1));
+  }, [ready, session]);
 
   useEffect(() => {
     if (!ready || phase.kind !== 'status') return undefined;
@@ -54,7 +64,7 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
     void readProtection({ runtime: session.runtime, api: keyApi }).then((next) => { if (active) setStatus(next); }, () => undefined);
     if (userId) void readInterruptedSetup(keyApi, userId).then((marker) => { if (active) setInterrupted(marker); }, () => undefined);
     return () => { active = false; };
-  }, [ready, session, phase.kind, userId]);
+  }, [ready, session, phase.kind, userId, keysTick]);
 
   const blocked = phase.kind !== 'status';
   useEffect(() => { onDismissSafetyChange?.(blocked); }, [blocked, onDismissSafetyChange]);
@@ -64,6 +74,15 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
     mounted.current = controller;
     return () => controller.abort();
   }, []);
+
+  const verifyHere = async () => {
+    setVerifyError('');
+    try {
+      await session?.verificationFlow.verifyThisDevice();
+    } catch {
+      setVerifyError(t.verifyFailed);
+    }
+  };
 
   const finish = (key: Key, notice?: string) => {
     key.fill(0);
@@ -141,9 +160,30 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
       {ready && interrupted && <Button className="h-11 self-start font-semibold" onClick={() => setPhase({ kind: 'finish', marker: interrupted })}>
         {t.finishSetup}
       </Button>}
-      {ready && status && <Button className="h-11 self-start font-semibold" variant={status === 'on' || interrupted ? 'outline' : 'default'}
-        onClick={() => setPhase({ kind: 'key', key: createRecoveryKey() })}>{status === 'off' ? t.turnOn : t.setUpAgain}</Button>}
+      {ready && status === 'other-device' && !interrupted && <div className="flex flex-wrap gap-2">
+        <Button className="h-11 font-semibold" onClick={() => void verifyHere()}>{t.verifyWithDevice}</Button>
+        <Button variant="outline" className="h-11" onClick={() => setPhase({ kind: 'unlock' })}>{t.useRecoveryKey}</Button>
+      </div>}
+      {verifyError && <p role="alert" className="text-sm text-destructive">{verifyError}</p>}
+      {ready && status && <Button className="h-11 self-start font-semibold" variant={status === 'off' && !interrupted ? 'default' : 'outline'}
+        onClick={() => setPhase(status === 'other-device' ? { kind: 'replace' } : { kind: 'key', key: createRecoveryKey() })}>
+        {status === 'off' ? t.turnOn : t.setUpAgain}
+      </Button>}
     </>}
+
+    {phase.kind === 'replace' && <>
+      <div className="flex flex-col gap-1">
+        <h3 className="text-sm font-medium text-foreground">{t.replaceTitle}</h3>
+        <p role="alert" className="text-xs text-muted-foreground">{t.replaceWarning}</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="destructive" className="h-11 font-semibold" onClick={() => setPhase({ kind: 'key', key: createRecoveryKey() })}>{t.replaceConfirm}</Button>
+        <Button variant="outline" className="h-11" onClick={() => setPhase({ kind: 'status' })}>{t.cancel}</Button>
+      </div>
+    </>}
+
+    {phase.kind === 'unlock' && session && <UnlockWithRecoveryKey runtime={session.runtime}
+      onDone={() => setPhase({ kind: 'status', notice: t.unlocked })} onCancel={() => setPhase({ kind: 'status' })} />}
 
     {phase.kind === 'key' && <>
       <p className="text-sm text-subtle-foreground">{t.keyIntro}</p>

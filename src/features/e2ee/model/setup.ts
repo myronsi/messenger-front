@@ -46,6 +46,11 @@ export const readServerBackup = async (api: Pick<KeyApi, 'getBackup'>): Promise<
   return backup && typeof publicKey === 'string' ? { version: backup.version, publicKey } : null;
 };
 
+export const wouldReplaceBackup = async ({ runtime, api }: { runtime: Pick<CryptoRuntime, 'use'>; api: Pick<KeyApi, 'getBackup'> }) => {
+  const current = await readServerBackup(api);
+  return !!current && !await runtime.use((engine) => engine.keptBackupKey(current));
+};
+
 export const readStorageCheck = async (api: Pick<KeyApi, 'getAccountData'>) => {
   const keyId = (await api.getAccountData(DEFAULT_KEY_TYPE))?.key;
   if (typeof keyId !== 'string' || !keyId) return null;

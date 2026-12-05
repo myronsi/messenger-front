@@ -14,6 +14,7 @@ import { cn } from '@/shared/lib/utils';
 import { ProfileMusicCard } from './ProfileMusicCard';
 import UserProfileConnections from './UserProfileConnections';
 import { ProfileBio } from '@/entities/message';
+import { ContactVerification } from '@/features/e2ee';
 
 interface UserProfileInfoPanelProps {
   userId?: EntityId;
@@ -54,6 +55,7 @@ const UserProfileInfoPanel: React.FC<UserProfileInfoPanelProps> = ({
       )}
       {music && <ProfileMusicCard music={music} ownerName={ownerName} />}
       <UserProfileConnections userId={userId} />
+      {userId != null && !isCurrentUser && <ContactVerification userId={String(userId)} name={ownerName} />}
       {groups.length > 0 && (
         <section data-testid="profile-common-groups">
           <p className="text-sm text-muted-foreground">{translations.profileRework.mutualGroups}</p>

@@ -1,5 +1,4 @@
-import type { EntityId } from '@/shared/api/entityId';
-import { isPersistedId } from '@/shared/api/entityId';
+import { isPersistedId, type EntityId } from '@/shared/api/entityId';
 import React, { useRef, useState, useEffect } from 'react';
 import { useLatestRef } from '@/shared/lib/useLatestRef';
 import { ChatHeaderSearch, Message } from '@/entities/message';
@@ -24,6 +23,7 @@ import { useGetCurrentUserQuery } from '@/features/profile';
 import { useGetBlockedUsersQuery } from '@/entities/user';
 import { useChatRequest } from './model/useChatRequest';
 import ChatRequestBanner from './ui/ChatRequestBanner';
+import { ContactVerification } from '@/features/e2ee';
 import { useVoiceVideoBlocked } from './model/useVoiceVideoBlocked';
 import { DeletedChatFooter } from './ui/DeletedChatFooter';
 import { MessagePins, type PinChatContext } from '@/features/message-pins';
@@ -82,7 +82,7 @@ const Chat: React.FC<ChatProps> = ({ chatId, chatName, chatDisplayName, interloc
     markMessagesRead, handleSendMessage, handleSendSticker, handleSendRich, handleResendMessage, handleFileUpload,
     createOptimisticUploadMessage, updateOptimisticUploadProgress, markOptimisticUploadFailed,
     settleOptimisticUpload, getFormattedDateLabel, getMessageTime,
-    renderMessageContent, wsRef, encrypted,
+    renderMessageContent, wsRef, encrypted, encryptedPeerId,
   } = useChatRoomState({
     isPreview, chatId, username, token, onBack, userId: userId || 0, firstUnreadMessageId,
     previewModal,
@@ -187,6 +187,7 @@ const Chat: React.FC<ChatProps> = ({ chatId, chatName, chatDisplayName, interloc
         personalOnly: isSaved || request.isRequest || isBlockedByMe || interlocutorDeleted } satisfies PinChatContext} />}
       {request.isRequest && !isSearchOpen && <ChatRequestBanner request={request} chatName={chatName} displayName={chatDisplayName || chatName}
         avatar={interlocutorAvatar} translations={translations} onOpenProfile={onOpenProfile} />}
+      {encryptedPeerId && !isSearchOpen && <ContactVerification userId={encryptedPeerId} name={chatDisplayName || chatName} banner />}
       <ImageDrawingProvider chatId={chatId} enabled={!isPreview && !encrypted} onSent={settleOptimisticUpload}>
       <MessageList
           ref={chatWindowRef}

@@ -18,5 +18,5 @@ export const useDirectEncryption = (chatId: EntityId, username: string) => {
       ? createPayloadEncryption({ chatId: String(chatId), members: [{ id: String(peerId), username: peerName }] })
       : undefined
   ), [encrypted, peerId, peerName, chatId]);
-  return { encrypted, encryptPayload };
+  return { encrypted, encryptPayload, encryptedPeerId: encrypted && peerId != null ? String(peerId) : null };
 };
