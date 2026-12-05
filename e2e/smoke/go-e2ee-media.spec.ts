@@ -7,17 +7,37 @@ import { acceptChatRequestIfPresent, openChatFromList, openPreviewChat, pageAcce
 
 const ENCRYPTED_MEDIA_API = '2.1.0-alpha.72';
 
-const apiParts = (version: string) => {
-  const [core, pre] = version.split('-');
-  return [...core.split('.').map(Number), pre ? Number(pre.split('.').pop()) : Infinity];
+const parseVersion = (version: string) => {
+  const plain = version.split('+')[0];
+  const dash = plain.indexOf('-');
+  const core = dash === -1 ? plain : plain.slice(0, dash);
+  return { core: core.split('.').map(Number), pre: dash === -1 ? [] : plain.slice(dash + 1).split('.') };
 };
 
-const hasEncryptedMedia = (version: string) => {
-  const parts = apiParts(version);
-  const needed = apiParts(ENCRYPTED_MEDIA_API);
-  const index = parts.findIndex((part, at) => part !== needed[at]);
-  return index === -1 || parts[index] > needed[index];
+const compareIdentifiers = (left: string, right: string) => {
+  const leftNumeric = /^\d+$/.test(left);
+  const rightNumeric = /^\d+$/.test(right);
+  if (leftNumeric && rightNumeric) return Number(left) - Number(right);
+  if (leftNumeric !== rightNumeric) return leftNumeric ? -1 : 1;
+  if (left === right) return 0;
+  return left < right ? -1 : 1;
 };
+
+const compareVersions = (left: string, right: string) => {
+  const a = parseVersion(left);
+  const b = parseVersion(right);
+  for (let index = 0; index < 3; index += 1) {
+    if (a.core[index] !== b.core[index]) return a.core[index] - b.core[index];
+  }
+  if (!a.pre.length || !b.pre.length) return b.pre.length - a.pre.length;
+  for (let index = 0; index < Math.min(a.pre.length, b.pre.length); index += 1) {
+    const order = compareIdentifiers(a.pre[index], b.pre[index]);
+    if (order !== 0) return order;
+  }
+  return a.pre.length - b.pre.length;
+};
+
+const hasEncryptedMedia = (version: string) => compareVersions(version, ENCRYPTED_MEDIA_API) >= 0;
 
 type StoredAttachment = {
   id: string; url: string; kind: string; filename: string; content_type: string; encrypted?: boolean;
@@ -40,8 +60,8 @@ const switchedChat = async (anna: Person, ben: Person, opener: string) => {
   return chat!.id;
 };
 
-const skipWithoutEncryptedAttach = async (page: Page) => {
-  test.skip(!await page.getByTestId('attach-menu-button').isVisible(), 'This front still hides attachments in encrypted chats (needs F6a)');
+const expectAttachShown = async (page: Page) => {
+  await expect(page.getByTestId('attach-menu-button'), 'attach button in the encrypted chat').toBeVisible({ timeout: 15_000 });
 };
 
 const attachAndSend = async (page: Page, files: PickedFile[], caption: string) => {
@@ -124,6 +144,7 @@ test.describe('E2EE milestone 3 media on a backend with encrypted uploads', () =
   });
 
   test('an encrypted file with a caption reaches the other side, downloads byte for byte before and after a reload, and the server stores only ciphertext', async ({ browser }) => {
+    test.skip(process.env.E2E_E2EE_FILES !== '1', 'Needs encrypted files in the front (F6a); set E2E_E2EE_FILES=1');
     test.setTimeout(300_000);
     const anna = await signedUp(browser, 'e2ee_anna');
     const ben = await signedUp(browser, 'e2ee_ben');
@@ -133,7 +154,7 @@ test.describe('E2EE milestone 3 media on a backend with encrypted uploads', () =
     const caption = `file caption ${run}`;
     try {
       const chatId = await switchedChat(anna, ben, `hello before the switch ${run}`);
-      await skipWithoutEncryptedAttach(anna.page);
+      await expectAttachShown(anna.page);
 
       await attachAndSend(anna.page, [file], caption);
       const received = bubble(ben.page, file.name);
@@ -191,7 +212,7 @@ test.describe('E2EE milestone 3 media on a backend with encrypted uploads', () =
     const albumCaption = `album caption ${run}`;
     try {
       const chatId = await switchedChat(anna, ben, `hello before the switch ${run}`);
-      await skipWithoutEncryptedAttach(anna.page);
+      await expectAttachShown(anna.page);
       const images = await drawPngs(anna.page, run, 4);
 
       await attachAndSend(anna.page, images.slice(0, 1), photoCaption);
