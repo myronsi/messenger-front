@@ -56,12 +56,12 @@ export const createEncryptedUpload = (chatId: string, memberIds: string[]): Encr
   const source = { file: { url: attachment.id, ...info }, name: file.name || 'file', mimetype: file.type || 'application/octet-stream', size: file.size };
   const caption = voice ? '' : String(formData.get('caption') ?? '').trim();
   const content = item.content(source, caption, parts.parts);
-  const encrypted = await encryptText({ chatId, memberIds, body: content.body, content: { ...content } });
+  const { envelope: encrypted, frankingCommitment } = await encryptText({ chatId, memberIds, body: content.body, content: { ...content } });
   if (encrypted.ciphertext.length > MAX_ENVELOPE) throw new ContentTooLarge();
   if (signal?.aborted) throw cancelled();
   const message: components['schemas']['SendMessageRequest'] = {
     client_temp_id: String(formData.get('client_temp_id') || crypto.randomUUID()), type: voice ? 'voice' : 'file', attachment_id: attachment.id,
-    ...(parts.ids.length ? { attachment_parts: parts.ids } : {}), encrypted,
+    ...(parts.ids.length ? { attachment_parts: parts.ids } : {}), encrypted, franking_commitment: frankingCommitment,
     reply_to: (formData.get('reply_to') as string | null) || null,
   };
   const response = await authFetch(apiUrl(`/chats/${chatId}/messages`), {

@@ -3,6 +3,7 @@ import { apiTask, contractData } from '@/shared/api/tasks';
 import { messengerApi } from '@/shared/api/baseApi';
 import type { EntityId } from '@/shared/api/entityId';
 import type { components } from '@/shared/api/generated/schema';
+import type { FrankedMessage } from '../model/frankedReport';
 
 type Schema = components['schemas'];
 export type AccountStatus = Schema['AccountStatus'];
@@ -26,6 +27,7 @@ export interface ReportMessageArgs {
   messageId: EntityId;
   reason: ContentReportReason;
   note?: string | null;
+  franked?: FrankedMessage[];
 }
 
 export interface ReportGroupArgs {
@@ -85,9 +87,10 @@ export const moderationApi = messengerApi.injectEndpoints({
       invalidatesTags: (_, error, { block }) => (block && !error ? ['Privacy', 'User', 'Chat'] : []),
     }),
     reportMessage: builder.mutation<void, ReportMessageArgs>({
-      queryFn: ({ chatId, messageId, reason, note }, { signal }) => apiTask(async () => {
+      queryFn: ({ chatId, messageId, reason, note, franked }, { signal }) => apiTask(async () => {
         contractData(await apiClient.POST('/chats/{chat_id}/messages/{message_id}/report', {
-          params: { path: { chat_id: String(chatId), message_id: String(messageId) } }, body: { reason, note: note || null }, signal,
+          params: { path: { chat_id: String(chatId), message_id: String(messageId) } },
+          body: { reason, note: note || null, ...(franked?.length ? { franked } : {}) }, signal,
         }));
       }),
     }),

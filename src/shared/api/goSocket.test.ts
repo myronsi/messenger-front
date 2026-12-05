@@ -62,7 +62,8 @@ describe('goClientEvent encrypted text', () => {
     expect(goClientEvent({ type: 'message', client_temp_id: -1, reply_to: 7, encrypted: envelope, mentions: [42] }, 'chat-1')).toEqual({
       type: 'message', chat_id: 'chat-1', client_temp_id: '-1', data: { type: 'text', encrypted: envelope, mentions: ['42'], reply_to: '7' },
     });
-    expect(goClientEvent({ type: 'edit', message_id: 9, encrypted: envelope }, 'chat-1')).toMatchObject({ data: { message_id: '9', encrypted: envelope } });
+    expect(goClientEvent({ type: 'edit', message_id: 9, encrypted: envelope, franking_commitment: 'commit' }, 'chat-1'))
+      .toMatchObject({ data: { message_id: '9', encrypted: envelope, franking_commitment: 'commit' } });
     expect(JSON.stringify(goClientEvent({ type: 'edit', message_id: 9, encrypted: envelope }, 'chat-1'))).not.toContain('content');
   });
 });

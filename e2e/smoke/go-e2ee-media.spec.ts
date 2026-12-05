@@ -115,9 +115,10 @@ const drawPngs = async (page: Page, run: string, count: number): Promise<PickedF
   return pngs.map((data, index) => ({ name: `m3-photo-${run}-${index}.png`, mimeType: 'image/png', buffer: Buffer.from(data, 'base64') }));
 };
 
+test.use({ launchOptions: { args: FAKE_MEDIA_ARGS } });
+
 test.describe('E2EE milestone 3 media on a backend with encrypted uploads', () => {
   test.skip(process.env.E2E_E2EE !== '1', 'Needs a backend with E2EE on; see e2e/smoke/README.md');
-  test.use({ launchOptions: { args: FAKE_MEDIA_ARGS } });
 
   test.beforeEach(async ({ request }) => {
     const meta = await (await request.get(`${process.env.E2E_API_URL}/meta`)).json() as { api_version: string };

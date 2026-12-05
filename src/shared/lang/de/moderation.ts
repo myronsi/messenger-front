@@ -95,6 +95,8 @@ export const moderation = {
     restrictedToastTitle: "Für dein Konto nicht erlaubt",
     restrictedToastDescription: "{action} ist durch deinen Kontostatus gesperrt.",
     reportMessage: "Melden",
+    cantReportWithText: "Diese Nachricht kann nicht mit ihrem Text gemeldet werden",
+    reportUncheckable: "Diese Meldung konnte nicht geprüft werden. Versuche es später noch einmal.",
     reportGroup: "Gruppe melden",
     reportMessageTitle: "Nachricht von {name} melden",
     reportMessageDescription: "Die Moderation sieht diese Nachricht und bis zu 5 Nachrichten davor und danach, so wie du sie siehst. Die Kopie wird 6 Monate aufbewahrt. {name} erfährt nicht, wer gemeldet hat.",

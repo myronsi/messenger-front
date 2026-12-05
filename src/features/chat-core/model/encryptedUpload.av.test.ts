@@ -37,7 +37,7 @@ describe('encrypted voice and video send', () => {
     prepareAv.mockResolvedValue({ kind: 'voice', parts: [], content: (source: Parameters<typeof voiceContent>[0]) => voiceContent({ ...source, duration: 2345, waveform }) });
     encryptMedia.mockResolvedValue({ ciphertext: new Blob(['cipher']), info: info('v'.repeat(43)) });
     uploadCiphertext.mockResolvedValue({ id: 'att-voice' });
-    encryptText.mockResolvedValue(envelope);
+    encryptText.mockResolvedValue({ envelope, frankingCommitment: 'commitment' });
     authFetch.mockResolvedValue(new Response(JSON.stringify({ id: 'm1' }), { status: 201 }));
     const recorded = new File([new Uint8Array(32)], 'voice.webm', { type: 'audio/webm' });
 
@@ -51,7 +51,9 @@ describe('encrypted voice and video send', () => {
       msgtype: 'm.audio', 'io.messenger.voice': true, file: { url: 'att-voice' },
       info: { mimetype: 'audio/webm', duration: 2345, 'io.messenger.waveform': waveform, 'io.messenger.filename': 'voice.webm' },
     });
-    expect(sentBody()).toEqual({ client_temp_id: 'tmp-1', type: 'voice', attachment_id: 'att-voice', encrypted: envelope, reply_to: '5' });
+    expect(sentBody()).toEqual({
+      client_temp_id: 'tmp-1', type: 'voice', attachment_id: 'att-voice', encrypted: envelope, franking_commitment: 'commitment', reply_to: '5',
+    });
   });
 
   it('uploads the video poster as an encrypted thumbnail part and names it in attachment_parts', async () => {
@@ -67,7 +69,7 @@ describe('encrypted voice and video send', () => {
       .mockResolvedValueOnce({ ciphertext: new Blob(['video']), info: info('f'.repeat(43)) })
       .mockResolvedValueOnce({ ciphertext: new Blob(['poster']), info: info('p'.repeat(43)) });
     uploadCiphertext.mockResolvedValueOnce({ id: 'att-video' }).mockResolvedValueOnce({ id: 'att-thumb' });
-    encryptText.mockResolvedValue(envelope);
+    encryptText.mockResolvedValue({ envelope, frankingCommitment: 'commitment' });
     authFetch.mockResolvedValue(new Response(JSON.stringify({ id: 'm2' }), { status: 201 }));
     const clip = new File([new Uint8Array(64)], 'clip.mp4', { type: 'video/mp4' });
 
@@ -85,7 +87,7 @@ describe('encrypted voice and video send', () => {
       },
     });
     const body = sentBody();
-    expect(body).toMatchObject({ type: 'file', attachment_id: 'att-video', attachment_parts: ['att-thumb'] });
+    expect(body).toMatchObject({ type: 'file', attachment_id: 'att-video', attachment_parts: ['att-thumb'], franking_commitment: 'commitment' });
     expect(JSON.stringify(body)).not.toContain('p'.repeat(43));
     expect(JSON.stringify(body)).not.toContain('clip.mp4');
   });

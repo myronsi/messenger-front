@@ -100,7 +100,7 @@ describe('encrypted voice messages between two devices', () => {
       file: { url: 'att-voice', ...info }, name: recording.name, mimetype: recording.type, size: recording.size,
       duration: Math.round(measured!.duration * 1000), waveform: measured!.peaks.map((peak) => Math.round(peak * 255)),
     });
-    const envelope = await encryptText(annaDevice.runtime, annaDevice.api.send, chatId, [ben], { body: content.body, content: { ...content } });
+    const { envelope } = await encryptText(annaDevice.runtime, annaDevice.api.send, chatId, [ben], { body: content.body, content: { ...content } });
     expect(JSON.stringify(envelope)).not.toContain(info.key.k);
     expect(server.calls.some((call) => call.body.includes(info.key.k))).toBe(false);
 

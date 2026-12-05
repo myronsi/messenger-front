@@ -148,6 +148,7 @@ export interface Message extends RichFields, CommentFields {
   read_by: ReadReceiptInfo[];
   mentions?: EntityId[];
   mentions_all?: boolean; encrypted?: components['schemas']['E2EEEnvelope']; chat_id?: EntityId; decrypted_text?: string;
+  franking?: components['schemas']['E2EEFranking'];
   import?: MessageImportInfo | null; signature?: string | null; posted_as_channel?: boolean;
 }
 
@@ -164,8 +165,7 @@ export interface MessageSelection {
 export type EncryptedSource = Pick<Message, 'id' | 'encrypted' | 'chat_id' | 'sender_id' | 'timestamp' | 'is_deleted' | 'content'>;
 export interface ChatPhoto extends Pick<FileMessageContent, 'album' | 'display_url' | 'kind'> {
   id: EntityId; encrypted_message?: EncryptedSource;
-  file_url?: string;
-  url?: string;
+  file_url?: string; url?: string;
   file_name?: string;
   name?: string;
   file_type?: string;
