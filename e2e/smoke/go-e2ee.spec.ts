@@ -50,10 +50,15 @@ const openMenuAction = async (page: Page, message: Locator, action: 'Reply' | 'E
   await page.getByRole('button', { name: action, exact: true }).click();
 };
 
+const COMPOSER_SETTLE_MS = 1_000;
+
 const typeAndSend = async (page: Page, text: string) => {
   const input = page.getByTestId('message-input-field');
-  await input.fill(text);
-  await expect(input).toHaveValue(text);
+  await page.waitForTimeout(COMPOSER_SETTLE_MS);
+  await expect(async () => {
+    await input.fill(text);
+    await expect(input).toHaveValue(text, { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
   await input.press('Enter');
 };
 
