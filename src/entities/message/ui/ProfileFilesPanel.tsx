@@ -8,6 +8,7 @@ import { resolveMediaUrl } from '@/shared/lib/resolveMediaUrl';
 import { formatDateLabel, formatTime } from '@/shared/utils/dateFormatters';
 import type { ChatFile } from '../model/types';
 import FileMessage from './FileMessage';
+import { EncryptedFileItems } from './EncryptedListItems';
 import { EmojiText } from '@/shared/ui/CustomEmoji';
 
 interface ProfileFilesPanelProps {
@@ -49,9 +50,15 @@ export const ProfileFilesPanel: React.FC<ProfileFilesPanelProps> = ({ files, isL
             return (
               <div key={file.id} data-testid="profile-file" className="flex flex-col items-start">
                 <div className="w-full max-w-full rounded-bubble bg-accent px-3 py-2 text-accent-foreground">
-                  <FileMessage config={getFileTypeConfig(name) ?? genericFileType(translations.genericFile)} fileName={name}
-                    fileUrl={resolveMediaUrl(file.file_url ?? '')} isMobile={isMobile} fileSize={file.file_size} />
-                  {file.caption && <div className="mt-1 line-clamp-2 text-sm">{file.caption}</div>}
+                  {file.encrypted_message ? (
+                    <EncryptedFileItems source={file.encrypted_message} isMobile={isMobile} getFileTypeConfig={getFileTypeConfig} />
+                  ) : (
+                    <>
+                      <FileMessage config={getFileTypeConfig(name) ?? genericFileType(translations.genericFile)} fileName={name}
+                        fileUrl={resolveMediaUrl(file.file_url ?? '')} isMobile={isMobile} fileSize={file.file_size} />
+                      {file.caption && <div className="mt-1 line-clamp-2 text-sm">{file.caption}</div>}
+                    </>
+                  )}
                 </div>
                 <div className="mt-1 flex max-w-full items-center gap-2 px-1 text-[11px] text-muted-foreground">
                   <span className="min-w-0 truncate"><EmojiText text={[isMine ? translations.replyFromYou : file.sender, when].filter(Boolean).join(' · ')} /></span>

@@ -77,6 +77,7 @@ const stored = (track: AudioTrack): AudioTrack => ({
 });
 
 export const rememberPlayed = (track: AudioTrack) => {
+  if (track.encrypted) return;
   commit({ ...library, history: [stored(track), ...library.history.filter((item) => !same(item, track))].slice(0, MAX_HISTORY) });
 };
 

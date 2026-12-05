@@ -118,3 +118,92 @@ export const placeholderDataURL = (placeholder?: string | null): string | undefi
   cache.set(placeholder, url);
   return url ?? undefined;
 };
+
+export const MAX_THUMBHASH_SIDE = 100;
+
+type ChannelCode = { dc: number; ac: number[]; scale: number };
+
+export const rgbaToThumbHash = (w: number, h: number, rgba: ArrayLike<number>): Uint8Array => {
+  if (w < 1 || h < 1 || w > MAX_THUMBHASH_SIDE || h > MAX_THUMBHASH_SIDE) throw new Error(`${w}x${h} does not fit in ${MAX_THUMBHASH_SIDE}x${MAX_THUMBHASH_SIDE}`);
+  const count = w * h;
+  let avgR = 0;
+  let avgG = 0;
+  let avgB = 0;
+  let avgA = 0;
+  for (let i = 0, j = 0; i < count; i += 1, j += 4) {
+    const alpha = rgba[j + 3] / 255;
+    avgR += (alpha / 255) * rgba[j];
+    avgG += (alpha / 255) * rgba[j + 1];
+    avgB += (alpha / 255) * rgba[j + 2];
+    avgA += alpha;
+  }
+  if (avgA) {
+    avgR /= avgA;
+    avgG /= avgA;
+    avgB /= avgA;
+  }
+  const hasAlpha = avgA < count;
+  const limit = hasAlpha ? 5 : 7;
+  const lx = Math.max(1, Math.round((limit * w) / Math.max(w, h)));
+  const ly = Math.max(1, Math.round((limit * h) / Math.max(w, h)));
+  const l = new Float64Array(count);
+  const p = new Float64Array(count);
+  const q = new Float64Array(count);
+  const a = new Float64Array(count);
+  for (let i = 0, j = 0; i < count; i += 1, j += 4) {
+    const alpha = rgba[j + 3] / 255;
+    const r = avgR * (1 - alpha) + (alpha / 255) * rgba[j];
+    const g = avgG * (1 - alpha) + (alpha / 255) * rgba[j + 1];
+    const b = avgB * (1 - alpha) + (alpha / 255) * rgba[j + 2];
+    l[i] = (r + g + b) / 3;
+    p[i] = (r + g) / 2 - b;
+    q[i] = r - g;
+    a[i] = alpha;
+  }
+  const encode = (channel: Float64Array, nx: number, ny: number): ChannelCode => {
+    let dc = 0;
+    let scale = 0;
+    const ac: number[] = [];
+    const fx = new Float64Array(w);
+    for (let cy = 0; cy < ny; cy += 1) {
+      for (let cx = 0; cx * ny < nx * (ny - cy); cx += 1) {
+        let f = 0;
+        for (let x = 0; x < w; x += 1) fx[x] = Math.cos((Math.PI / w) * cx * (x + 0.5));
+        for (let y = 0; y < h; y += 1) {
+          const fy = Math.cos((Math.PI / h) * cy * (y + 0.5));
+          for (let x = 0; x < w; x += 1) f += channel[x + y * w] * fx[x] * fy;
+        }
+        f /= count;
+        if (cx || cy) {
+          ac.push(f);
+          scale = Math.max(scale, Math.abs(f));
+        } else {
+          dc = f;
+        }
+      }
+    }
+    return { dc, scale, ac: scale ? ac.map((value) => 0.5 + (0.5 / scale) * value) : ac };
+  };
+  const lc = encode(l, Math.max(3, lx), Math.max(3, ly));
+  const pc = encode(p, 3, 3);
+  const qc = encode(q, 3, 3);
+  const ac = hasAlpha ? encode(a, 5, 5) : null;
+  const landscape = w > h;
+  const header24 = Math.round(63 * lc.dc) | (Math.round(31.5 + 31.5 * pc.dc) << 6) | (Math.round(31.5 + 31.5 * qc.dc) << 12)
+    | (Math.round(31 * lc.scale) << 18) | ((hasAlpha ? 1 : 0) << 23);
+  const header16 = (landscape ? ly : lx) | (Math.round(63 * pc.scale) << 3) | (Math.round(63 * qc.scale) << 9) | ((landscape ? 1 : 0) << 15);
+  const hash = [header24 & 255, (header24 >> 8) & 255, header24 >> 16, header16 & 255, header16 >> 8];
+  if (ac) hash.push(Math.round(15 * ac.dc) | (Math.round(15 * ac.scale) << 4));
+  const start = hash.length;
+  let index = 0;
+  for (const values of ac ? [lc.ac, pc.ac, qc.ac, ac.ac] : [lc.ac, pc.ac, qc.ac]) {
+    for (const value of values) {
+      const at = start + (index >> 1);
+      hash[at] = (hash[at] ?? 0) | (Math.round(15 * value) << ((index & 1) << 2));
+      index += 1;
+    }
+  }
+  return new Uint8Array(hash);
+};
+
+export const thumbHashBase64 = (hash: Uint8Array) => btoa(String.fromCharCode(...hash));

@@ -5,7 +5,7 @@ import type { AudioTrack } from './audioTypes';
 const RETRY_WINDOW_MS = 10_000;
 const retried = new Map<string, number>();
 
-const streamable = (track: AudioTrack | null) => (track?.kind === 'music' ? attachmentIdOf(track.src) : undefined);
+const streamable = (track: AudioTrack | null) => (track?.kind === 'music' && !track.encrypted ? attachmentIdOf(track.src) : undefined);
 
 export const streamingSource = async (track: AudioTrack): Promise<string | null> => {
   const id = streamable(track);

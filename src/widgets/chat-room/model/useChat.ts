@@ -168,5 +168,6 @@ export const useChat = (
     wsRef,
     encrypted,
     encryptedPeerId,
+    encryptedUpload: encryptPayload?.upload,
   };
 };
