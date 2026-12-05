@@ -61,6 +61,9 @@ export const keyApi = {
     if (result.response.status === 404) return null;
     return contractData(result);
   },
+  getBackupKeys: async (version: string, from?: string): Promise<Schemas['E2EEBackupKeys']> => contractData(
+    await apiClient.GET('/e2ee/room-keys/keys', { params: { query: from ? { version, from } : { version } } }),
+  ),
   createBackup: async (algorithm: string, authData: E2eeObject) => contractData(
     await apiClient.POST('/e2ee/room-keys/version', { body: { algorithm, auth_data: authData } }),
   ).version,

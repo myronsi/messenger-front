@@ -12,23 +12,24 @@ export const sessionId = 'a1f4c2d6-0e7b-4b8a-9c3d-6e5f4a3b2c10';
 export const otherSession = 'c3a6e4d8-2a9d-4dac-9e5f-8a7b6c5d4e32';
 export const runtimes: CryptoRuntime[] = [];
 
-export const device = async (server: FakeKeyServer, deviceId = sessionId) => {
+export const device = async (server: FakeKeyServer, deviceId = sessionId, owner = userId) => {
   const engines = memoryEngines();
   const runtime = createCryptoRuntime({
-    api: serverApi(server, userId, deviceId), storeKeys: memoryStoreKeys(), lock: fakeLocks().lock, openEngine: engines.open, ...timers(),
+    api: serverApi(server, owner, deviceId), storeKeys: memoryStoreKeys(), lock: fakeLocks().lock, openEngine: engines.open, ...timers(),
   });
   runtimes.push(runtime);
   runtime.start(deviceId);
   await vi.waitFor(() => expect(runtime.getState().status).toBe('ready'));
-  const api: Pick<KeyApi, 'send' | 'putAccountData' | 'createBackup' | 'getAccountData' | 'getBackup'> = {
-    send: server.senderFor(userId, deviceId),
-    putAccountData: async (type, content) => server.putAccountData(userId, deviceId, type, content),
-    createBackup: async (algorithm, authData) => server.createBackup(userId, deviceId, algorithm, authData),
-    getAccountData: async (type) => server.getAccountData(userId, type),
+  const api: Pick<KeyApi, 'send' | 'putAccountData' | 'createBackup' | 'getAccountData' | 'getBackup' | 'getBackupKeys'> = {
+    send: server.senderFor(owner, deviceId),
+    putAccountData: async (type, content) => server.putAccountData(owner, deviceId, type, content),
+    createBackup: async (algorithm, authData) => server.createBackup(owner, deviceId, algorithm, authData),
+    getAccountData: async (type) => server.getAccountData(owner, type),
     getBackup: async () => {
-      const backup = server.backups.get(userId);
+      const backup = server.backups.get(owner);
       return backup ? { ...backup, count: 0, etag: '0' } : null;
     },
+    getBackupKeys: async (version) => server.backupKeys(owner, version),
   };
   return { runtime, api, engines };
 };

@@ -39,6 +39,8 @@ export const createCryptoRuntime = (deps: RuntimeDeps) => {
   const clearTimer = deps.clearTimer ?? ((timer) => clearTimeout(timer as ReturnType<typeof setTimeout>));
   const now = deps.now ?? Date.now;
   const listeners = new Set<() => void>();
+  const keyListeners = new Set<() => void>();
+  const keysChanged = () => keyListeners.forEach((listener) => listener());
   let state: RuntimeState = { status: 'idle', userId: null };
   let session: Session | null = null;
 
@@ -55,7 +57,8 @@ export const createCryptoRuntime = (deps: RuntimeDeps) => {
   };
 
   const applySync = async (current: Session, engine: CryptoEngine, sync: E2eeSync) => {
-    await engine.receiveSync(sync);
+    const processed = await engine.receiveSync(sync);
+    if (processed > 0 || sync.device_lists.changed.length > 0) keysChanged();
     current.since = sync.next_batch;
     await deps.storeKeys.saveSince(current.sessionId, sync.next_batch);
     current.syncWanted = current.syncWanted || sync.to_device.more;
@@ -209,6 +212,11 @@ export const createCryptoRuntime = (deps: RuntimeDeps) => {
   return {
     getState: () => state,
     sessionKey: (): object | null => session,
+    subscribeKeys(listener: () => void) {
+      keyListeners.add(listener);
+      return () => { keyListeners.delete(listener); };
+    },
+    keysChanged,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
