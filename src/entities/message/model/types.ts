@@ -162,10 +162,8 @@ export interface MessageSelection {
 }
 
 export type EncryptedSource = Pick<Message, 'id' | 'encrypted' | 'chat_id' | 'sender_id' | 'timestamp' | 'is_deleted' | 'content'>;
-
 export interface ChatPhoto extends Pick<FileMessageContent, 'album' | 'display_url' | 'kind'> {
-  id: EntityId;
-  encrypted_message?: EncryptedSource;
+  id: EntityId; encrypted_message?: EncryptedSource;
   file_url?: string;
   url?: string;
   file_name?: string;
@@ -187,8 +185,7 @@ export interface ChatPhotosResponse {
 }
 
 export interface ChatAudio {
-  id: EntityId;
-  encrypted_message?: EncryptedSource;
+  id: EntityId; encrypted_message?: EncryptedSource;
   file_url?: string;
   url?: string;
   file_name?: string;
@@ -207,8 +204,7 @@ export interface ChatAudiosResponse {
 }
 
 export interface ChatFile {
-  id: EntityId;
-  encrypted_message?: EncryptedSource;
+  id: EntityId; encrypted_message?: EncryptedSource;
   file_url?: string;
   file_name?: string;
   file_type?: string;

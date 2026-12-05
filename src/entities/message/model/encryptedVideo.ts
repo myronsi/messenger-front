@@ -36,7 +36,9 @@ export const downloadCiphertext = async (url: string, expected: number, onProgre
   return new Blob(chunks);
 };
 
-export const decryptVideo = async (url: string, file: EncryptedFileInfo, mimetype: string, size: number, onProgress: (percent: number) => void, signal?: AbortSignal) => (
+export const decryptVideo = async (
+  url: string, file: EncryptedFileInfo, mimetype: string, size: number, onProgress: (percent: number) => void, signal?: AbortSignal,
+) => (
   decryptMedia(await downloadCiphertext(url, size, onProgress, signal), file, mimetype)
 );
 

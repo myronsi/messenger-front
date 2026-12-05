@@ -88,7 +88,8 @@ describe('media lists of an encrypted chat', () => {
     expect(screen.getByText('demo.mp3')).toBeInTheDocument();
     expect(screen.getByText('not-audio.bin')).toBeInTheDocument();
     expect(screen.getByTestId('encrypted-list-placeholder')).toHaveTextContent("This message can't be decrypted");
-    fireEvent.click(screen.getAllByRole('button', { name: /^Play / }).at(-1)!);
+    const plays = screen.getAllByRole('button', { name: /^Play / });
+    fireEvent.click(plays[plays.length - 1]);
     expect(playAudio).toHaveBeenCalledOnce();
     const [track] = playAudio.mock.calls[0];
     expect(track).toMatchObject({ id: 'a1', kind: 'voice', duration: 4.2, encrypted: { file: encryptedFile('a1-f'), mimetype: 'audio/webm' } });

@@ -1,9 +1,10 @@
 import { initAsync } from '@matrix-org/matrix-sdk-crypto-wasm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { audioPlayerState, encryptedTrack, playAudio, shownMedia, stopAudio } from '@/entities/message';
-import { prepareAv } from '@/features/chat-core/model/encryptedAv';
 import { createRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
+import { voiceContent } from '@/shared/e2eeMedia/content';
 import { encryptFile } from '@/shared/e2eeMedia/encryptedFile';
+import { readWaveform } from '@/shared/lib/waveform';
 import { FakeKeyServer } from '../test/fakeKeyServer';
 import { device, runtimes, sessionId, userId } from '../test/setupDevice';
 import { decryptEnvelope, encryptText, type Envelope, type ReadResult } from './encryptedChats';
@@ -92,17 +93,20 @@ describe('encrypted voice messages between two devices', () => {
     const benDevice = await ready(server, benSession, benId);
     const recording = new File([wav(1.5)], 'voice.wav', { type: 'audio/wav' });
 
-    const av = await prepareAv(recording, true);
+    const measured = await readWaveform(recording);
     const { ciphertext, info } = await encryptFile(recording);
     stored.set('cipher:voice', ciphertext);
-    const content = av!.content({ file: { url: 'att-voice', ...info }, name: recording.name, mimetype: recording.type, size: recording.size }, '');
+    const content = voiceContent({
+      file: { url: 'att-voice', ...info }, name: recording.name, mimetype: recording.type, size: recording.size,
+      duration: Math.round(measured!.duration * 1000), waveform: measured!.peaks.map((peak) => Math.round(peak * 255)),
+    });
     const envelope = await encryptText(annaDevice.runtime, annaDevice.api.send, chatId, [ben], { body: content.body, content: { ...content } });
     expect(JSON.stringify(envelope)).not.toContain(info.key.k);
     expect(server.calls.some((call) => call.body.includes(info.key.k))).toBe(false);
 
-    const result = await readSoon(benDevice, anna, 'm-voice', envelope);
+    const result = await readSoon(benDevice, anna, 'm-voice', envelope) as ReadResult;
     expect(result.kind).toBe('text');
-    const received = result.kind === 'text' ? result.content! : {};
+    const received = result.kind === 'text' && result.content ? result.content : {};
     const message = { content: { attachment_id: 'att-voice', kind: 'voice' as const, file_url: CONTENT, file_name: '', file_type: 'voice', file_size: ciphertext.size } };
     const [shown] = shownMedia(message, received);
     expect(shown.voice).toBe(true);

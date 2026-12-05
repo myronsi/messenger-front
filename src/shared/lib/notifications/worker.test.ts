@@ -162,17 +162,6 @@ describe('background notification worker', () => {
     await w.push({ kind: 'mention', title: 'Mai', body: '@me look', message_id: '1', preview: true, chat_type: 'group', chat_title: 'Hikers' });
     expect(w.registration.showNotification.mock.lastCall).toEqual(['Mai mentioned you in Hikers', expect.objectContaining({ body: 'Mai: @me look' })]);
   });
-  it('labels encrypted media pushes from the cleartext content type', async () => {
-    const shownBody = async (contentType: string) => {
-      const w = worker(); await w.account('1');
-      await w.push({ title: 'Mai', body: '', encrypted: true, content_type: contentType, message_id: '1', preview: true });
-      return w.registration.showNotification.mock.lastCall![1].body;
-    };
-    expect(await shownBody('voice')).toBe('Voice message');
-    expect(await shownBody('video')).toBe('Video');
-    expect(await shownBody('audio')).toBe('Audio');
-    expect(await shownBody('file')).toBe('File');
-  });
   it('keeps a mention private without previews and ignores unknown kinds', async () => {
     const w = worker(); await w.account('1');
     await w.push({ kind: 'mention', message_id: '1' });

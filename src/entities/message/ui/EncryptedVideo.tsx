@@ -104,7 +104,8 @@ export const EncryptedVideo: React.FC<EncryptedVideoProps> = ({ item, url, attac
             <span className="pointer-events-none absolute bottom-2 left-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-medium tabular-nums">{formatAudioTime(length)}</span>
           )}
           <div className="absolute right-1.5 top-1.5 rounded-full bg-black/45">
-            <DownloadButton fileUrl={url} fileName={name} icon={<Download size={16} />} onDownload={(signal) => saveDecryptedFile(url, item.file, name, signal)} />
+            <DownloadButton fileUrl={url} fileName={name} icon={<Download size={16} />}
+              onDownload={(signal) => saveDecryptedFile(url, item.file, name, signal)} />
           </div>
         </>
       )}

@@ -87,11 +87,10 @@ const load = async (index: number, startAt = 0) => {
   emit({ track, index, playing: false, loading: true, error: false, time: startAt, duration: usable(track.duration) ? track.duration : 0 });
   updateMediaSession();
   const url = resolveMediaUrl(track.src);
-  const secret = track.encrypted;
-  let source = secret ? url : (await streamingSource(track)) ?? url;
+  let source = track.encrypted ? url : (await streamingSource(track)) ?? url;
   if (run !== loadRun) return;
-  if (secret || (source === url && isProtectedMedia(url))) {
-    const current = secret ? acquireDecryptedMedia(url, secret.file, secret.mimetype) : acquireMedia(url);
+  if (track.encrypted || (source === url && isProtectedMedia(url))) {
+    const current = track.encrypted ? acquireDecryptedMedia(url, track.encrypted.file, track.encrypted.mimetype) : acquireMedia(url);
     lease = current;
     try {
       source = await current.promise;
@@ -102,7 +101,7 @@ const load = async (index: number, startAt = 0) => {
     if (run !== loadRun) return;
   }
   audio.src = source;
-  if (!secret) enrichWhenPlaying(audio, run, track, source);
+  if (!track.encrypted) enrichWhenPlaying(audio, run, track, source);
   audio.defaultPlaybackRate = getPlaybackSpeed();
   audio.playbackRate = getPlaybackSpeed();
   if (startAt > 0) audio.currentTime = startAt;

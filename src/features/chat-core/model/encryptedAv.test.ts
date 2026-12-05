@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { THUMBNAIL_LIMIT } from '@/shared/e2eeMedia/content';
+import type { EncryptedFile } from '@/shared/e2eeMedia/encryptedFile';
 import { thumbHashAspect, thumbHashToRGBA } from '@/shared/lib/thumbhash';
 import { avKindOf, posterFrom, prepareAv, probeVoice, readVideoFrame } from './encryptedAv';
 
@@ -87,7 +88,7 @@ describe('encrypted voice, audio and video preparation', () => {
     vi.stubGlobal('AudioContext', WavContext);
     const recorded = new File([wav(FIXTURE_SECONDS)], 'voice.wav', { type: 'audio/wav' });
     const av = await prepareAv(recorded, true);
-    const file = { url: 'att-1', key: { kty: 'oct', alg: 'A256CTR', key_ops: ['encrypt', 'decrypt'], ext: true, k: 'k' }, iv: 'iv', hashes: { sha256: 'h' }, v: 'v2' } as const;
+    const file: EncryptedFile = { url: 'att-1', key: { kty: 'oct', alg: 'A256CTR', key_ops: ['encrypt', 'decrypt'], ext: true, k: 'k' }, iv: 'iv', hashes: { sha256: 'h' }, v: 'v2' };
     const content = av!.content({ file, name: recorded.name, mimetype: recorded.type, size: recorded.size }, 'not a caption');
 
     expect(av!.kind).toBe('voice');

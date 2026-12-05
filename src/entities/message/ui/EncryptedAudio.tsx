@@ -25,7 +25,8 @@ export const EncryptedAudio: React.FC<EncryptedAudioProps> = ({ messageId, item,
       {!voice && (
         <div className="mb-0.5 flex max-w-[260px] items-center gap-1">
           <div data-testid="audio-file-name" className="min-w-0 flex-1 truncate text-xs font-medium opacity-90" title={name}>{name}</div>
-          <DownloadButton fileUrl={url} fileName={name} icon={<Download size={16} />} onDownload={(signal) => saveDecryptedFile(url, item.file, name, signal)} />
+          <DownloadButton fileUrl={url} fileName={name} icon={<Download size={16} />}
+            onDownload={(signal) => saveDecryptedFile(url, item.file, name, signal)} />
         </div>
       )}
       <AudioMessage fileUrl={url} messageId={messageId} duration={seconds(item.info.duration)} waveform={item.info['io.messenger.waveform']}

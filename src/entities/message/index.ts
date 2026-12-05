@@ -20,8 +20,7 @@ export { analyzeAudio, createAudioContext, formatAudioTime } from './model/audio
 export * from './model/audioPlayer';
 export * from './model/audioLibrary'; export * from './model/playlistExports';
 export { startAudioSession } from './model/audioSession';
-export { attachmentIdFromUrl, messageAudioTrack } from './model/messageAudioTrack';
-export { encryptedAudioTrack, encryptedTrack, shownMedia } from './model/encryptedAudio';
+export { attachmentIdFromUrl, messageAudioTrack } from './model/messageAudioTrack'; export { encryptedAudioTrack, encryptedTrack, shownMedia } from './model/encryptedAudio';
 export * from './model/trackActions';
 export { TrackMenu } from './ui/TrackMenu';
 export { AddToPlaylistDialog, AddToPlaylistHost } from './ui/AddToPlaylistDialog';

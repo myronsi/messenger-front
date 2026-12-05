@@ -154,7 +154,8 @@ export const prepareAv = async (file: File, voice: boolean): Promise<AvMedia | n
       kind,
       ...(video.poster ? { poster: video.poster } : {}),
       content: (source, caption, thumbnail) => videoContent({
-        ...source, w: video.w, h: video.h, duration: video.duration, ...(thumbnail ? { thumbnail } : {}), ...(video.thumbhash ? { thumbhash: video.thumbhash } : {}),
+        ...source, w: video.w, h: video.h, duration: video.duration,
+        ...(thumbnail ? { thumbnail } : {}), ...(video.thumbhash ? { thumbhash: video.thumbhash } : {}),
       }, caption),
     };
   }

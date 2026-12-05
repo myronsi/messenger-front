@@ -29,7 +29,8 @@ const cancelled = () => new Error('Upload cancelled');
 const uploadPoster = async (poster: Poster, kind: 'video', signal?: AbortSignal): Promise<{ id: string; part: EncryptedPart }> => {
   const { ciphertext, info } = await encryptMedia(poster.blob);
   const attachment = await uploadCiphertext(ciphertext, { kind, part: 'thumbnail', signal });
-  return { id: attachment.id, part: { file: { url: attachment.id, ...info }, info: { mimetype: poster.blob.type, size: poster.blob.size, w: poster.w, h: poster.h } } };
+  const partInfo = { mimetype: poster.blob.type, size: poster.blob.size, w: poster.w, h: poster.h };
+  return { id: attachment.id, part: { file: { url: attachment.id, ...info }, info: partInfo } };
 };
 
 const fileOf = (formData: FormData) => formData.getAll('file').find((entry): entry is File => typeof entry !== 'string');
