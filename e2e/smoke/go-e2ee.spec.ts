@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import {
   acceptChatRequestIfPresent, closeProfile, confirmRecoveryReceipt, createEnglishContext, createSmokeUser, openChatFromList, openPreviewChat, openProfile,
   openSecuritySetting, pageAccessToken, registerUser, sendMessage, waitForLoginPage, waitForMessenger, type SmokeUser,
@@ -28,6 +28,55 @@ const callApi = async <T,>(page: Page, path: string, method = 'GET', body?: unkn
   expect(result.status, `${method} ${path}`).toBe(200);
   return result.body as T;
 };
+
+const callApiStatus = async (page: Page, path: string, method: string, body: unknown) => {
+  const token = await pageAccessToken(page);
+  return page.evaluate(async ({ url, token, method, body }) => {
+    const response = await fetch(url, {
+      method,
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return { status: response.status, body: await response.json().catch(() => null) as { code?: string } | null };
+  }, { url: `${process.env.E2E_API_URL}${path}`, token, method, body });
+};
+
+const encryptionLine = (page: Page) => page.getByTestId('system-message').filter({ hasText: 'Messages below are end-to-end encrypted' });
+const bubble = (page: Page, text: string) => page.locator('[data-message-id]').filter({ hasText: text });
+const notDecrypted = /Encrypted message|Waiting for the key for this message|This message can't be decrypted|Sent from a device its owner hasn't verified/;
+
+const openMenuAction = async (page: Page, message: Locator, action: 'Reply' | 'Edit' | 'Delete') => {
+  await message.click({ button: 'right' });
+  await page.getByRole('button', { name: action, exact: true }).click();
+};
+
+const typeAndSend = async (page: Page, text: string) => {
+  const input = page.getByTestId('message-input-field');
+  await input.fill(text);
+  await expect(input).toHaveValue(text);
+  await input.press('Enter');
+};
+
+const replyTo = async (page: Page, message: Locator, text: string) => {
+  await openMenuAction(page, message, 'Reply');
+  await expect(page.getByText(/^Reply to /)).toBeVisible();
+  await typeAndSend(page, text);
+  await expect(bubble(page, text).last()).toBeVisible({ timeout: 30_000 });
+};
+
+const editMessage = async (page: Page, message: Locator, text: string) => {
+  await openMenuAction(page, message, 'Edit');
+  await expect(page.getByTestId('message-input-field')).not.toHaveValue('');
+  await typeAndSend(page, text);
+};
+
+const reopenChat = async (page: Page, chatName: string) => {
+  await page.reload();
+  await waitForMessenger(page);
+  await openChatFromList(page, chatName);
+};
+
+type HistoryItem = { id: string; type: string; content: string | null; is_deleted: boolean; encrypted?: { ciphertext: string } | null };
 
 const matrixId = async (page: Page) => `@${(await callApi<{ id: string | number }>(page, '/me')).id}:${serverName}`;
 
@@ -99,44 +148,84 @@ test.describe('E2EE milestone 1 on a backend with E2EE on', () => {
     }
   });
 
-  test('a direct chat switches to encryption, and both users read, edit and reload its text', async ({ browser }) => {
-    test.setTimeout(180_000);
+  test('a direct chat switches to encryption; text, reply, edit and delete reach the other side and survive a reload, while the server holds only envelopes', async ({ browser }) => {
+    test.setTimeout(300_000);
     const anna = await signedUp(browser, 'e2ee_anna');
     const ben = await signedUp(browser, 'e2ee_ben');
+    const run = Date.now().toString(36);
+    const plainBefore = `hello before the switch ${run}`;
+    const first = `first ${run}`;
+    const changed = `changed ${run}`;
+    const reply = `reply ${run}`;
+    const replyChanged = `reply changed ${run}`;
+    const doomed = `doomed ${run}`;
+    const refused = `plain after the switch ${run}`;
     try {
       await turnOnHistoryProtection(anna.page, anna.user);
       await turnOnHistoryProtection(ben.page, ben.user);
       await openPreviewChat(anna.page, ben.user.username);
-      await sendMessage(anna.page, 'hello before the switch');
-      await expect(anna.page.getByTestId('system-message').filter({ hasText: 'Messages below are end-to-end encrypted' })).toBeVisible({ timeout: 30_000 });
+      await sendMessage(anna.page, plainBefore);
+      await expect(encryptionLine(anna.page)).toBeVisible({ timeout: 30_000 });
 
-      const secret = `secret ${Date.now().toString(36)}`;
-      await sendMessage(anna.page, secret);
+      await sendMessage(anna.page, first);
       if (!await acceptChatRequestIfPresent(ben.page, anna.user.username)) await openChatFromList(ben.page, anna.user.username);
-      await expect(ben.page.locator('[data-message-id]').filter({ hasText: secret })).toBeVisible({ timeout: 30_000 });
+      await expect(encryptionLine(ben.page)).toBeVisible({ timeout: 30_000 });
+      await expect(bubble(ben.page, first)).toBeVisible({ timeout: 30_000 });
+      const firstId = await bubble(ben.page, first).getAttribute('data-message-id');
+
+      await replyTo(ben.page, bubble(ben.page, first), reply);
+      await expect(bubble(anna.page, reply)).toBeVisible({ timeout: 30_000 });
+      await expect(bubble(anna.page, reply)).toContainText(first);
+
+      await editMessage(anna.page, bubble(anna.page, first).first(), changed);
+      await expect(ben.page.locator(`[data-message-id="${firstId}"]`)).toContainText(changed, { timeout: 30_000 });
+      await expect(ben.page.locator(`[data-message-id="${firstId}"]`)).not.toContainText(first);
+
+      await editMessage(ben.page, bubble(ben.page, reply).last(), replyChanged);
+      await expect(bubble(anna.page, replyChanged)).toBeVisible({ timeout: 30_000 });
+
+      await sendMessage(anna.page, doomed);
+      await expect(bubble(ben.page, doomed)).toBeVisible({ timeout: 30_000 });
+      await openMenuAction(anna.page, bubble(anna.page, doomed), 'Delete');
+      const dialog = anna.page.getByTestId('action-dialog');
+      await expect(dialog).toContainText('Delete message?');
+      await dialog.getByTestId('action-dialog-option').click();
+      await expect(dialog.getByRole('checkbox', { name: /^(Also delete for|Delete for both)/ })).toBeChecked();
+      await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+      await expect(bubble(anna.page, doomed)).toHaveCount(0);
+      await expect(bubble(ben.page, doomed)).toHaveCount(0, { timeout: 30_000 });
 
       const chats = await callApi<{ items: { id: string; encrypted_since?: string | null }[] }>(ben.page, '/chats');
       const chat = chats.items.find((item) => item.encrypted_since);
-      expect(chat).toBeDefined();
-      const history = await callApi<{ items: { content: string | null; encrypted?: { ciphertext: string } }[] }>(ben.page, `/chats/${chat!.id}/messages`);
-      expect(JSON.stringify(history)).not.toContain(secret);
-      expect(history.items.some((item) => item.encrypted?.ciphertext && item.content === null)).toBe(true);
+      expect(chat, 'chat with encrypted_since').toBeDefined();
+      const plainSend = await callApiStatus(anna.page, `/chats/${chat!.id}/messages`, 'POST', { type: 'text', content: refused, client_temp_id: crypto.randomUUID() });
+      expect(plainSend.status, 'plain send to an encrypted chat').toBe(409);
+      expect(plainSend.body?.code).toBe('chat_encrypted');
 
-      await sendMessage(ben.page, `${secret} back`);
-      await expect(anna.page.locator('[data-message-id]').filter({ hasText: `${secret} back` })).toBeVisible({ timeout: 30_000 });
-      await ben.page.reload();
-      await waitForMessenger(ben.page);
-      await openChatFromList(ben.page, anna.user.username);
-      await expect(ben.page.locator('[data-message-id]').filter({ hasText: secret }).first()).toBeVisible({ timeout: 30_000 });
+      for (const viewer of [anna.page, ben.page]) {
+        const history = await callApi<{ items: HistoryItem[] }>(viewer, `/chats/${chat!.id}/messages`);
+        const raw = JSON.stringify(history);
+        for (const text of [first, changed, reply, replyChanged, doomed, refused]) expect(raw, 'plaintext on the server').not.toContain(text);
+        const texts = history.items.filter((item) => item.type === 'text');
+        expect(texts.filter((item) => item.content !== null).map((item) => item.content)).toEqual([plainBefore]);
+        const envelopes = texts.filter((item) => item.content === null && !item.is_deleted);
+        expect(envelopes).toHaveLength(2);
+        expect(envelopes.every((item) => !!item.encrypted?.ciphertext)).toBe(true);
+        expect(texts.filter((item) => item.is_deleted).every((item) => !item.encrypted)).toBe(true);
+      }
 
-      const own = anna.page.locator('[data-message-id]').filter({ hasText: secret }).first();
-      await own.click({ button: 'right' });
-      await anna.page.getByRole('button', { name: 'Edit', exact: true }).click();
-      await anna.page.getByTestId('message-input-field').fill(`${secret} edited`);
-      await anna.page.getByTestId('message-input-field').press('Enter');
-      await expect(ben.page.locator('[data-message-id]').filter({ hasText: `${secret} edited` })).toBeVisible({ timeout: 30_000 });
+      await reopenChat(anna.page, ben.user.username);
+      await reopenChat(ben.page, anna.user.username);
+      for (const viewer of [anna.page, ben.page]) {
+        await expect(encryptionLine(viewer)).toBeVisible({ timeout: 30_000 });
+        await expect(bubble(viewer, changed).first()).toBeVisible({ timeout: 30_000 });
+        await expect(bubble(viewer, replyChanged)).toBeVisible({ timeout: 30_000 });
+        await expect(bubble(viewer, plainBefore)).toBeVisible();
+        await expect(bubble(viewer, doomed)).toHaveCount(0);
+        await expect(viewer.locator('[data-message-id]').filter({ hasText: notDecrypted })).toHaveCount(0);
+      }
 
-      await anna.page.locator('[data-message-id]').filter({ hasText: 'hello before the switch' }).click({ button: 'right' });
+      await bubble(anna.page, plainBefore).click({ button: 'right' });
       await expect(anna.page.getByRole('button', { name: 'Reply', exact: true })).toBeVisible();
       await expect(anna.page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
     } finally {
