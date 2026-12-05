@@ -10,6 +10,7 @@ export const e2ee: typeof en = {
     statusOff: "Aún no está configurada. Recibirás una nueva clave de recuperación que también abre tu historial.",
     statusOtherDevice: "Configurada en otro dispositivo. Verifica este dispositivo con ese, o usa tu clave de recuperación, para leer tu historial aquí.",
     statusUnavailable: "Aún no está disponible en este servidor.",
+    statusIntegrityFailed: "El cifrado no pudo iniciarse de forma segura. Recarga la página.",
     statusStarting: "Preparando este dispositivo…",
     statusWaiting: "Abierta en otra pestaña. Cierra la otra pestaña o configúrala allí.",
     turnOn: "Activar la protección del historial",

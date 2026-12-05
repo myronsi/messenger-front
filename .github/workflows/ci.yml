@@ -100,6 +100,17 @@ jobs:
       - run: npm run build
         env:
           VITE_BASE_URL: https://example.invalid/api
+      - name: The build is reproducible
+        env:
+          VITE_BASE_URL: https://example.invalid/api
+        run: |
+          node scripts/build-hashes.mjs dist --tag ci > "$RUNNER_TEMP/first.txt"
+          second="$RUNNER_TEMP/second-build"
+          mkdir -p "$second"
+          tar --exclude=./dist --exclude=./.git -cf - . | tar -xf - -C "$second"
+          (cd "$second" && npm run build > "$RUNNER_TEMP/second-build.log" 2>&1) || { cat "$RUNNER_TEMP/second-build.log"; exit 1; }
+          node scripts/build-hashes.mjs "$second/dist" --tag ci > "$RUNNER_TEMP/second.txt"
+          diff "$RUNNER_TEMP/first.txt" "$RUNNER_TEMP/second.txt"
 
   build:
     needs: [contract, lint, typecheck, test, bundle]

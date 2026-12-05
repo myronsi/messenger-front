@@ -64,6 +64,11 @@ export const appShell = {
         notifications: "Уведомления",
         serviceWorker: "Офлайн-режим",
       },
+      integrity: {
+        title: "Проверка сборки",
+        entryScript: "Стартовый скрипт (SHA-256)",
+        release: "Релиз и хеши",
+      },
       serverRows: {
         version: "Версия",
         commit: "Сборка",

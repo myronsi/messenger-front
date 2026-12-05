@@ -64,6 +64,11 @@ export const appShell = {
         notifications: "Benachrichtigungen",
         serviceWorker: "Offline-Unterstützung",
       },
+      integrity: {
+        title: "Build-Prüfung",
+        entryScript: "Start-Skript (SHA-256)",
+        release: "Release und Hashes",
+      },
       serverRows: {
         version: "Version",
         commit: "Build",

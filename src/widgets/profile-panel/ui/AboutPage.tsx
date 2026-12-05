@@ -1,11 +1,13 @@
-import React, { useMemo } from 'react';
-import { Copy, Info, Monitor, Server } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Copy, ExternalLink, Info, Monitor, Server, ShieldCheck } from 'lucide-react';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage } from '@/shared/ui/breadcrumb';
 import { PageBackHeader } from '@/shared/ui/PageBackHeader';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { useGetServerVersionQuery } from '@/shared/api/versionApi';
 import { getApiBaseUrl } from '@/shared/api/config';
 import { copyText } from '@/shared/lib/copyText';
+import { APP_VERSION } from '@/shared/lib/appVersion';
+import { entryScriptHash, releaseUrl } from '@/shared/lib/entryScriptHash';
 import { toast } from '@/shared/ui/sonner';
 import { LANGUAGE_NAMES } from '@/shared/lang/languages';
 import { useSettingsLayout } from '../model/settingsLayout';
@@ -29,11 +31,22 @@ const InfoSection = ({ title, icon, action, rows }: { title: string; icon: React
   </section>
 );
 
+const useEntryScriptHash = () => {
+  const [hash, setHash] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    let active = true;
+    void entryScriptHash().then((value) => { if (active) setHash(value); }, () => { if (active) setHash(null); });
+    return () => { active = false; };
+  }, []);
+  return hash;
+};
+
 const AboutPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const { translations, language } = useLanguage();
   const t = translations.appShell.aboutInfo;
   const pane = useSettingsLayout() === 'pane';
   const { data, isLoading } = useGetServerVersionQuery();
+  const entryHash = useEntryScriptHash();
   const unknown = isLoading ? '…' : '—';
   const client = useMemo(() => clientInfoRows(readEnvironment(), LANGUAGE_NAMES[language] ?? language, t), [language, t]);
   const address = (() => {
@@ -66,6 +79,14 @@ const AboutPage: React.FC<{ onBack: () => void }> = ({ onBack }) => {
               className="motion-press -my-1 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-accent">
               <Copy className="h-3.5 w-3.5" aria-hidden="true" />{t.copy}
             </button>
+          )} />
+        <InfoSection title={t.integrity.title} icon={<ShieldCheck className="h-4 w-4" />}
+          rows={[[t.integrity.entryScript, entryHash === undefined ? '…' : entryHash ?? '—']]}
+          action={(
+            <a href={releaseUrl(APP_VERSION)} target="_blank" rel="noopener noreferrer"
+              className="motion-press -my-1 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-accent">
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />{t.integrity.release}
+            </a>
           )} />
         <InfoSection title={t.server} icon={<Server className="h-4 w-4" />} rows={server} />
       </div>
