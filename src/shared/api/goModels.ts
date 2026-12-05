@@ -32,6 +32,7 @@ export const attachmentModel = (attachment: Schema['Attachment']) => ({
   audio_title: attachment.tags?.title || undefined,
   audio_artist: attachment.tags?.artist || undefined,
   audio_album: attachment.tags?.album || undefined,
+  part: attachment.part || undefined,
   audio_metadata: {
     duration: (attachment.duration_ms || 0) / 1000,
     waveform: attachment.waveform || undefined,

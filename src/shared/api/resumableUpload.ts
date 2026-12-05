@@ -27,15 +27,22 @@ const json = async <T>(response: Response): Promise<T> => {
 
 interface ResumableOptions {
   kind?: 'voice' | 'image' | 'audio' | 'video' | 'file';
+  encrypted?: boolean;
+  part?: components['schemas']['AttachmentPart'];
   onProgress?: (percent: number) => void;
   signal?: AbortSignal;
 }
 
-export const resumableUpload = async (file: File, { kind, onProgress, signal }: ResumableOptions = {}): Promise<Attachment> => {
+const sessionRequest = (file: File, { kind, encrypted, part }: ResumableOptions) => (encrypted
+  ? { purpose: 'message' as const, filename: 'file', size: file.size, kind: kind ?? 'file', encrypted: true, ...(part ? { part } : {}) }
+  : { purpose: 'message' as const, filename: file.name || 'file', size: file.size, ...(kind && kind !== 'voice' ? { kind } : {}) });
+
+export const resumableUpload = async (file: File, options: ResumableOptions = {}): Promise<Attachment> => {
+  const { onProgress, signal } = options;
   const sessionUrl = (id: string, rest = '') => apiUrl(`/upload-sessions/${id}${rest}`);
   let session = await json<Session>(await authFetch(apiUrl('/upload-sessions'), {
     method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ purpose: 'message', filename: file.name || 'file', size: file.size, ...(kind && kind !== 'voice' ? { kind } : {}) }),
+    body: JSON.stringify(sessionRequest(file, options) satisfies components['schemas']['CreateUploadSessionRequest']),
   }));
   const drop = () => { void authFetch(sessionUrl(session.id), { method: 'DELETE', keepalive: true }).catch(() => undefined); };
   let failures = 0;

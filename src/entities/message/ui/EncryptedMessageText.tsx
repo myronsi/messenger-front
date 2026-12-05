@@ -1,18 +1,25 @@
 import type React from 'react';
 import { LockKeyhole } from 'lucide-react';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
+import type { FileTypeConfig } from '@/shared/contexts/fileTypesConfig';
 import type { Message } from '../model/types';
 import { encryptedNotice, useMessageEnvelope } from '../model/encryptedMessage';
 import { MessageTextBody } from './MessageTextBody';
+import { EncryptedFiles } from './EncryptedFiles';
 
 interface EncryptedMessageTextProps {
   message: Message;
   trailing?: React.ReactNode;
+  isMobile?: boolean;
+  getFileTypeConfig?: (fileName: string) => FileTypeConfig | undefined;
 }
 
-export const EncryptedMessageText: React.FC<EncryptedMessageTextProps> = ({ message, trailing }) => {
+export const EncryptedMessageText: React.FC<EncryptedMessageTextProps> = ({ message, trailing, isMobile = false, getFileTypeConfig = () => undefined }) => {
   const { translations } = useLanguage();
   const state = useMessageEnvelope(message);
+  if (state?.kind === 'text' && state.content) {
+    return <EncryptedFiles message={message} content={state.content} isMobile={isMobile} getFileTypeConfig={getFileTypeConfig} trailing={trailing} />;
+  }
   if (state?.kind === 'text') {
     return (
       <>

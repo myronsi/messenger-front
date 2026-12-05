@@ -1568,6 +1568,13 @@ export interface paths {
          *     thumbnail, display copy and placeholder follow in the background (`processing`, then `attachment_updated`).
          *     A sticker (`purpose: sticker`) that is already a 512×512 WebP within the sticker limits is stored the same
          *     way, and its smaller copies follow in the background; until then they are served from the original.
+         *
+         *     `encrypted: true` (only `purpose: message`, for chats with end-to-end encryption, `docs/e2ee-media.md`): the
+         *     file is ciphertext the server never reads. It is stored as `application/octet-stream` with no file name, no
+         *     thumbnail, display copy, placeholder or optimized copy, and the multipart file name and content type are
+         *     ignored. `kind` is required and is only what the sender declares; `part` marks an encrypted `thumbnail` (at
+         *     most 1 MiB) or `display` copy of another file. The size limit is that of the declared kind. Encrypted
+         *     thumbnails and display copies have their own limit of 120 per minute (burst 40).
          */
         post: operations["uploadAttachment"];
         delete?: never;
@@ -1596,7 +1603,8 @@ export interface paths {
          *     download it. The answer is the file, or a `302` redirect to a short-lived signed URL of the object
          *     storage. Images, audio and video are sent `inline`; everything else as a download
          *     (`Content-Disposition: attachment`, `application/octet-stream`), always with
-         *     `X-Content-Type-Options: nosniff`.
+         *     `X-Content-Type-Options: nosniff`. An encrypted attachment (`encrypted: true`) is always sent as a download
+         *     of its ciphertext, with ranges, and `variant` is ignored for it.
          *
          *     Without a bearer token the request needs `pt`, a playback token from
          *     `POST /attachments/{attachment_id}/playback`, so a `<video>` or `<audio>` element can stream the file with
@@ -1662,7 +1670,8 @@ export interface paths {
          * @description For large files: the client sends the file in chunks of `chunk_size` bytes with
          *     `PUT /upload-sessions/{upload_id}/chunks`, can ask how much arrived with `GET`, and finishes with
          *     `POST /upload-sessions/{upload_id}/complete`, which checks the file like `POST /attachments`. Sessions
-         *     without progress for 24 hours are deleted. At most 5 open sessions per user.
+         *     without progress for 24 hours are deleted. At most 5 open sessions per user. `encrypted`, `kind` and `part`
+         *     work as in `POST /attachments`.
          */
         post: operations["createUploadSession"];
         delete?: never;
@@ -2349,7 +2358,8 @@ export interface paths {
          *     is `404`, except a post of a public channel, which anyone who can read it with
          *     `GET /public-groups/{public_name}/posts` can report; their own messages and system messages are `422`. Reports of users, messages and groups share the
          *     limit of 20 a day (`429`). Reporting a message does not block anyone and does not change the sender's
-         *     account status.
+         *     account status. For encrypted messages the server has no text: the reporter sends it with `franked`, which
+         *     the server verifies (`docs/e2ee-chats.md`); without it moderation sees that the message was encrypted.
          */
         post: operations["reportMessage"];
         /**
@@ -6662,6 +6672,13 @@ export interface components {
              *     illegal, for example which law it breaks.
              */
             note?: string | null;
+            /**
+             * @description Message reports only: the decrypted text (or content) and franking key of encrypted messages in the
+             *     report, the reported one and up to 5 before and after it that the reporter can read. The server checks each against
+             *     the message's stamp; only checked text reaches moderation, marked as verified. A message that does not
+             *     check out, has no stamp or is not in the report answers `422` (field `franked`).
+             */
+            franked?: components["schemas"]["FrankedMessage"][];
         };
         /** @description Why moderation removed something, shown only to its author. */
         ModerationRemovalReason: {
@@ -6970,6 +6987,12 @@ export interface components {
         /** @enum {string} */
         AttachmentKind: "image" | "audio" | "voice" | "video" | "file";
         /**
+         * @description Encrypted uploads only: an encrypted thumbnail (at most 1 MiB) or smaller display copy of another encrypted
+         *     file of the same message. Which file it belongs to is known only inside the message's ciphertext.
+         * @enum {string}
+         */
+        AttachmentPart: "thumbnail" | "display";
+        /**
          * @description `message`: an animated WebP keeps its frames (at most 300); the server removes its metadata and checks every
          *     frame. `avatar` and `profile_background` take only still WebP (`415` otherwise).
          *
@@ -7005,6 +7028,12 @@ export interface components {
             file: string;
             purpose: components["schemas"]["UploadPurpose"];
             kind?: components["schemas"]["AttachmentKind"];
+            /**
+             * @description The file is ciphertext for a chat with end-to-end encryption; only with `purpose: message` and `kind`
+             *     (see `uploadAttachment`).
+             */
+            encrypted?: boolean;
+            part?: components["schemas"]["AttachmentPart"];
             /** @description Length of a voice message */
             duration_ms?: number;
             /** @description Amplitude samples (0-255) of a voice message */
@@ -7028,10 +7057,20 @@ export interface components {
         };
         Attachment: {
             id: components["schemas"]["AttachmentRef"];
+            /** @description For an encrypted attachment, the kind its sender declared. */
             kind: components["schemas"]["AttachmentKind"];
+            /** @description Empty for an encrypted attachment; its name is inside the message's ciphertext. */
             filename: string;
-            /** @description Detected by the server */
+            /** @description Detected by the server; `application/octet-stream` for an encrypted attachment. */
             content_type: string;
+            /**
+             * @description Ciphertext of a chat with end-to-end encryption (`docs/e2ee-media.md`). The key, the real type and the
+             *     name are inside the message's envelope. `width`, `height`, `thumbnail_url`, `display_url`,
+             *     `placeholder`, `processing`, `duration_ms` and `waveform` are `null` for it.
+             */
+            encrypted?: boolean;
+            /** @description Encrypted attachments only: `thumbnail` or `display` for a part, `null` for the file itself. */
+            part?: components["schemas"]["AttachmentPart"] | null;
             /** @description Bytes */
             size: number;
             /** @description Same-origin path (`/api/v2/attachments/{id}/content`) set by the server. */
@@ -7085,8 +7124,15 @@ export interface components {
         };
         CreateUploadSessionRequest: {
             purpose: components["schemas"]["UploadPurpose"];
-            /** @enum {string} */
-            kind?: "image" | "audio" | "video" | "file";
+            /**
+             * @description Required with `encrypted`; `voice` only with `encrypted`.
+             * @enum {string}
+             */
+            kind?: "image" | "audio" | "voice" | "video" | "file";
+            /** @description See `uploadAttachment`. */
+            encrypted?: boolean;
+            part?: components["schemas"]["AttachmentPart"];
+            /** @description Ignored with `encrypted`; send a neutral name. */
             filename: string;
             /**
              * Format: int64
@@ -7319,6 +7365,40 @@ export interface components {
             device_id: string;
         };
         /**
+         * @description The server's stamp on the franking commitment of an encrypted message: `tag = HMAC-SHA-256(server key,
+         *     commitment || chat id || sender id || message id || time)`. Reports send the text and franking key back; the
+         *     server checks both against the stored stamp (`docs/e2ee-chats.md`).
+         */
+        E2EEFranking: {
+            /** @description The sender's commitment, unpadded base64 */
+            commitment: string;
+            /** @description The server's tag, unpadded base64 */
+            tag: string;
+            /** @description Which server key made the tag */
+            key_id: string;
+        };
+        /** @description `text` for a `text` message, `content` for a `file` or `voice` message. */
+        FrankedMessage: {
+            message_id: components["schemas"]["Id"];
+            /** @description The decrypted text, exactly as the sender committed to it. */
+            text?: string;
+            /**
+             * @description The whole decrypted content of a `file` or `voice` message (`docs/e2ee-media.md`), which the server checks
+             *     in Matrix canonical JSON. For the reported message the server keeps the keys of its files (not of
+             *     thumbnails or display copies) wrapped, only while the report is open, so moderators can see them; for the
+             *     other messages it keeps only caption and file names.
+             */
+            content?: {
+                [key: string]: unknown;
+            };
+            /** @description The 32-byte franking key from inside the ciphertext, unpadded base64. */
+            franking_key: string;
+        } & ({
+            content?: unknown;
+        } | {
+            text?: unknown;
+        });
+        /**
          * @description What a reply shows of the message it answers, so a client can draw the quote without loading that
          *     message. Set on messages of history pages and `message` events when the recipient can see the answered
          *     message; absent when it is gone or hidden for them, and on chat-list previews and search results.
@@ -7387,6 +7467,8 @@ export interface components {
              *     other messages and when deleted. Chat-list previews and events carry it too: the client decrypts.
              */
             encrypted?: components["schemas"]["E2EEEnvelope"];
+            /** @description The server's stamp of an encrypted message sent with `franking_commitment`; absent otherwise. */
+            franking?: components["schemas"]["E2EEFranking"];
             attachment: components["schemas"]["Attachment"] | null;
             reply_to: components["schemas"]["Id"] | null;
             reply_preview?: components["schemas"]["ReplyPreview"];
@@ -7396,7 +7478,11 @@ export interface components {
              *     same image, so older clients show a sticker as a picture.
              */
             sticker?: components["schemas"]["Sticker"];
-            /** @description Ordered images and videos of an album. The first item is also returned as attachment for older clients. */
+            /**
+             * @description Ordered images and videos of an album. The first item is also returned as attachment for older clients.
+             *     For an encrypted message (`encrypted`) with more than one upload: its files in order, then their
+             *     thumbnails and display copies (`Attachment.part`), at most 30.
+             */
             attachments?: components["schemas"]["Attachment"][];
             /**
              * @description One item per user and emoji. In a channel only the caller's own reactions; `reaction_counts` has the
@@ -7650,11 +7736,23 @@ export interface components {
         SendMessageRequest: {
             client_temp_id: components["schemas"]["ClientTempId"];
             /**
-             * @description The only way to send to an encrypted chat, and refused (`409 chat_not_encrypted`) in other chats. Only
-             *     with `type: text` and without `content`, attachments, sticker, drawings, poll, contact or location;
-             *     `reply_to` works as usual. In an encrypted chat a request without it answers `409 chat_encrypted`.
+             * @description The only way to send to an encrypted chat, and refused (`409 chat_not_encrypted`) in other chats. With
+             *     `type: text`, or with `type: file` or `voice` and the message's encrypted uploads (`attachment_id` or
+             *     `attachment_ids`, plus `attachment_parts`); never with `content`, sticker, drawings, poll, contact or
+             *     location. `reply_to` works as usual. In an encrypted chat a request without it answers
+             *     `409 chat_encrypted`, and so does an envelope with a plain upload; an encrypted upload in another chat
+             *     answers `409 chat_not_encrypted`. An album holds only declared `image` and `video` files, a voice
+             *     message one declared `voice` or `audio` file.
              */
             encrypted?: components["schemas"]["E2EEEnvelope"];
+            /**
+             * @description With `encrypted` only: `HMAC-SHA-256(franking key, text)` as unpadded base64, where the client drew the
+             *     32-byte franking key for this message and put it inside the ciphertext. For `file` and `voice` messages
+             *     the HMAC covers the Matrix canonical JSON of the whole decrypted content (caption, file names, file keys
+             *     and hashes) instead of the text. The server stamps it (`Message.franking`) so a report can later prove the
+             *     content. Without it the message cannot be reported with verified content.
+             */
+            franking_commitment?: string;
             /**
              * @description With `encrypted` only: the user ids the text mentions, which the server cannot read. Each must be a
              *     member of the chat.
@@ -7686,6 +7784,11 @@ export interface components {
             /** @description Ordered IDs of two to ten image or video uploads for one file message. */
             attachment_ids?: components["schemas"]["AttachmentRef"][];
             /**
+             * @description With `encrypted` only: the encrypted thumbnails and display copies (`part`) of the message's files. Which
+             *     part belongs to which file is only inside the ciphertext.
+             */
+            attachment_parts?: components["schemas"]["AttachmentRef"][];
+            /**
              * @description Sends a comment on this channel post instead of a post. Every subscriber may comment unless comments are
              *     off for the channel or the post (`403`), the caller is banned from commenting (`403`), or slow mode holds
              *     (`429`). `reply_to` may name another comment of the same post: the comment is then a reply, listed under
@@ -7709,6 +7812,13 @@ export interface components {
              *     text. Plain `content` for a message in an encrypted chat answers `409 chat_encrypted`.
              */
             encrypted?: components["schemas"]["E2EEEnvelope"];
+            /**
+             * @description With `encrypted` only: `HMAC-SHA-256(franking key, text)` as unpadded base64, where the client drew the
+             *     32-byte franking key for this version of the message and put it inside the ciphertext. The server stamps it
+             *     (`Message.franking`) so a report can later prove the text. Without it the message cannot be reported with
+             *     verified text.
+             */
+            franking_commitment?: string;
             /** @description With `encrypted` only; replaces the message's mentions. */
             mentions?: components["schemas"]["Id"][];
             /** @description With `encrypted` only. */

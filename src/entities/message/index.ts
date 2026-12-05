@@ -1,4 +1,4 @@
-export * from './model/types'; export { decryptedText, encryptedNotice, envelopeOf, plainText, useMessageEnvelope } from './model/encryptedMessage';
+export * from './model/types'; export { decryptedPreview, decryptedText, encryptedNotice, envelopeOf, plainText, useMessageEnvelope } from './model/encryptedMessage';
 export * from './model/history';
 export * from './model/historyNormalizers';
 export * from './model/historyWindow';

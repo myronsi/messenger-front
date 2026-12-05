@@ -50,6 +50,7 @@ interface MessageInputProps {
   onVoiceUploadComplete?: (messageId: EntityId, created?: unknown) => void;
   mentions?: ComposerMentions;
   textOnly?: boolean;
+  singleFile?: boolean;
 }
 
 const editableCaption = (message: Message | null) => (typeof message?.content === 'string' ? message.content : message?.content?.caption || '');
@@ -59,7 +60,7 @@ const sendsOnEnter = () => !window.matchMedia?.('(pointer: coarse)').matches;
 const MessageInput = forwardRef<HTMLTextAreaElement, MessageInputProps>(({
   messageInput, setMessageInput, replyTo, editingMessage,
   onSendMessage, onSendSticker, onSendRich,
-  onFileUpload, textOnly = false,
+  onFileUpload, textOnly = false, singleFile = false,
   onCancelReplyOrEdit,
   chatId,
   disableVoice = false, voiceVideoBlocked = false,
@@ -76,7 +77,7 @@ const MessageInput = forwardRef<HTMLTextAreaElement, MessageInputProps>(({
   const [emojiDock, setEmojiDock] = useState<HTMLDivElement | null>(null);
   const selectedFilesRef = useLatestRef(selectedFiles);
   const fileDrawings = useFileDrawings(selectedFiles);
-  const albumsEnabled = isGoApi();
+  const albumsEnabled = isGoApi() && !singleFile;
   const isDisabled = disabled || isSending;
   const voiceOff = disableVoice || voiceVideoBlocked;
   const isEditing = !!editingMessage;
