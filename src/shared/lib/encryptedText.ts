@@ -17,8 +17,14 @@ export interface TextToEncrypt {
   body: string;
 }
 
+export interface SealedText {
+  envelope: Envelope;
+  frankingKey: string;
+  frankingCommitment: string;
+}
+
 export type EnvelopeText =
-  | { kind: 'text'; text: string; confirmed: boolean }
+  | { kind: 'text'; text: string; confirmed: boolean; frankingKey?: string }
   | { kind: 'reading' }
   | { kind: 'waiting' }
   | { kind: 'unverified' }
@@ -27,7 +33,7 @@ export type EnvelopeText =
 
 export interface EncryptedTextProvider {
   ownUserId(): string | null;
-  encrypt(text: TextToEncrypt): Promise<Envelope>;
+  encrypt(text: TextToEncrypt): Promise<SealedText>;
   read(read: EnvelopeToRead): Promise<Exclude<EnvelopeText, { kind: 'reading' | 'unavailable' }>>;
   subscribe(listener: () => void): () => void;
 }
@@ -69,10 +75,10 @@ export class EncryptionUnavailable extends Error {
 
 export const encryptText = async (text: TextToEncrypt) => {
   if (!provider) throw new EncryptionUnavailable();
-  const envelope = await provider.encrypt(text);
+  const { envelope, frankingKey, frankingCommitment } = await provider.encrypt(text);
   const own = provider.ownUserId();
-  if (own) cache.set(keyOf(own, envelope), { kind: 'text', text: text.body, confirmed: true });
-  return envelope;
+  if (own) cache.set(keyOf(own, envelope), { kind: 'text', text: text.body, confirmed: true, frankingKey });
+  return { envelope, frankingCommitment };
 };
 
 const startReading = (key: string, read: EnvelopeToRead) => {

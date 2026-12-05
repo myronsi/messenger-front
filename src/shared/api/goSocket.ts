@@ -10,10 +10,13 @@ interface OutgoingEvent {
   type: string;
   client_temp_id?: EntityId; message_id?: EntityId; reply_to?: EntityId | null;
   content?: string; reaction?: string; emoji?: string;
-  encrypted?: unknown; mentions?: EntityId[];
+  encrypted?: unknown; franking_commitment?: string; mentions?: EntityId[];
 }
 const textBody = (raw: OutgoingEvent) => (raw.encrypted
-  ? { encrypted: raw.encrypted, ...(raw.mentions?.length ? { mentions: raw.mentions.map(String) } : {}) }
+  ? {
+    encrypted: raw.encrypted, ...(raw.franking_commitment ? { franking_commitment: raw.franking_commitment } : {}),
+    ...(raw.mentions?.length ? { mentions: raw.mentions.map(String) } : {}),
+  }
   : { content: raw.content });
 
 export const goClientEvent = (raw: OutgoingEvent, chatId: EntityId): ClientEvent => {
@@ -61,10 +64,13 @@ export const goServerEvent = (event: ServerEvent, chatId: EntityId): unknown => 
         data: { message_id: message.id, chat_id: event.chat_id, reply_to: message.reply_to,
           client_temp_id: message.client_temp_id, ...(typeof message.content === 'string' ? { content: message.content } : message.content) } };
     }
-    case 'edit': return {
-      type: 'edit', message_id: event.data.message.id, new_content: event.data.message.content,
-      encrypted: messageModel(event.data.message).encrypted, timestamp: event.data.message.edited_at,
-    };
+    case 'edit': {
+      const edited = messageModel(event.data.message);
+      return {
+        type: 'edit', message_id: event.data.message.id, new_content: event.data.message.content,
+        encrypted: edited.encrypted, franking: edited.franking, timestamp: event.data.message.edited_at,
+      };
+    }
     case 'delete': {
       const data: { message_id: string; removed_by_moderation?: boolean; moderation_reason?: { code: string; text: string } } = event.data;
       return data.removed_by_moderation

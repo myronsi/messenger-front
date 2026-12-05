@@ -45,7 +45,9 @@ export const buildMessageFromSocketEvent = (
   reaction_counts: event.reaction_counts ?? null,
   view_count: event.view_count ?? null,
   read_by: event.read_by || [],
-  ...(event.encrypted ? { encrypted: event.encrypted, chat_id: event.data.chat_id, mentions: event.mentions, mentions_all: event.mentions_all } : {}),
+  ...(event.encrypted ? {
+    encrypted: event.encrypted, franking: event.franking, chat_id: event.data.chat_id, mentions: event.mentions, mentions_all: event.mentions_all,
+  } : {}),
 });
 
 // Inserts a message received from the server, replacing the optimistic copy (pending text or
@@ -95,14 +97,15 @@ export const abandonUnsentMessages = (previous: Message[], releasedUploads: Set<
 export const editableText = (message: Message) => plainText(message);
 
 export const applyMessageEdit = (
-  previous: Message[], messageId: EntityId, content: Message['content'] | null, editedAt?: string, encrypted?: Message['encrypted'],
+  previous: Message[], messageId: EntityId, content: Message['content'] | null, editedAt?: string, sealed?: Pick<Message, 'encrypted' | 'franking'>,
 ): Message[] =>
   previous.map((message) => {
     if (message.id !== messageId) return message;
     const nextContent = typeof message.content !== 'string' && message.content && (typeof content === 'string' || content == null)
       ? { ...message.content, caption: content || undefined }
       : content ?? message.content;
-    return { ...message, content: nextContent, edited_at: editedAt || new Date().toISOString(), ...(encrypted ? { encrypted } : {}) };
+    return { ...message, content: nextContent, edited_at: editedAt || new Date().toISOString(),
+      ...(sealed?.encrypted ? { encrypted: sealed.encrypted, franking: sealed.franking } : {}) };
   });
 
 export const addReaction = (previous: Message[], messageId: EntityId, reaction: ReactionInfo): Message[] =>

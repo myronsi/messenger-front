@@ -40,7 +40,7 @@ describe('encrypted text provider', () => {
     await protect(server, benSession, benId);
     const provider = providerOf(annaDevice);
 
-    const envelope = await provider.encrypt({ chatId, memberIds: [ben], body: 'hello' });
+    const { envelope } = await provider.encrypt({ chatId, memberIds: [ben], body: 'hello' });
 
     expect(provider.ownUserId()).toBe(anna);
     expect(envelope.device_id).toBe(sessionId);
@@ -52,7 +52,7 @@ describe('encrypted text provider', () => {
     const server = new FakeKeyServer();
     const annaDevice = await protect(server, sessionId, userId);
     await protect(server, benSession, benId);
-    const envelope = await providerOf(annaDevice).encrypt({ chatId, memberIds: [ben], body: 'from the backup' });
+    const { envelope } = await providerOf(annaDevice).encrypt({ chatId, memberIds: [ben], body: 'from the backup' });
     const version = server.backups.get(userId)!.version;
     await vi.waitFor(() => expect(Object.keys(server.backupKeys(userId, version).rooms)).toHaveLength(1));
     const newDevice = await device(server, otherSession, userId);
@@ -65,6 +65,6 @@ describe('encrypted text provider', () => {
     await expect(provider.read(read)).resolves.toEqual({ kind: 'waiting' });
 
     await vi.waitFor(() => expect(changed).toHaveBeenCalled());
-    await expect(provider.read(read)).resolves.toEqual({ kind: 'text', text: 'from the backup', confirmed: false });
+    await expect(provider.read(read)).resolves.toMatchObject({ kind: 'text', text: 'from the backup', confirmed: false });
   });
 });

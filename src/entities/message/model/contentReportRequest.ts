@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import type { EntityId } from '@/shared/api/entityId';
+import type { components } from '@/shared/api/generated/schema';
 
 export type ContentReportRequest =
-  | { kind: 'message'; chatId: EntityId; messageId: EntityId; name: string }
+  | { kind: 'message'; chatId: EntityId; messageId: EntityId; name: string; franked?: components['schemas']['FrankedMessage'][] }
   | { kind: 'group'; chatId: EntityId; name: string };
 
 let current: ContentReportRequest | null = null;

@@ -147,8 +147,8 @@ export interface Message extends RichFields, CommentFields {
   forwarded_from?: ForwardedFrom | null;
   reactions?: ReactionInfo[]; reaction_counts?: components['schemas']['ReactionCount'][] | null; view_count?: number | null;
   read_by: ReadReceiptInfo[];
-  mentions?: EntityId[];
-  mentions_all?: boolean; encrypted?: components['schemas']['E2EEEnvelope']; chat_id?: EntityId;
+  mentions?: EntityId[]; mentions_all?: boolean; chat_id?: EntityId;
+  encrypted?: components['schemas']['E2EEEnvelope']; franking?: components['schemas']['E2EEFranking'];
   import?: MessageImportInfo | null; signature?: string | null; posted_as_channel?: boolean;
 }
 

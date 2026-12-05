@@ -45,7 +45,7 @@ describe('ContextMenu in an encrypted chat', () => {
   });
 
   it('offers edit but not forward for its own encrypted text', async () => {
-    setEncryptedTextProvider({ ownUserId: () => '1', encrypt: async () => envelope, read: async () => ({ kind: 'waiting' }), subscribe: () => () => undefined });
+    setEncryptedTextProvider({ ownUserId: () => '1', encrypt: async () => ({ envelope, frankingKey: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', frankingCommitment: 'c' }), read: async () => ({ kind: 'waiting' }), subscribe: () => () => undefined });
     await encryptText({ chatId: '5', memberIds: ['2'], body: 'secret' });
     renderMenu(sealed, true);
     expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();

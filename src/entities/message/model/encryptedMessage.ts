@@ -1,3 +1,5 @@
+import type { EntityId } from '@/shared/api/entityId';
+import type { components } from '@/shared/api/generated/schema';
 import type { Translations } from '@/shared/contexts/LanguageContext';
 import { envelopeText, useEnvelopeText, type EnvelopeText, type EnvelopeToRead } from '@/shared/lib/encryptedText';
 import type { Message } from './types';
@@ -30,6 +32,32 @@ export const decryptedText = (message: Readable | undefined | null): string | nu
   if (!read) return null;
   const state = envelopeText(read);
   return state.kind === 'text' ? state.text : null;
+};
+
+type FrankedMessage = components['schemas']['FrankedMessage'];
+
+const FRANKED_REACH = 5;
+const FRANKED_SCAN = 50;
+
+export const frankedOf = (message: Message): FrankedMessage | null => {
+  const read = message.franking ? envelopeOf(message) : null;
+  const state = read ? envelopeText(read) : null;
+  return state?.kind === 'text' && state.frankingKey
+    ? { message_id: String(message.id), text: state.text, franking_key: state.frankingKey }
+    : null;
+};
+
+const franked = (messages: Message[]) => messages.map(frankedOf).filter((entry): entry is FrankedMessage => entry !== null);
+
+export const frankedAround = (messages: Message[], messageId: EntityId): FrankedMessage[] => {
+  const index = messages.findIndex((message) => String(message.id) === String(messageId));
+  if (index < 0) return [];
+  const reported = frankedOf(messages[index]);
+  return [
+    ...franked(messages.slice(Math.max(0, index - FRANKED_SCAN), index)).slice(-FRANKED_REACH),
+    ...(reported ? [reported] : []),
+    ...franked(messages.slice(index + 1, index + 1 + FRANKED_SCAN)).slice(0, FRANKED_REACH),
+  ];
 };
 
 export const plainText = (message: Message) => {

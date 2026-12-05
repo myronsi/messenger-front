@@ -8,7 +8,7 @@ import { useDeleteMessageForMeMutation } from '@/entities/message';
 import { discardServerUnsent, notifyMessageDeletedLocally } from '@/entities/message';
 import { messageAudioTrack, queueLast, queueNext, requestAddToPlaylist, requestContentReport } from '@/entities/message';
 import { findPin, isPinnableMessage, requestPinChange, richCopyText, useGetPinnedMessagesQuery } from '@/entities/message';
-import { isConfirmedImport, requestImportAction, stickerSourceOf, decryptedText, plainText } from '@/entities/message';
+import { isConfirmedImport, requestImportAction, stickerSourceOf, decryptedText, frankedAround, plainText } from '@/entities/message';
 import { usePollMenuActions } from '../model/pollMenuActions';
 import { isPersistedId } from '@/shared/api/entityId';
 import ContextMenuComponent, { type MenuAction } from '@/shared/ui/ContextMenuComponent';
@@ -104,7 +104,7 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
     const pin = message ? findPin(pinState, message.id) : null;
     const canPin = pinsOn && !!message && !message.encrypted && isPinnableMessage(message);
     const canReport = isGoApi() && !!message && !contextMenu.isMine && !message.is_own && isPersistedId(message.id)
-      && !message.is_deleted && !message.system_event && !message.is_system && !message.encrypted;
+      && !message.is_deleted && !message.system_event && !message.is_system;
 
     const pollActions = usePollMenuActions(chatId, message, () => closeMenu());
 
@@ -201,7 +201,9 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
         onNotMine={message && contextMenu.isMine && isConfirmedImport(message) ? () => { closeMenu(); requestImportAction({ kind: 'notMine', chatId, message }); } : undefined}
         onReport={canReport && message ? () => {
           closeMenu();
-          requestContentReport({ kind: 'message', chatId, messageId: message.id, name: message.sender });
+          requestContentReport({
+            kind: 'message', chatId, messageId: message.id, name: message.sender, ...(message.encrypted ? { franked: frankedAround(messages, message.id) } : {}),
+          });
         } : undefined}
         onMakeSticker={stickerSource && isGoApi() ? () => { closeMenu(); makeStickerFrom(stickerSource, fileContent?.file_name); } : undefined}
         extraActions={message && messageActions ? [...pollActions, ...messageActions(message, closeMenu)] : pollActions}

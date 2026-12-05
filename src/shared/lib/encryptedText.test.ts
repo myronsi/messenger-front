@@ -10,7 +10,7 @@ const provider = (result: Awaited<ReturnType<EncryptedTextProvider['read']>>) =>
   const listeners = new Set<() => void>();
   const value = {
     ownUserId: () => 'anna',
-    encrypt: vi.fn(async () => ({ ...envelope, ciphertext: 'own' })),
+    encrypt: vi.fn(async () => ({ envelope: { ...envelope, ciphertext: 'own' }, frankingKey: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', frankingCommitment: 'c' })),
     read: vi.fn(async () => result),
     subscribe: (listener: () => void) => {
       listeners.add(listener);
@@ -59,7 +59,9 @@ describe('encrypted text registry', () => {
 
     const sent = await encryptText({ chatId: 'chat', memberIds: ['ben'], body: 'mine' });
 
-    expect(envelopeText({ chatId: 'chat', senderId: 'anna', messageId: 'm2', envelope: sent })).toEqual({ kind: 'text', text: 'mine', confirmed: true });
-    expect(envelopeText({ chatId: 'chat', senderId: 'ben', messageId: 'm2', envelope: sent })).toEqual({ kind: 'reading' });
+    expect(sent.frankingCommitment).toBe('c');
+    expect(envelopeText({ chatId: 'chat', senderId: 'anna', messageId: 'm2', envelope: sent.envelope }))
+      .toEqual({ kind: 'text', text: 'mine', confirmed: true, frankingKey: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' });
+    expect(envelopeText({ chatId: 'chat', senderId: 'ben', messageId: 'm2', envelope: sent.envelope })).toEqual({ kind: 'reading' });
   });
 });
