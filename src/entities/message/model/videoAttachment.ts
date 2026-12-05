@@ -34,6 +34,6 @@ export const attachmentView = (file: AttachmentInfo, hasPictureName: boolean): A
 };
 
 export const isVisualMediaMessage = (message: Message) => (
-  message.type === 'file' && typeof message.content !== 'string' && !!message.content.file_url &&
+  !message.encrypted && message.type === 'file' && typeof message.content !== 'string' && !!message.content.file_url &&
   (!!message.content.album?.length || isVideoAttachment(message.content))
 );

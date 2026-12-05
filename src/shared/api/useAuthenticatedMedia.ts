@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAccessToken } from '@/shared/auth/session';
 import { resolveMediaUrl } from '@/shared/lib/resolveMediaUrl';
+import { isDecryptedSource, useDecryptedSource } from '@/shared/e2eeMedia/decryptedSource';
 import { acquireMedia, dropMedia, isProtectedMedia, peekMedia } from './mediaCache';
 
 export const useAuthenticatedMedia = (source?: string, fallback?: string, enabled = true, onFailure?: () => void, attempt = 0) => {
@@ -12,7 +13,9 @@ export const useAuthenticatedMedia = (source?: string, fallback?: string, enable
   const droppedRef = useRef<string | null>(null);
   failureCallback.current = onFailure;
   const [loaded, setLoaded] = useState<{ source: string; url: string; token: string | null; retry: string | null; attempt: number } | null>(null);
-  const url = source ? resolveMediaUrl(source) : undefined;
+  const encrypted = isDecryptedSource(source);
+  const decrypted = useDecryptedSource(encrypted ? source : undefined, enabled && signedIn, onFailure, attempt);
+  const url = source && !encrypted ? resolveMediaUrl(source) : undefined;
   const protectedMedia = !!url && isProtectedMedia(url);
   const current = loaded?.source === url && loaded?.attempt === attempt ? loaded : null;
   const retry = current && !current.url && current.token !== token ? token : current?.retry ?? null;
@@ -34,6 +37,7 @@ export const useAuthenticatedMedia = (source?: string, fallback?: string, enable
     });
     return () => { active = false; lease.release(); };
   }, [url, protectedMedia, enabled, signedIn, retry, attempt]);
+  if (encrypted) return decrypted;
   if (!protectedMedia) return source;
   if (current) return current.url || fallback;
   return signedIn && attempt === 0 ? peekMedia(url) : undefined;

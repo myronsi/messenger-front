@@ -20,7 +20,7 @@ const sourceType = (file: File) => {
   return file.type && file.type !== 'application/octet-stream' ? undefined : COMPRESSIBLE.get(getExtension(file.name));
 };
 
-const hasCanvas = () => typeof document !== 'undefined' || typeof OffscreenCanvas !== 'undefined';
+export const hasCanvas = () => typeof document !== 'undefined' || typeof OffscreenCanvas !== 'undefined';
 
 export const canCompressImage = (file: File) => typeof createImageBitmap === 'function' && hasCanvas() && !!sourceType(file);
 
@@ -59,7 +59,7 @@ const renamed = (fileName: string, extension: string) => {
   return `${dot < 0 ? fileName : fileName.slice(0, dot)}.${extension}`;
 };
 
-const draw = (bitmap: ImageBitmap, scale: number, background?: string) => {
+export const draw = (bitmap: ImageBitmap, scale: number, background?: string) => {
   const target = surface(Math.max(1, Math.round(bitmap.width * scale)), Math.max(1, Math.round(bitmap.height * scale)));
   if (!target) return null;
   const { canvas, context } = target;
@@ -71,27 +71,30 @@ const draw = (bitmap: ImageBitmap, scale: number, background?: string) => {
   return target;
 };
 
-const encode = async (bitmap: ImageBitmap, initialScale: number, mayBeTransparent: boolean, limit: number) => {
+export interface EncodedImage { blob: Blob; width: number; height: number }
+
+export const encodeImage = async (bitmap: ImageBitmap, initialScale: number, mayBeTransparent: boolean, limit: number): Promise<EncodedImage | null> => {
   let scale = initialScale;
   let transparent: boolean | undefined;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     const drawn = draw(bitmap, scale);
     if (!drawn) return null;
+    const size = { width: drawn.canvas.width, height: drawn.canvas.height };
     const webp = await toBlob(drawn, 'image/webp', WEBP_QUALITY);
     if (webp?.type === 'image/webp') {
-      if (webp.size <= limit) return webp;
+      if (webp.size <= limit) return { blob: webp, ...size };
       scale *= RETRY_SCALE;
       continue;
     }
     transparent ??= mayBeTransparent && hasTransparency(drawn.context, drawn.canvas.width, drawn.canvas.height);
     if (transparent) {
       const png = await toBlob(drawn, 'image/png');
-      if (png && png.size <= limit) return png;
+      if (png && png.size <= limit) return { blob: png, ...size };
     }
     const flat = draw(bitmap, scale, '#ffffff');
     const jpeg = flat && await toBlob(flat, 'image/jpeg', JPEG_QUALITY);
     if (!jpeg) return null;
-    if (jpeg.size <= limit) return jpeg;
+    if (jpeg.size <= limit) return { blob: jpeg, ...size };
     scale *= RETRY_SCALE;
   }
   return null;
@@ -109,7 +112,7 @@ export const compressImageForUpload = async (file: File, limit = UPLOAD_LIMIT_BY
     const longEdge = Math.max(bitmap.width, bitmap.height);
     const scale = Math.min(1, MAX_IMAGE_EDGE / longEdge);
     if (file.size <= SMALL_FILE && scale === 1) return file;
-    const blob = await encode(bitmap, scale, type !== 'image/jpeg', limit);
+    const blob = (await encodeImage(bitmap, scale, type !== 'image/jpeg', limit))?.blob;
     if (!blob || (file.size <= limit && blob.size >= file.size * MIN_SAVING)) return file;
     const out = new File([blob], renamed(file.name, extensionOf(blob.type)), { type: blob.type, lastModified: file.lastModified });
     originals.set(out, file);
@@ -126,7 +129,7 @@ interface WorkerReply { id: number; file: File; changed: boolean }
 let worker: Worker | null | undefined;
 let sequence = 0;
 
-const compressionWorker = () => {
+export const compressionWorker = () => {
   if (worker !== undefined) return worker;
   try {
     worker = typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined'

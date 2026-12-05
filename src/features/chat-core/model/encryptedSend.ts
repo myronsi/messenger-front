@@ -20,9 +20,11 @@ export const createPayloadEncryption = ({ chatId, members }: ChatEncryption): En
     const body = payload.content as string;
     const named = new Set(mentionedNames(body));
     const mentions = members.filter((member) => member.username && named.has(member.username.toLowerCase())).map((member) => member.id);
-    const { envelope, frankingCommitment } = await encryptText({ chatId, memberIds, body });
+    const media = payload.type === 'edit' ? payload.media_content as Record<string, unknown> | undefined : undefined;
+    const { envelope, frankingCommitment } = await encryptText({ chatId, memberIds, body, ...(media ? { content: { ...media, body } } : {}) });
     const rest = { ...payload };
     delete rest.content;
+    delete rest.media_content;
     return { ...rest, encrypted: envelope, franking_commitment: frankingCommitment, ...(mentions.length ? { mentions } : {}) };
   };
   return Object.assign(encrypt, { upload: createEncryptedUpload(chatId, memberIds) });
@@ -31,7 +33,8 @@ export const createPayloadEncryption = ({ chatId, members }: ChatEncryption): En
 export const withEncryption = (deliver: (payload: OutgoingPayload) => void, encrypt: EncryptPayload | undefined, onFailed: (id: EntityId) => void) => (
   (payload: OutgoingPayload) => {
     if (!encrypt || !isTextEvent(payload)) {
-      deliver(payload);
+      if (payload.media_content) onFailed((payload.client_temp_id ?? payload.message_id) as EntityId);
+      else deliver(payload);
       return;
     }
     void encrypt(payload).then(deliver, () => onFailed((payload.client_temp_id ?? payload.message_id) as EntityId));

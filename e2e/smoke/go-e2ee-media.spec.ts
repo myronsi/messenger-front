@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
-  bubble, callApi, deleteAccounts, notDecrypted, reopenChat, signedUp, switchedChat, typeAndSend, type HistoryItem,
+  attachAndSend, bubble, callApi, deleteAccounts, drawPngs, expectAttachShown, notDecrypted, reopenChat, signedUp, switchedChat, type HistoryItem,
 } from './e2ee';
 import { FAKE_MEDIA_ARGS } from './callHelpers';
 import { pageAccessToken } from './helpers';
@@ -42,21 +42,9 @@ const hasEncryptedMedia = (version: string) => compareVersions(version, ENCRYPTE
 
 type StoredAttachment = {
   id: string; url: string; kind: string; filename: string; content_type: string; encrypted?: boolean;
-  width?: number | null; thumbnail_url: string | null; display_url: string | null;
+  width?: number | null; thumbnail_url: string | null; display_url: string | null; part?: 'thumbnail' | 'display' | null;
 };
 type MediaItem = HistoryItem & { attachment?: StoredAttachment | null; attachments?: StoredAttachment[] };
-type PickedFile = { name: string; mimeType: string; buffer: Buffer };
-
-const expectAttachShown = async (page: Page) => {
-  await expect(page.getByTestId('attach-menu-button'), 'attach button in the encrypted chat').toBeVisible({ timeout: 15_000 });
-};
-
-const attachAndSend = async (page: Page, files: PickedFile[], caption: string) => {
-  await page.getByTestId('message-file-input').setInputFiles(files);
-  await typeAndSend(page, caption);
-  await expect(bubble(page, caption)).toBeVisible({ timeout: 60_000 });
-  await expect(bubble(page, caption).getByTestId('file-transfer-status')).toHaveCount(0, { timeout: 60_000 });
-};
 
 const downloadFrom = async (page: Page, message: Locator) => {
   const [download] = await Promise.all([page.waitForEvent('download'), message.getByTestId('download-file').click()]);
@@ -97,23 +85,6 @@ const plainFileSend = async (page: Page, chatId: string) => {
 const imageSignatures = [[0x89, 0x50, 0x4e, 0x47], [0xff, 0xd8, 0xff], [0x52, 0x49, 0x46, 0x46], [0x47, 0x49, 0x46, 0x38]];
 
 const startsLikeImage = (body: Buffer) => imageSignatures.some((signature) => signature.every((byte, index) => body[index] === byte));
-
-const drawPngs = async (page: Page, run: string, count: number): Promise<PickedFile[]> => {
-  const pngs = await page.evaluate((count) => Array.from({ length: count }, (_, index) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 640;
-    canvas.height = 480;
-    const context = canvas.getContext('2d')!;
-    context.fillStyle = `hsl(${(index * 97) % 360} 70% 50%)`;
-    context.fillRect(0, 0, 640, 480);
-    for (let dot = 0; dot < 300; dot += 1) {
-      context.fillStyle = `hsl(${Math.random() * 360} 80% 60%)`;
-      context.fillRect(Math.random() * 640, Math.random() * 480, 16, 16);
-    }
-    return canvas.toDataURL('image/png').split(',')[1];
-  }), count);
-  return pngs.map((data, index) => ({ name: `m3-photo-${run}-${index}.png`, mimeType: 'image/png', buffer: Buffer.from(data, 'base64') }));
-};
 
 test.use({ launchOptions: { args: FAKE_MEDIA_ARGS } });
 
@@ -207,14 +178,16 @@ test.describe('E2EE milestone 3 media on a backend with encrypted uploads', () =
       const media = history.items.filter((item) => item.type === 'file' && !item.is_deleted);
       expect(media).toHaveLength(2);
       expect(media.every((item) => item.content === null && !!item.encrypted?.ciphertext)).toBe(true);
-      const album = media.find((item) => item.attachments?.length === 3);
+      const filesOf = (item: MediaItem) => (item.attachments ?? []).filter((attachment) => !attachment.part);
+      const album = media.find((item) => filesOf(item).length === 3);
       const photo = media.find((item) => item !== album);
-      expect(album, 'album with three attachments').toBeDefined();
+      expect(album, 'album with three files').toBeDefined();
+      expect(album!.attachments!.filter((attachment) => attachment.part === 'thumbnail'), 'one thumbnail part per album photo').toHaveLength(3);
       for (const attachment of [photo!.attachment!, ...album!.attachments!]) {
         expect(attachment).toMatchObject({ encrypted: true, kind: 'image', filename: '', content_type: 'application/octet-stream', thumbnail_url: null, display_url: null });
         expect(attachment.width ?? null).toBeNull();
       }
-      for (const attachment of [photo!.attachment!, album!.attachments![0]]) {
+      for (const attachment of [photo!.attachment!, filesOf(album!)[0]]) {
         const stored = await storedBytes(ben.page, attachment.url);
         expect(stored.type).toContain('application/octet-stream');
         expect(startsLikeImage(stored.body), 'stored photo starts like an image').toBe(false);
@@ -275,4 +248,5 @@ test.describe('E2EE milestone 3 media on a backend with encrypted uploads', () =
       await ben.context.close();
     }
   });
+
 });

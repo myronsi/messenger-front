@@ -41,6 +41,16 @@ export const decryptedText = (message: Readable | undefined | null): string | nu
   return state.kind === 'text' ? state.text : null;
 };
 
+export const decryptedContent = (message: Readable | undefined | null) => {
+  const read = envelopeOf(message);
+  const state = read ? envelopeText(read) : null;
+  return state?.kind === 'text' ? state.content ?? null : null;
+};
+
+export const encryptedEditable = (message: Readable & Pick<Message, 'type'>) => (
+  decryptedText(message) !== null && (message.type === 'message' || (message.type === 'file' && decryptedContent(message) !== null))
+);
+
 export const decryptedPreview = (message: Readable & Pick<Message, 'content'>, translations: Translations) => {
   const read = envelopeOf(message);
   return read ? encryptedPreview(message, envelopeText(read), translations) : null;
@@ -55,7 +65,7 @@ export const frankedOf = (message: Message): FrankedMessage | null => {
   const read = message.franking ? envelopeOf(message) : null;
   const state = read ? envelopeText(read) : null;
   return state?.kind === 'text' && state.frankingKey && state.frankingCommitment === message.franking?.commitment
-    ? { message_id: String(message.id), text: state.text, franking_key: state.frankingKey }
+    ? { message_id: String(message.id), ...(state.content ? { content: state.content } : { text: state.text }), franking_key: state.frankingKey }
     : null;
 };
 
