@@ -5,8 +5,7 @@ import { ReauthAfterRecovery } from '../model/setup';
 import { PreviousKeyMismatch } from '../model/storedSecrets';
 import { HistoryProtectionSettings } from './HistoryProtectionSettings';
 
-const readProtection = vi.fn();
-const protectHistory = vi.fn();
+const [readProtection, protectHistory] = [vi.fn(), vi.fn()];
 const replaceKey = vi.fn();
 const reauth = vi.fn();
 const restore = vi.fn();
@@ -21,12 +20,13 @@ vi.mock('@/shared/contexts/LanguageContext', async () => {
 });
 vi.mock('@/shared/lib/e2eeFlag', () => ({ isE2eeEnabled: () => true }));
 vi.mock('../model/runtimeLoader', () => ({
-  loadE2eeSession: async () => ({ runtime: { subscribe: () => () => undefined, getState: () => runtimeState, sessionKey: () => sessionKey } }),
+  loadE2eeSession: async () => ({
+    runtime: { subscribe: () => () => undefined, subscribeKeys: () => () => undefined, getState: () => runtimeState, sessionKey: () => sessionKey } }),
 }));
 vi.mock('../model/setup', async (importOriginal) => ({
   ...await importOriginal<typeof import('../model/setup')>(),
   readProtection: (...args: unknown[]) => readProtection(...args),
-  protectHistory: (...args: unknown[]) => protectHistory(...args),
+  protectHistory: (...args: unknown[]) => protectHistory(...args), wouldReplaceBackup: async () => false,
 }));
 vi.mock('../model/accountApi', () => ({
   replaceWithDeviceRecoveryKey: (...args: unknown[]) => replaceKey(...args),
