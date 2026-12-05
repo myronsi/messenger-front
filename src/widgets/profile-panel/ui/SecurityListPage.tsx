@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
 import { QrScannerDialog } from '@/features/auth';
 import { useCanScanQr } from '@/shared/hooks/useCanScanQr';
+import { isE2eeEnabled } from '@/features/e2ee';
 import { useGetSecurityActivityQuery } from '@/features/profile';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import type { SecurityDetail } from '@/shared/lib/urlOverlay';
@@ -55,6 +56,7 @@ export const SecurityListPage = ({ settings, overview, keySavingUnconfirmed, onO
     <SecuritySection id="security-recovery" title={t.recoveryTitle} description={t.recoveryDescription}>
       {row('recovery-key', t.keyTitle)}
       {row('recovery-email', t.emailTitle)}
+      {isE2eeEnabled() && row('encryption', translations.historyProtection.title)}
     </SecuritySection>
     <SecuritySection id="security-devices" title={t.devicesTitle} description={t.sessionsDescription}>
       {row('sessions', translations.activeSessions)}

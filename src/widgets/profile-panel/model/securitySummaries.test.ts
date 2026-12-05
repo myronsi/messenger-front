@@ -17,12 +17,12 @@ const summarize = (options: Partial<Parameters<typeof securitySummaries>[0]> = {
 
 describe('securitySummaries', () => {
   it('shows nothing while the data is still loading', () => {
-    expect(Object.values(summarize())).toEqual(['', '', '', '', '', '', '']);
+    expect(Object.values(summarize())).toEqual(['', '', '', '', '', '', '', '']);
   });
 
   it('describes methods that are not set up yet', () => {
     expect(summarize({ overview: overview(), twoFactorEnabled: false, sessionCount: 1 })).toEqual({
-      password: '', 'two-factor': 'Off', passkeys: 'Not added', 'recovery-key': 'Not set up', 'recovery-email': 'Not added', sessions: 'No other devices', activity: '',
+      password: '', 'two-factor': 'Off', passkeys: 'Not added', 'recovery-key': 'Not set up', 'recovery-email': 'Not added', sessions: 'No other devices', activity: '', encryption: '',
     });
   });
 

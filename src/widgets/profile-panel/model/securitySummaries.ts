@@ -27,14 +27,15 @@ export const securitySummaries = ({ overview, twoFactorEnabled, sessionCount, la
     sessions: overview ? otherDevices(overview.other_devices, labels)
       : sessionCount === undefined ? '' : fillTemplate(labels.sessionsCount, { count: String(sessionCount) }),
     activity: latestActivity ?? '',
+    encryption: '',
   };
 };
 
 type TitleLabels = {
-  twoFactorAuthentication: string; activeSessions: string; securityPage: Record<'passwordTitle' | 'passkeysTitle' | 'keyTitle' | 'emailTitle' | 'activityTitle', string>;
+  twoFactorAuthentication: string; activeSessions: string; historyProtection: { title: string }; securityPage: Record<'passwordTitle' | 'passkeysTitle' | 'keyTitle' | 'emailTitle' | 'activityTitle', string>;
 };
 
-export const securityDetailTitle = (detail: SecurityDetail, { twoFactorAuthentication, activeSessions, securityPage: t }: TitleLabels) => ({
+export const securityDetailTitle = (detail: SecurityDetail, { twoFactorAuthentication, activeSessions, historyProtection, securityPage: t }: TitleLabels) => ({
   password: t.passwordTitle,
   'two-factor': twoFactorAuthentication,
   passkeys: t.passkeysTitle,
@@ -42,4 +43,5 @@ export const securityDetailTitle = (detail: SecurityDetail, { twoFactorAuthentic
   'recovery-email': t.emailTitle,
   sessions: activeSessions,
   activity: t.activityTitle,
+  encryption: historyProtection.title,
 })[detail];

@@ -36,3 +36,23 @@ it('has no code field and asks for the second factor only when the server needs 
   expect(JSON.parse(fetcher.mock.calls[2][1].body)).toMatchObject({ username: 'anna', code: '123456' });
   await waitFor(() => expect(screen.queryByLabelText('Authenticator code')).not.toBeInTheDocument());
 });
+
+it('proves a key made on the device with its verifier and signs in without a new key', async () => {
+  const fetcher = vi.fn().mockResolvedValueOnce(json({ access_token: 'token' }, 200));
+  vi.stubGlobal('fetch', fetcher);
+  const onLoginSuccess = vi.fn();
+  render(<RecoveryKeyComponent onLoginSuccess={onLoginSuccess} onBackToLogin={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'Anna' } });
+  fireEvent.change(screen.getByLabelText('Recovery key'), {
+    target: { value: 'aaaq-eaye-auda-ocaj-bifq-ydio-b4ib-ceqt-cqkr-mfyy-denb-wha5-dypq' },
+  });
+  fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'longpassword' } });
+  fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'longpassword' } });
+  fireEvent.submit(screen.getByLabelText('Username').closest('form')!);
+
+  await waitFor(() => expect(onLoginSuccess).toHaveBeenCalledWith('anna'));
+  const body = JSON.parse(fetcher.mock.calls[0][1].body);
+  expect(body).not.toHaveProperty('recovery_key');
+  expect(body.recovery_verifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  expect(screen.queryByTestId('recovery-key')).not.toBeInTheDocument();
+});

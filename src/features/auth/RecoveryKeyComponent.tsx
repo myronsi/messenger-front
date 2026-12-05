@@ -9,7 +9,7 @@ import { endSession, setAccessToken } from '@/shared/auth/session';
 import { RecoveryKeyReceipt } from '@/shared/ui/RecoveryKeyReceipt';
 import { ApiProblem } from '@/shared/api/problem';
 import { isTwoFactorCancelled, useTwoFactorConfirm } from '@/shared/ui/useTwoFactorConfirm';
-import { normalizeRecoveryKey } from './model/recoveryKey';
+import { deriveRecoveryVerifier, normalizeRecoveryKey, parseRecoveryKey, type ParsedRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
 
 type Field = 'username' | 'recovery_key' | 'new_password' | 'confirm';
 
@@ -27,7 +27,9 @@ export const RecoveryKeyComponent = ({ onLoginSuccess, onBackToLogin, onTryAnoth
     if (form.new_password !== form.confirm) { setError(t.passwordsDoNotMatch); return; }
     setBusy(true); setError('');
     try {
-      const body = { username: form.username.trim().toLowerCase(), recovery_key: normalizeRecoveryKey(form.recovery_key), new_password: form.new_password };
+      const parsed: ParsedRecoveryKey = parseRecoveryKey(form.recovery_key) ?? { kind: 'server', key: normalizeRecoveryKey(form.recovery_key) };
+      const proof = parsed.kind === 'device' ? { recovery_verifier: await deriveRecoveryVerifier(parsed.key) } : { recovery_key: parsed.key };
+      const body = { username: form.username.trim().toLowerCase(), ...proof, new_password: form.new_password };
       const data = await twoFactor.confirm(async code => {
         const response = await fetch(`${getApiBaseUrl()}/auth/recover/key`, {
           method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, ...(code ? { code } : {}) }),
@@ -39,9 +41,15 @@ export const RecoveryKeyComponent = ({ onLoginSuccess, onBackToLogin, onTryAnoth
         }
         return result;
       });
-      if (!data.access_token || !data.recovery_key) throw new Error(t.keyIncomplete);
-      endSession({ keepDeviceKey: true }); setToken(data.access_token); setReplacement(data.recovery_key);
+      if (!data.access_token || (parsed.kind === 'server' && !data.recovery_key)) throw new Error(t.keyIncomplete);
+      endSession({ keepDeviceKey: true });
       setForm(f => ({ ...f, recovery_key: '', new_password: '', confirm: '' }));
+      if (parsed.kind === 'device') {
+        setAccessToken(data.access_token);
+        onLoginSuccess(body.username);
+        return;
+      }
+      setToken(data.access_token); setReplacement(data.recovery_key);
     } catch (e) { if (!isTwoFactorCancelled(e)) setError(e instanceof Error ? e.message : t.connectFailed); }
     finally { setBusy(false); }
   };
