@@ -8,7 +8,7 @@ import { useFileTypes } from '@/shared/contexts/fileTypesConfig';
 import { DrawingOverlay, type Drawing } from '@/shared/ui/drawing';
 import { attachmentAspect } from '../model/drawAction';
 import { EmojiText } from '@/shared/ui/CustomEmoji';
-import { encryptedNotice, useMessageEnvelope } from '../model/encryptedMessage';
+import { encryptedPreview, useMessageEnvelope } from '../model/encryptedMessage';
 
 interface ReplyPreviewProps {
   replyMessage: Message | undefined;
@@ -29,7 +29,7 @@ const ReplyPreview: React.FC<ReplyPreviewProps> = ({ replyMessage, isMine, isRep
     if (!message) return { text: translations.replyUnavailable, muted: true };
     if (message.removed_by_moderation) return { text: translations.moderation.removedByModeration, muted: true };
     if (message.is_deleted) return { text: translations.messageDeleted, muted: true };
-    if (message.encrypted) return { text: encryptedNotice(envelope ?? { kind: 'reading' }, translations), muted: envelope?.kind !== 'text' };
+    if (message.encrypted) return { text: encryptedPreview(message, envelope ?? { kind: 'reading' }, translations), muted: envelope?.kind !== 'text' };
     if (message.sticker) return { text: `${message.sticker.emoji} ${translations.sticker}`, imageUrl: message.sticker.image_url && resolveMediaUrl(message.sticker.image_url) };
     const rich = richLabel(message, translations);
     if (rich) return { text: rich };

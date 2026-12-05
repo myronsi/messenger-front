@@ -12,9 +12,11 @@ interface DownloadButtonProps {
   fileName: string;
   icon: React.ReactNode;
   onProgressChange?: (status: string | null) => void;
+  onDownload?: (signal: AbortSignal) => Promise<void>;
+  onFailed?: (error: unknown) => void;
 }
 
-export const DownloadButton: React.FC<DownloadButtonProps> = ({ fileUrl, fileName, icon, onProgressChange }) => {
+export const DownloadButton: React.FC<DownloadButtonProps> = ({ fileUrl, fileName, icon, onProgressChange, onDownload, onFailed }) => {
   const { translations } = useLanguage();
   const [download, setDownload] = useState<Download | null>(null);
   const downloadRef = useRef<Download | null>(null);
@@ -39,6 +41,13 @@ export const DownloadButton: React.FC<DownloadButtonProps> = ({ fileUrl, fileNam
     }
     const controller = new AbortController();
     update({ progress: null, controller });
+    if (onDownload) {
+      const failure = await onDownload(controller.signal).then(() => null, (error: unknown) => error ?? new Error('download failed'));
+      if (!isCurrent(controller)) return;
+      update(null);
+      if (failure) onFailed?.(failure);
+      return;
+    }
     await downloadFile(fileUrl, fileName, {
       signal: controller.signal,
       onProgress: (progress) => { if (isCurrent(controller)) update({ progress, controller }); },

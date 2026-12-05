@@ -22,3 +22,7 @@ export const useVerifications = () => {
 export const isFinished = (view: VerificationView) => view.stage === 'done' || view.stage === 'cancelled';
 
 export const localUserId = (matrixUserId: string) => matrixUserId.slice(1, matrixUserId.indexOf(':'));
+
+const QR_STAGES = new Set(['ready', 'qr-show', 'qr-confirm', 'qr-scanned']);
+
+export const isQrStep = (view: VerificationView) => view.own && QR_STAGES.has(view.stage) && (view.stage !== 'ready' || view.canShowQr || view.canScanQr);

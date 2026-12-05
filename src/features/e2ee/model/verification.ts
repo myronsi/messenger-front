@@ -1,21 +1,11 @@
-import { DeviceId, DeviceLists, Sas, UserId, VerificationMethod, VerificationRequestPhase } from '@matrix-org/matrix-sdk-crypto-wasm';
-import type { OlmMachine, OutgoingVerificationRequest, VerificationRequest } from '@matrix-org/matrix-sdk-crypto-wasm';
+import { DeviceId, DeviceLists, QrCodeScan, UserId, VerificationRequestPhase } from '@matrix-org/matrix-sdk-crypto-wasm';
+import type { OlmMachine, OutgoingVerificationRequest } from '@matrix-org/matrix-sdk-crypto-wasm';
 import { toKeyRequest, type KeyRequest, type OutgoingKeyRequest } from './keyRequests';
+import { idOf, qrOf, SAS_AND_QR, SAS_ONLY, sasOf, viewOf, waiting, type VerificationStage, type VerificationView } from './verificationView';
+
+export type { VerificationStage, VerificationView } from './verificationView';
 
 export type ContactTrust = 'unknown' | 'unverified' | 'verified' | 'changed' | 'verified-changed';
-
-export type VerificationStage = 'requested' | 'ready' | 'emoji' | 'confirmed' | 'done' | 'cancelled';
-
-export interface VerificationView {
-  id: string;
-  userId: string;
-  deviceId: string | null;
-  own: boolean;
-  weStarted: boolean;
-  stage: VerificationStage;
-  emoji: { symbol: string; description: string }[] | null;
-  cancelCode: string | null;
-}
 
 export interface Verifications {
   verifications(): Promise<VerificationView[]>;
@@ -23,6 +13,10 @@ export interface Verifications {
   requestUserVerification(userId: string): Promise<{ ids: string[]; requests: KeyRequest[] }>;
   acceptVerification(id: string): Promise<KeyRequest[]>;
   confirmEmoji(id: string): Promise<KeyRequest[]>;
+  startEmoji(id: string): Promise<KeyRequest[]>;
+  showQrCode(id: string): Promise<void>;
+  scanQrCode(id: string, bytes: Uint8Array): Promise<KeyRequest[]>;
+  answerQrScanned(id: string, matched: boolean): Promise<KeyRequest[]>;
   cancelVerification(id: string): Promise<KeyRequest[]>;
   advanceVerifications(): Promise<KeyRequest[]>;
   ownDeviceVerified(): Promise<boolean>;
@@ -34,7 +28,7 @@ export interface Verifications {
   approveIdentity(userId: string): Promise<void>;
 }
 
-const SAS = [VerificationMethod.SasV1];
+const QR_MISMATCH = 'm.key_mismatch';
 const BACKUP_SECRET = 'm.megolm_backup.v1';
 const VERIFICATION_EVENT = 'm.key.verification.';
 const REQUEST_EVENT = 'm.key.verification.request';
@@ -55,37 +49,6 @@ const fresh = (event: ToDevice) => typeof event.content?.timestamp !== 'number' 
 const sent = (outgoing: (OutgoingVerificationRequest | undefined)[]) => outgoing
   .map((request) => (request ? toKeyRequest(request as OutgoingKeyRequest) : null))
   .filter((request): request is KeyRequest => request !== null);
-
-const idOf = (request: VerificationRequest) => `${request.otherUserId.toString()}|${request.flowId}`;
-
-const sasOf = (request: VerificationRequest) => {
-  const verification = request.getVerification();
-  return verification instanceof Sas ? verification : null;
-};
-
-const stageOf = (request: VerificationRequest, sas: Sas | null): VerificationStage => {
-  if (request.isCancelled() || sas?.isCancelled()) return 'cancelled';
-  if (request.isDone() || sas?.isDone()) return 'done';
-  if (sas?.haveWeConfirmed()) return 'confirmed';
-  if (sas?.canBePresented()) return 'emoji';
-  return request.phase() === VerificationRequestPhase.Requested || request.phase() === VerificationRequestPhase.Created ? 'requested' : 'ready';
-};
-
-const viewOf = (request: VerificationRequest): VerificationView => {
-  const sas = sasOf(request);
-  const stage = stageOf(request, sas);
-  const emoji = stage === 'emoji' ? sas?.emoji()?.map((item) => ({ symbol: item.symbol, description: item.description })) ?? null : null;
-  return {
-    id: idOf(request),
-    userId: request.otherUserId.toString(),
-    deviceId: request.otherDeviceId?.toString() ?? null,
-    own: request.isSelfVerification(),
-    weStarted: request.weStarted(),
-    stage,
-    emoji,
-    cancelCode: request.cancelInfo?.cancelCode() ?? sas?.cancelInfo()?.cancelCode() ?? null,
-  };
-};
 
 export const createVerifications = (machine: OlmMachine) => {
   const watched = new Set<string>();
@@ -151,7 +114,7 @@ export const createVerifications = (machine: OlmMachine) => {
       const vanished = [...lastSeen.values()].filter((view) => !ids.has(view.id));
       for (const view of vanished) {
         if (view.stage === 'done' || view.stage === 'cancelled') continue;
-        lastSeen.set(view.id, { ...view, stage: await outcomeOf(view), emoji: null });
+        lastSeen.set(view.id, { ...view, stage: await outcomeOf(view), emoji: null, qrCode: null });
       }
       for (const view of current) lastSeen.set(view.id, view);
       while (lastSeen.size > KEEP_FINISHED + current.length) lastSeen.delete(lastSeen.keys().next().value as string);
@@ -160,33 +123,50 @@ export const createVerifications = (machine: OlmMachine) => {
     async requestOwnVerification() {
       const identity = await machine.getIdentity(machine.userId);
       if (!identity || !('trustsOurOwnDevice' in identity)) throw new Error('this account has no cross-signing identity yet');
-      const [request, outgoing] = await identity.requestVerification(SAS);
+      const [request, outgoing] = await identity.requestVerification(SAS_AND_QR);
       return { id: idOf(request), requests: sent([outgoing]) };
     },
     async requestUserVerification(userId) {
       watched.add(userId);
       const devices = await machine.getUserDevices(new UserId(userId));
       const signed = devices.devices().filter((device) => device.isCrossSignedByOwner() && !device.isDeleted());
-      const started = signed.map((device) => device.requestVerification(SAS));
+      const started = signed.map((device) => device.requestVerification(SAS_ONLY));
       return { ids: started.map(([request]) => idOf(request)), requests: sent(started.map(([, outgoing]) => outgoing)) };
     },
     async acceptVerification(id) {
-      return sent([find(id).acceptWithMethods(SAS)]);
+      const request = find(id);
+      return sent([request.acceptWithMethods(request.isSelfVerification() ? SAS_AND_QR : SAS_ONLY)]);
     },
     async confirmEmoji(id) {
       const sas = sasOf(find(id));
       if (!sas?.canBePresented()) throw new Error('the emoji are not ready');
       return sent(await sas.confirm());
     },
+    async startEmoji(id) {
+      const started = await find(id).startSas();
+      return sent([started?.[1]]);
+    },
+    async showQrCode(id) {
+      const request = find(id);
+      if (!qrOf(request)) (await request.generateQrCode())?.free();
+    },
+    async scanQrCode(id, bytes) {
+      const qr = await find(id).scanQrCode(QrCodeScan.fromBytes(new Uint8ClampedArray(bytes)));
+      return sent([qr.reciprocate()]);
+    },
+    async answerQrScanned(id, matched) {
+      const qr = qrOf(find(id));
+      if (!qr?.hasBeenScanned()) throw new Error('the code has not been scanned');
+      return sent([matched ? qr.confirmScanning() : qr.cancelWithCode(QR_MISMATCH)]);
+    },
     async cancelVerification(id) {
       const request = find(id);
-      const sas = sasOf(request);
-      return sent([sas && !sas.isDone() && !sas.isCancelled() ? sas.cancel() : request.cancel()]);
+      const flow = sasOf(request) ?? qrOf(request);
+      return sent([flow && !flow.isDone() && !flow.isCancelled() ? flow.cancel() : request.cancel()]);
     },
     async advanceVerifications() {
       const outgoing: (OutgoingVerificationRequest | undefined)[] = [];
       const requests = all();
-      const waiting = (request: VerificationRequest) => [VerificationRequestPhase.Created, VerificationRequestPhase.Requested].includes(request.phase());
       const answered = new Set(requests
         .filter((request) => request.weStarted() && !request.isSelfVerification() && !request.isCancelled() && !waiting(request))
         .map((request) => request.otherUserId.toString()));
@@ -197,10 +177,14 @@ export const createVerifications = (machine: OlmMachine) => {
         }
         if (request.isCancelled() || request.isDone()) continue;
         const sas = sasOf(request);
-        if (!sas && request.weStarted() && request.phase() === VerificationRequestPhase.Ready) {
+        const ready = !sas && !qrOf(request) && request.phase() === VerificationRequestPhase.Ready;
+        const { canShowQr, canScanQr } = ready ? viewOf(request) : { canShowQr: false, canScanQr: false };
+        if (ready && !request.weStarted() && canShowQr) {
+          (await request.generateQrCode())?.free();
+        } else if (ready && request.weStarted() && !canShowQr && !canScanQr) {
           const started = await request.startSas();
           if (started) outgoing.push(started[1]);
-        } else if (sas && !sas.hasBeenAccepted() && !sas.isCancelled() && !request.weStarted()) {
+        } else if (sas && !sas.hasBeenAccepted() && !sas.isCancelled()) {
           outgoing.push(sas.accept());
         }
       }

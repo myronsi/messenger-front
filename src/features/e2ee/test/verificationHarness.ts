@@ -3,8 +3,8 @@ import { afterEach, beforeAll } from 'vitest';
 import { createRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
 import { protectHistory } from '../model/setup';
 import { createVerificationFlow, type VerificationFlow } from '../model/verificationFlow';
-import type { FakeKeyServer } from './fakeKeyServer';
-import { device, runtimes, sessionId, userId } from './setupDevice';
+import { FakeKeyServer } from './fakeKeyServer';
+import { device, otherSession, runtimes, sessionId, userId } from './setupDevice';
 
 type Device = Awaited<ReturnType<typeof device>>;
 
@@ -18,6 +18,8 @@ export const protectedDevice = async (server: FakeKeyServer, deviceId = sessionI
 };
 
 export const stageOf = (flow: VerificationFlow, id: string) => flow.current().find((view) => view.id === id)?.stage;
+
+export const viewIn = (flow: VerificationFlow, id: string) => flow.current().find((view) => view.id === id);
 
 export const useVerificationFlows = () => {
   const stops: (() => void)[] = [];
@@ -33,4 +35,16 @@ export const useVerificationFlows = () => {
     stops.push(flow.start());
     return flow;
   };
+};
+
+type FlowOf = ReturnType<typeof useVerificationFlows>;
+
+export const ownDevices = async (flowOf: FlowOf) => {
+  const server = new FakeKeyServer();
+  const old = await protectedDevice(server);
+  const fresh = await device(server, otherSession, userId);
+  const oldFlow = flowOf(old);
+  const newFlow = flowOf(fresh);
+  const pump = () => [old, fresh].forEach((owner) => owner.runtime.requestSync());
+  return { server, old, fresh, oldFlow, newFlow, pump };
 };

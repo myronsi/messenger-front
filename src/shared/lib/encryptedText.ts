@@ -15,10 +15,11 @@ export interface TextToEncrypt {
   chatId: string;
   memberIds: string[];
   body: string;
+  content?: Record<string, unknown>;
 }
 
 export type EnvelopeText =
-  | { kind: 'text'; text: string; confirmed: boolean }
+  | { kind: 'text'; text: string; confirmed: boolean; content?: Record<string, unknown> }
   | { kind: 'reading' }
   | { kind: 'waiting' }
   | { kind: 'unverified' }
@@ -95,7 +96,7 @@ export const encryptText = async (text: TextToEncrypt) => {
   if (!provider) throw new EncryptionUnavailable();
   const envelope = await provider.encrypt(text);
   const own = provider.ownUserId();
-  if (own) cache.set(keyOf(own, envelope), { kind: 'text', text: text.body, confirmed: true });
+  if (own) cache.set(keyOf(own, envelope), { kind: 'text', text: text.body, confirmed: true, ...(text.content ? { content: text.content } : {}) });
   return envelope;
 };
 

@@ -31,9 +31,9 @@ export const createTextProvider = (load: () => Promise<SessionModule>, api: Pick
       const userId = loaded?.runtime.getState().userId;
       return userId ? localId(userId) : null;
     },
-    async encrypt({ chatId, memberIds, body }) {
+    async encrypt({ chatId, memberIds, body, content }) {
       const current = await ready();
-      return encryptText(current.runtime, api.send, chatId, memberIds, { body });
+      return encryptText(current.runtime, api.send, chatId, memberIds, { body, content });
     },
     async read({ chatId, senderId, messageId, sentAt, envelope }) {
       const current = await session();
