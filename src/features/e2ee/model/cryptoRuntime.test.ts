@@ -106,6 +106,21 @@ describe('crypto runtime', () => {
     await expect(runtime.use(async () => 1)).rejects.toBeInstanceOf(RuntimeNotReady);
   });
 
+  it('ends in the integrity state without a retry when the crypto module fails its integrity check', async () => {
+    const open = vi.fn().mockRejectedValue(new Error('e2ee_wasm_integrity_failed'));
+    const { runtime, clock, locks } = setup(new FakeKeyServer(), fakeLocks(), { openEngine: open });
+    runtime.start(sessionId);
+    await until(runtime, 'integrity-failed');
+    expect(clock.count()).toBe(0);
+    clock.runAll();
+    await Promise.resolve();
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(runtime.getState().status).toBe('integrity-failed');
+    await expect(runtime.use(async () => 1)).rejects.toBeInstanceOf(RuntimeNotReady);
+    await runtime.stop();
+    expect(locks.isHeld(lockName)).toBe(false);
+  });
+
   it('retries a failed request later and goes back to ready', async () => {
     const { runtime, api, clock, server } = setup();
     const send = vi.spyOn(api, 'send').mockRejectedValueOnce(new TypeError('Failed to fetch'));

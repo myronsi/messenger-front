@@ -2,7 +2,7 @@ import type { CryptoEngine } from './engine';
 import type { KeyApi } from './keyApi';
 import type { StoreKeys } from './storeKey';
 
-export type RuntimeStatus = 'idle' | 'waiting' | 'starting' | 'ready' | 'retrying' | 'unavailable' | 'lost' | 'stopped';
+export type RuntimeStatus = 'idle' | 'waiting' | 'starting' | 'ready' | 'retrying' | 'unavailable' | 'integrity-failed' | 'lost' | 'stopped';
 
 export interface RuntimeState {
   status: RuntimeStatus;

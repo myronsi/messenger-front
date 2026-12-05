@@ -6,7 +6,9 @@ import { VitePWA } from "vite-plugin-pwa";
 import path from "path";
 import { readFileSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
+import { addHtmlIntegrity, CRYPTO_WASM_FILE, sriSha384 } from "./scripts/web-trust.mjs";
 
 const { version: packageVersion } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf-8")) as { version: string };
 
@@ -28,6 +30,35 @@ export const buildInfoPlugin = (): Plugin => ({
     this.emitFile({ type: "asset", fileName: "version.json", source: JSON.stringify(buildInfo) });
   },
 });
+
+export const cryptoWasmDir = path.join(path.dirname(createRequire(import.meta.url).resolve("@matrix-org/matrix-sdk-crypto-wasm")), "pkg");
+export const cryptoWasmIntegrity = sriSha384(readFileSync(path.join(cryptoWasmDir, CRYPTO_WASM_FILE)));
+
+export const htmlIntegrityPlugin = (): Plugin => {
+  let base = "/";
+  return {
+    name: "html-integrity",
+    apply: "build",
+    enforce: "post",
+    configResolved(config) {
+      base = config.base;
+    },
+    writeBundle: {
+      order: "pre",
+      handler(options, bundle) {
+        if (!options.dir || !bundle["index.html"]) return;
+        const dir = options.dir;
+        const htmlFile = path.join(dir, "index.html");
+        const html = addHtmlIntegrity(readFileSync(htmlFile, "utf-8"), (url) => {
+          if (!url.startsWith(base)) return null;
+          const fileName = url.slice(base.length).split(/[?#]/)[0];
+          return fileName in bundle ? readFileSync(path.join(dir, fileName)) : null;
+        });
+        writeFileSync(htmlFile, html);
+      },
+    },
+  };
+};
 
 const COMPRESSIBLE = /\.(js|mjs|css|html|json|svg|webmanifest|txt|wasm)$/;
 const MIN_COMPRESS_BYTES = 1024;
@@ -117,12 +148,14 @@ export default defineConfig(({ command, mode }) => {
     define: {
       __APP_VERSION__: JSON.stringify(buildInfo.version),
       __APP_COMMIT__: JSON.stringify(buildInfo.commit),
+      __CRYPTO_WASM_INTEGRITY__: JSON.stringify(cryptoWasmIntegrity),
       ...(useMockApi ? { 'import.meta.env.VITE_BASE_URL': JSON.stringify(`http://127.0.0.1:${MOCK_API_PORT}`) } : {}),
     },
     plugins: [
       react(),
       tailwindcss(),
       buildInfoPlugin(),
+      htmlIntegrityPlugin(),
       ...(useMockApi ? [mockApiPlugin()] : []),
       ...(isMobile ? [] : [precompressPlugin()]),
       VitePWA({
@@ -167,6 +200,7 @@ export default defineConfig(({ command, mode }) => {
     resolve: {
       alias: {
         "@": path.resolve(import.meta.dirname, "./src"),
+        "@matrix-crypto-wasm": cryptoWasmDir,
       },
     },
     test: {

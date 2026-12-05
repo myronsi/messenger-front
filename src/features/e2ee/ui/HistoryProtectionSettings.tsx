@@ -140,6 +140,7 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
 
   const statusText = !session ? t.statusStarting
     : state.status === 'unavailable' ? t.statusUnavailable
+      : state.status === 'integrity-failed' ? t.statusIntegrityFailed
       : state.status === 'waiting' ? t.statusWaiting
         : !ready || !status ? t.statusStarting
           : status === 'on' ? t.statusOn : status === 'other-device' ? t.statusOtherDevice : t.statusOff;

@@ -10,6 +10,7 @@ export const e2ee: typeof en = {
     statusOff: "Noch nicht eingerichtet. Du bekommst einen neuen Wiederherstellungsschlüssel, der auch deinen Verlauf öffnet.",
     statusOtherDevice: "Auf einem anderen Gerät eingerichtet. Verifiziere dieses Gerät mit dem anderen oder nutze deinen Wiederherstellungsschlüssel, um den Verlauf hier zu lesen.",
     statusUnavailable: "Auf diesem Server noch nicht verfügbar.",
+    statusIntegrityFailed: "Die Verschlüsselung konnte nicht sicher starten. Lade die Seite neu.",
     statusStarting: "Dieses Gerät wird vorbereitet…",
     statusWaiting: "In einem anderen Tab geöffnet. Schließe den anderen Tab oder richte es dort ein.",
     turnOn: "Verlaufsschutz einschalten",

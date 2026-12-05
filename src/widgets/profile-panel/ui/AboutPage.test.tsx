@@ -12,6 +12,11 @@ vi.mock('@/shared/api/versionApi', () => ({
 }));
 vi.mock('@/shared/lib/copyText', () => ({ copyText: mocks.copyText }));
 vi.mock('@/shared/ui/sonner', () => ({ toast: mocks.toast }));
+vi.mock('@/shared/lib/appVersion', () => ({ APP_VERSION: '0.6.42', APP_COMMIT: 'c80b061' }));
+vi.mock('@/shared/lib/entryScriptHash', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/shared/lib/entryScriptHash')>(),
+  entryScriptHash: async () => 'ab'.repeat(32),
+}));
 
 it('shows client and server details apart and copies the client details', async () => {
   render(<AboutPage onBack={vi.fn()} />);
@@ -27,4 +32,15 @@ it('shows client and server details apart and copies the client details', async 
   expect(copied).toMatch(/^App version: /);
   expect(copied).toContain('\nRunning as: ');
   expect(copied).not.toContain('1.38.0');
+});
+
+it('shows the SHA-256 of the entry script with a link to the release and its hashes', async () => {
+  render(<AboutPage onBack={vi.fn()} />);
+  const build = screen.getByRole('heading', { name: 'Build check' }).closest('section') as HTMLElement;
+  expect(await within(build).findByText('ab'.repeat(32))).toBeInTheDocument();
+  expect(within(build).getByText('Entry script (SHA-256)')).toBeInTheDocument();
+  expect(within(build).getByRole('link', { name: 'Release and hashes' })).toHaveAttribute('href', 'https://github.com/myronsi/messenger-front/releases/tag/v0.6.42');
+  const client = screen.getByRole('heading', { name: 'Client' }).closest('section') as HTMLElement;
+  expect(within(client).getByText('0.6.42')).toBeInTheDocument();
+  expect(within(client).getByText('c80b061')).toBeInTheDocument();
 });

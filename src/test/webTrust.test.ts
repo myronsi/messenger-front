@@ -1,0 +1,76 @@
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  addHtmlIntegrity, compareHashes, formatHashesFile, hashDist, integrityTargets, parseHashesFile, publicEnv, sriSha384,
+} from '../../scripts/web-trust.mjs';
+
+const entry = Buffer.from('import "./chunk.js";');
+const chunk = Buffer.from('export const value = 1;');
+const css = Buffer.from('body{margin:0}');
+const assets: Record<string, Buffer> = { '/assets/index-a.js': entry, '/assets/chunk-b.js': chunk, '/assets/index-c.css': css };
+const sri = (data: Buffer) => `sha384-${createHash('sha384').update(data).digest('base64')}`;
+
+const html = `<!DOCTYPE html><html><head>
+<script src="/boot.js"></script>
+<script type="module" crossorigin src="/assets/index-a.js"></script>
+<link rel="modulepreload" crossorigin href="/assets/chunk-b.js">
+<link rel="stylesheet" href="/assets/index-c.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<script type="module" src="https://cdn.example/other.js"></script>
+</head><body></body></html>`;
+
+const folders: string[] = [];
+afterEach(() => { folders.splice(0).forEach((folder) => rmSync(folder, { recursive: true, force: true })); });
+
+describe('web trust build helpers', () => {
+  it('computes the SRI value of an asset', () => {
+    expect(sriSha384(entry)).toBe(sri(entry));
+    expect(sriSha384(entry)).toMatch(/^sha384-[A-Za-z0-9+/]{64}$/);
+  });
+
+  it('adds integrity to the entry script, the module preloads and the stylesheets of index.html', () => {
+    const result = addHtmlIntegrity(html, (url) => assets[url] ?? null);
+    expect(result).toContain(`<script type="module" crossorigin src="/assets/index-a.js" integrity="${sri(entry)}"></script>`);
+    expect(result).toContain(`<link rel="modulepreload" crossorigin href="/assets/chunk-b.js" integrity="${sri(chunk)}">`);
+    expect(result).toContain(`<link crossorigin rel="stylesheet" href="/assets/index-c.css" integrity="${sri(css)}">`);
+    expect(result).toContain('<script src="/boot.js"></script>');
+    expect(result).toContain('<link rel="manifest" href="/manifest.webmanifest">');
+    expect(result).toContain('<script type="module" src="https://cdn.example/other.js"></script>');
+    expect(integrityTargets(result).filter((target) => target.integrity)).toHaveLength(3);
+    expect(addHtmlIntegrity(result, (url) => (url in assets ? Buffer.from('changed') : null))).toBe(result);
+  });
+
+  it('writes a hashes file that parses back and detects a changed list', () => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'web-trust-'));
+    folders.push(folder);
+    mkdirSync(path.join(folder, 'assets'));
+    writeFileSync(path.join(folder, 'index.html'), html);
+    writeFileSync(path.join(folder, 'assets', 'index-a.js'), entry);
+    writeFileSync(path.join(folder, 'assets', 'chunk-b.js'), chunk);
+    const files = hashDist(folder);
+    expect(files.map((file) => file.path)).toEqual(['assets/chunk-b.js', 'assets/index-a.js', 'index.html']);
+    expect(files[1].sha256).toBe(createHash('sha256').update(entry).digest('hex'));
+
+    const env = publicEnv({ VITE_WS_URL: 'wss://chat.example/api', HOME: '/root', VITE_BASE_URL: 'https://chat.example/api/v2', VITE_CLIENT_API_VERSION: '' });
+    expect(Object.keys(env)).toEqual(['VITE_BASE_URL', 'VITE_CLIENT_API_VERSION', 'VITE_WS_URL']);
+    const text = formatHashesFile({ tag: 'v0.6.43', commit: 'c80b061a6e5a5683e1ae16c9f22eb6a4702570ea', node: 'v22.23.5', npm: '10.9.9', env }, files);
+    expect(text).toContain(`${files[1].sha256}  assets/index-a.js\n`);
+    expect(text).toContain('env: VITE_CLIENT_API_VERSION=\n');
+
+    const parsed = parseHashesFile(text);
+    expect(parsed).toMatchObject({ tag: 'v0.6.43', node: 'v22.23.5', npm: '10.9.9', env });
+    expect(parsed.files).toEqual(files);
+    expect(() => parseHashesFile(text.replace(files[0].sha256, files[1].sha256))).toThrow('list-sha256');
+  });
+
+  it('lists missing, changed and extra files', () => {
+    const a = '0'.repeat(64);
+    const b = '1'.repeat(64);
+    const expected = [{ path: 'index.html', sha256: a }, { path: 'assets/a.js', sha256: a }, { path: 'sw.js', sha256: a }];
+    const actual = [{ path: 'index.html', sha256: a }, { path: 'assets/a.js', sha256: b }, { path: 'assets/new.js', sha256: a }];
+    expect(compareHashes(expected, actual)).toEqual(['changed  assets/a.js', 'missing  sw.js', 'extra    assets/new.js']);
+  });
+});

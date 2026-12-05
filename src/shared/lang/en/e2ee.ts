@@ -8,6 +8,7 @@ export const e2ee = {
     statusOff: "Not set up yet. You'll get a new recovery key that also unlocks your history.",
     statusOtherDevice: "Set up on another device. Verify this device with that one, or use your recovery key, to read your history here.",
     statusUnavailable: "Not available on this server yet.",
+    statusIntegrityFailed: "Encryption could not start safely. Reload the page.",
     statusStarting: "Getting this device ready…",
     statusWaiting: "Open in another tab. Close the other tab, or set it up there.",
     turnOn: "Turn on history protection",
