@@ -54,7 +54,7 @@ describe('session limit at sign-in', () => {
     signIn();
 
     expect(await screen.findByRole('heading', { name: 'Sign out one session to continue' })).toBeInTheDocument();
-    expect(screen.getByText(/signed in on 2 devices/)).toBeInTheDocument();
+    expect(screen.getByText(/signed in on 2 devices, and this account has reached its device limit/)).toBeInTheDocument();
     expect(screen.getByText('Unknown device')).toBeInTheDocument();
     expect(screen.getByText(/Unknown place/)).toBeInTheDocument();
     const go = screen.getByRole('button', { name: 'Sign out and continue' });
@@ -90,7 +90,7 @@ describe('session limit at sign-in', () => {
     fireEvent.click(screen.getAllByRole('radio')[0]);
     fireEvent.click(screen.getByRole('button', { name: 'Sign out and continue' }));
 
-    expect(await screen.findByText('That session is signed out. Choose one more to continue.')).toBeInTheDocument();
+    expect(await screen.findByText("That session is signed out. You're still over the limit, so choose one more.")).toBeInTheDocument();
     expect(screen.getAllByRole('radio')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Sign out and continue' })).toBeDisabled();
     fireEvent.click(screen.getByRole('radio'));
