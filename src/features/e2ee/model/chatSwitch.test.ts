@@ -1,0 +1,42 @@
+import { describe, expect, it, vi } from 'vitest';
+import { problem } from '../test/fakeKeyServer';
+import { switchDirectChat, type SwitchDeps } from './chatSwitch';
+
+const deps = (status: string, protection: { crossSigning: boolean; backup: boolean }, encryptChat: SwitchDeps['encryptChat']): SwitchDeps => ({
+  runtime: {
+    getState: () => ({ status, userId: '@anna:messenger' }) as ReturnType<SwitchDeps['runtime']['getState']>,
+    use: (async (task: (engine: unknown, userId: string) => Promise<unknown>) => task({
+      status: async () => ({ crossSigning: protection.crossSigning, backupVersion: protection.backup ? '1' : null }),
+    }, '@anna:messenger')) as SwitchDeps['runtime']['use'],
+  },
+  api: {
+    getAccountData: async () => ({ key: 'id' }),
+    getBackup: async () => (protection.backup ? { version: '1', algorithm: 'a', auth_data: {}, count: 0, etag: '0' } : null),
+  },
+  encryptChat,
+});
+
+describe('switching a direct chat', () => {
+  it('asks the server once this device has finished setup', async () => {
+    const encryptChat = vi.fn(async () => '2026-12-05T10:00:00Z');
+
+    await expect(switchDirectChat(deps('ready', { crossSigning: true, backup: true }, encryptChat), 'chat-1'))
+      .resolves.toEqual({ kind: 'switched', encryptedSince: '2026-12-05T10:00:00Z' });
+    expect(encryptChat).toHaveBeenCalledWith('chat-1');
+  });
+
+  it('does not ask before setup is finished or while the runtime starts', async () => {
+    const encryptChat = vi.fn(async () => 'never');
+
+    await expect(switchDirectChat(deps('ready', { crossSigning: false, backup: true }, encryptChat), 'chat-1')).resolves.toEqual({ kind: 'not-ready' });
+    await expect(switchDirectChat(deps('starting', { crossSigning: true, backup: true }, encryptChat), 'chat-1')).resolves.toEqual({ kind: 'not-ready' });
+    expect(encryptChat).not.toHaveBeenCalled();
+  });
+
+  it('waits when the other member is not ready and stops when the server has no E2EE', async () => {
+    const ready = { crossSigning: true, backup: true };
+    await expect(switchDirectChat(deps('ready', ready, async () => { throw problem(409, 'e2ee_not_ready'); }), 'chat-1')).resolves.toEqual({ kind: 'not-ready' });
+    await expect(switchDirectChat(deps('ready', ready, async () => { throw problem(501, 'internal_error'); }), 'chat-1')).resolves.toEqual({ kind: 'unavailable' });
+    await expect(switchDirectChat(deps('ready', ready, async () => { throw problem(500, 'internal_error'); }), 'chat-1')).rejects.toBeDefined();
+  });
+});
