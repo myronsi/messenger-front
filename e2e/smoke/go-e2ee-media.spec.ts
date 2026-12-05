@@ -1,10 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
-  bubble, callApi, callApiStatus, encryptionLine, notDecrypted, reopenChat, signedUp, turnOnHistoryProtection, typeAndSend, type HistoryItem, type Person,
+  bubble, callApi, deleteAccounts, notDecrypted, reopenChat, signedUp, switchedChat, typeAndSend, type HistoryItem,
 } from './e2ee';
 import { FAKE_MEDIA_ARGS } from './callHelpers';
-import { acceptChatRequestIfPresent, openChatFromList, openPreviewChat, pageAccessToken, sendMessage } from './helpers';
+import { pageAccessToken } from './helpers';
 
 const ENCRYPTED_MEDIA_API = '2.1.0-alpha.72';
 
@@ -46,20 +46,6 @@ type StoredAttachment = {
 };
 type MediaItem = HistoryItem & { attachment?: StoredAttachment | null; attachments?: StoredAttachment[] };
 type PickedFile = { name: string; mimeType: string; buffer: Buffer };
-
-const switchedChat = async (anna: Person, ben: Person, opener: string) => {
-  await turnOnHistoryProtection(anna.page, anna.user);
-  await turnOnHistoryProtection(ben.page, ben.user);
-  await openPreviewChat(anna.page, ben.user.username);
-  await sendMessage(anna.page, opener);
-  await expect(encryptionLine(anna.page)).toBeVisible({ timeout: 30_000 });
-  if (!await acceptChatRequestIfPresent(ben.page, anna.user.username)) await openChatFromList(ben.page, anna.user.username);
-  await expect(encryptionLine(ben.page)).toBeVisible({ timeout: 30_000 });
-  const chats = await callApi<{ items: { id: string; encrypted_since?: string | null }[] }>(ben.page, '/chats');
-  const chat = chats.items.find((item) => item.encrypted_since);
-  expect(chat, 'chat with encrypted_since').toBeDefined();
-  return chat!.id;
-};
 
 const expectAttachShown = async (page: Page) => {
   await expect(page.getByTestId('attach-menu-button'), 'attach button in the encrypted chat').toBeVisible({ timeout: 15_000 });
@@ -106,13 +92,6 @@ const plainFileSend = async (page: Page, chatId: string) => {
     });
     return { uploaded: stored.ok, status: send.status, code: (await send.json().catch(() => null) as { code?: string } | null)?.code };
   }, { api: process.env.E2E_API_URL, token, chatId });
-};
-
-const deleteAccounts = async (people: Person[]) => {
-  for (const person of people) {
-    const answer = await callApiStatus(person.page, '/me', 'DELETE', { password: person.user.password }).catch(() => null);
-    expect.soft(answer?.status, 'DELETE /me of a throwaway account').toBe(204);
-  }
 };
 
 const imageSignatures = [[0x89, 0x50, 0x4e, 0x47], [0xff, 0xd8, 0xff], [0x52, 0x49, 0x46, 0x46], [0x47, 0x49, 0x46, 0x38]];
