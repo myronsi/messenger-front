@@ -1,6 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { acceptChatRequestIfPresent, createEnglishContext, openChatFromList, openPreviewChat, pageAccessToken, sendMessage, waitForMessenger } from './helpers';
-import { signedUp, signIn, turnOnHistoryProtection } from './e2eeSteps';
+import { callApi, callApiStatus, bubble, encryptionLine, notDecrypted, reopenChat, signedUp, signIn, turnOnHistoryProtection, typeAndSend, type HistoryItem } from './e2ee';
+import {
+  acceptChatRequestIfPresent, createEnglishContext, openChatFromList, openPreviewChat, sendMessage, waitForMessenger,
+} from './helpers';
 
 const serverName = process.env.E2E_E2EE_SERVER_NAME ?? 'messenger-dev';
 const sessionCap = Number(process.env.E2E_SESSION_LIMIT ?? 0);
@@ -13,46 +15,9 @@ type KeysQuery = {
   user_signing_keys: Record<string, SignedKeys>;
 };
 
-const callApi = async <T,>(page: Page, path: string, method = 'GET', body?: unknown) => {
-  const token = await pageAccessToken(page);
-  const result = await page.evaluate(async ({ url, token, method, body }) => {
-    const response = await fetch(url, {
-      method,
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    return { status: response.status, body: await response.json().catch(() => null) as unknown };
-  }, { url: `${process.env.E2E_API_URL}${path}`, token, method, body });
-  expect(result.status, `${method} ${path}`).toBe(200);
-  return result.body as T;
-};
-
-const callApiStatus = async (page: Page, path: string, method: string, body: unknown) => {
-  const token = await pageAccessToken(page);
-  return page.evaluate(async ({ url, token, method, body }) => {
-    const response = await fetch(url, {
-      method,
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    return { status: response.status, body: await response.json().catch(() => null) as { code?: string } | null };
-  }, { url: `${process.env.E2E_API_URL}${path}`, token, method, body });
-};
-
-const encryptionLine = (page: Page) => page.getByTestId('system-message').filter({ hasText: 'Messages below are end-to-end encrypted' });
-const bubble = (page: Page, text: string) => page.locator('[data-message-id]').filter({ hasText: text });
-const notDecrypted = /Encrypted message|Waiting for the key for this message|This message can't be decrypted|Sent from a device its owner hasn't verified/;
-
 const openMenuAction = async (page: Page, message: Locator, action: 'Reply' | 'Edit' | 'Delete') => {
   await message.click({ button: 'right' });
   await page.getByRole('button', { name: action, exact: true }).click();
-};
-
-const typeAndSend = async (page: Page, text: string) => {
-  const input = page.getByTestId('message-input-field');
-  await input.fill(text);
-  await expect(input).toHaveValue(text);
-  await input.press('Enter');
 };
 
 const replyTo = async (page: Page, message: Locator, text: string) => {
@@ -67,14 +32,6 @@ const editMessage = async (page: Page, message: Locator, text: string) => {
   await expect(page.getByTestId('message-input-field')).not.toHaveValue('');
   await typeAndSend(page, text);
 };
-
-const reopenChat = async (page: Page, chatName: string) => {
-  await page.reload();
-  await waitForMessenger(page);
-  await openChatFromList(page, chatName);
-};
-
-type HistoryItem = { id: string; type: string; content: string | null; is_deleted: boolean; encrypted?: { ciphertext: string } | null };
 
 const matrixId = async (page: Page) => `@${(await callApi<{ id: string | number }>(page, '/me')).id}:${serverName}`;
 

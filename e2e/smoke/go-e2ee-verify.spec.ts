@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createEnglishContext, openProfile, openSecuritySetting, waitForMessenger } from './helpers';
-import { signedUp, signIn, turnOnHistoryProtection } from './e2eeSteps';
+import { signedUp, signIn, turnOnHistoryProtection } from './e2ee';
 
 test.describe('E2EE device verification on a backend with E2EE on', () => {
   test.skip(process.env.E2E_E2EE !== '1', 'Needs a backend with E2EE on; see e2e/smoke/README.md');

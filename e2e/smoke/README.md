@@ -2,7 +2,7 @@
 
 `npm run test:smoke` runs every spec in this folder with Playwright. It starts Vite on port 5173 against `E2E_API_URL`. See [API contract and backend testing](../../docs/api-contract.md) for the disposable backend that CI uses.
 
-## E2EE (`go-e2ee.spec.ts`, `go-e2ee-verify.spec.ts`)
+## E2EE (`go-e2ee.spec.ts`, `go-e2ee-verify.spec.ts`, `go-e2ee-media.spec.ts`)
 
 These tests are skipped unless `E2E_E2EE=1`. CI does not set it, because the CI backend (`scripts/backend-up.sh`, the pinned release) runs without E2EE settings. Run them by hand against the messenger-back development stack with E2EE on.
 
@@ -12,6 +12,8 @@ These tests are skipped unless `E2E_E2EE=1`. CI does not set it, because the CI 
 | Encrypted direct chat (milestone 2) | Both users turn on history protection. Anna sends one plain message, and the chat switches to encryption: both see the line "Messages below are end-to-end encrypted". Then, each read on the other side: Anna's text; Ben's reply, with Anna's text in its quote; Anna's edit, which replaces the text in Ben's bubble; Ben's edit of his reply. Anna deletes a message for both, and it disappears for Ben too. A plain `POST /chats/{id}/messages` answers `409 chat_encrypted`. For both users, `/chats/{id}/messages` contains none of the texts: only the message from before the switch has `content`, and the two live messages carry only `encrypted`. After both reload, everything is readable, with no "waiting for the key" or "can't be decrypted" text. The message from before the switch has no Edit. Needs messenger-back with contract alpha.70 or later. | `E2E_E2EE=1` |
 | New own device (`go-e2ee-verify.spec.ts`) | Anna turns on history protection, then signs in a second time in a new browser. There, Settings offers "Verify with another device". The first device shows the request; after Accept both show the same seven emoji. After "They match" on both, both say the device is verified, and the second sign-in shows history protection as on, because it received the keys. Uses two of Anna's sessions, so `AUTH_MAX_SESSIONS` must be 2 or more. | `E2E_E2EE=1` |
 | Session limit | With `AUTH_MAX_SESSIONS` sessions open, the next sign-in gets `409 session_limit_reached` and shows the dialog. Signing out one session there finishes the sign-in, and the account still has `AUTH_MAX_SESSIONS` sessions. | `E2E_E2EE=1` and `E2E_SESSION_LIMIT` equal to the backend's `AUTH_MAX_SESSIONS` |
+| Encrypted file (milestone 3) | In a switched direct chat (as in milestone 2), Anna sends a text file with a caption. Ben sees the file name and the caption, downloads it, and gets the same name and the same bytes. `/chats/{id}/messages` contains neither the name, the caption nor the file text: the message has `content: null` and an envelope, and its attachment is `encrypted: true`, with an empty `filename`, `application/octet-stream` and no thumbnail or display copy. The stored file is ciphertext, without the file text. A plain upload sent as a `file` message answers `409 chat_encrypted`. After both reload, the file is still readable, and Ben's second download has the same bytes. Runs only with `E2E_E2EE_FILES=1`: set it once the tested front has F6a. With the flag set, a missing attach button fails the test instead of skipping it. Skipped on a contract before alpha.72. | `E2E_E2EE=1`, `E2E_E2EE_FILES=1` |
+| Encrypted photo and album (milestone 3) | Anna sends one PNG with a caption and then an album of three. Ben sees the photo and the three album images decoded; so do both again after a reload. The server copies are `encrypted: true`, `kind: image`, with no name, dimensions or preview, and the stored bytes do not start like a PNG, JPEG, WebP or GIF. Runs only with `E2E_E2EE_PHOTOS=1` (F6b). Skipped on a contract before alpha.72. The plain-upload `409` is checked only in the file test. | `E2E_E2EE=1`, `E2E_E2EE_PHOTOS=1` |
 
 1. Start the development stack in `messenger-back` with a compose override that turns E2EE on and lowers the session limit:
 
@@ -43,11 +45,13 @@ These tests are skipped unless `E2E_E2EE=1`. CI does not set it, because the CI 
 
 ### Against staging
 
-The milestone 2 test also runs against staging, through `playwright.staging.config.ts`. That config uses the deployed app and blocks the service worker, so the run always loads the newest build:
+The milestone 2 and milestone 3 tests also run against staging, through `playwright.staging.config.ts`. That config uses the deployed app and blocks the service worker, so the run always loads the newest build:
 
 ```sh
 E2E_API_URL=https://staging.messenger.viserix.com/api/v2 E2E_E2EE=1 npx playwright test -c playwright.staging.config.ts go-e2ee -g "switches to encryption"
 ```
+
+The milestone 3 media tests run with `E2E_E2EE_FILES=1` (and `E2E_E2EE_PHOTOS=1` once F6b is deployed) and `go-e2ee-media` instead of `go-e2ee -g …`. Count the passed tests in the report: a skipped test proves nothing. Unlike the milestone 1 and 2 tests, they delete both accounts at the end (`DELETE /me`).
 
 - Each run creates two throwaway accounts, `smoke_e2ee_anna_*` and `smoke_e2ee_ben_*`. Their passwords and recovery keys exist only in the test run and are never printed. The prefix makes the accounts easy to find and delete later.
 - The backend allows 20 registrations per IP and hour (`register_ip`). Every run uses two of them, so a `429` on `/auth/register` means the limit, not a bug.
