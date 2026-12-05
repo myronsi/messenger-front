@@ -7,7 +7,7 @@ Every message, photo, video and voice message the app loads stays on the device,
 - One IndexedDB database per session: `messenger-offline-<hash of the session scope>`. Logging out, a remote sign-out or an account switch deletes it (`src/shared/offline/offlineSession.ts`).
 - Stores: `messages` (key `[chatId, padded id]`, plus a `tokens` index for search), `chats` (when a chat was last opened), `media` (attachment files by URL, with the expiry the server allowed) and `meta` (keys and the sync cursor).
 - Every message and file is encrypted with AES-GCM. The key comes from the server once per session (`POST /me/storage-key`). The app derives two keys from it (HKDF): one for the data, one HMAC key for search words. Both are kept as non-extractable `CryptoKey`s in the `meta` store, so the app starts instantly and works without a connection, while the raw key never stays on the device.
-- Search words are stored only as HMAC hashes of their prefixes (2 to 10 characters), never as text.
+- Search words are stored only as HMAC hashes of their prefixes (2 to 10 characters), never as text. Encrypted messages also store hashes of 3-letter pieces (see "Encrypted chats").
 
 ## How data gets in
 
@@ -28,6 +28,28 @@ Every message, photo, video and voice message the app loads stays on the device,
 - The search in the chat list (all chats, media, links, files) shows device results first and adds server results when they arrive. Without the server it shows only device results with an "On this device" note.
 - Recent searches are stored encrypted in the `meta` store (`sealed`); "Clear offline data" removes them too.
 - History pages load with a remembered session even before a new access token exists.
+
+## Encrypted chats
+
+The server cannot search end-to-end encrypted messages, so the device does it.
+
+- **Decrypted text is indexed.** When a message is decrypted (`src/shared/lib/encryptedText.ts`, `onDecryptedText`), its record is written again with the text as `decrypted_text` inside the sealed record (AES-GCM, like every record) and with its search hashes (`indexText` in `offlineDb.ts`). A page stored before its messages are decrypted starts the decryption; a message whose key is missing stays unindexed and is read again when keys arrive. A record stored again keeps its text while the envelope is the same; an edit (new envelope) drops it until the new text is decrypted, and a deletion drops it.
+- **3-letter pieces.** Besides the prefixes, every 3-character piece of each word with 4 or more characters is stored once per message as an HMAC with the search key over `g:` + piece, cut to 8 bytes. Messages that contain a link also carry an HMAC over `k:link`, which the links panel uses. Messages of plain chats, and plain messages from before a chat was switched, keep the prefix index only.
+- **Search inside words.** For a query word of 3 or more characters the candidates are the prefix hits plus the messages that carry all of the word's pieces. Each candidate is checked on its decrypted text: the word starts with, or for encrypted messages contains, the query word. "meister" finds "Weltmeisterschaft"; candidates whose pieces match but whose text does not are dropped.
+- **In-chat search** of an encrypted chat always answers from this database, online too, with the "On this device" note. "Search older messages" loads the rest of the chat's history page by page (100 messages) from the oldest stored message, decrypts each page and stores it, so it is indexed. It shows the count, can be cancelled, and resumes where it stopped (the place is kept sealed in `meta`, and starts over when the chat's stored history changed). It stops with a note at 95 % of the storage limit.
+- **Global search** shows device results for encrypted chats next to server results for the rest.
+- **Links panel** adds the links found in decrypted texts on the device to the server's list.
+
+### Index size (decision S2)
+
+`node scripts/measure-offline-index.mjs [count]` stores synthetic English, German and Russian messages (46 characters on average) with and without pieces and prints the size. The index size counts each hash twice (record and IndexedDB index) plus the key of the message per index entry.
+
+| 50,000 messages | Hashes | Index | Records |
+|---|---|---|---|
+| Prefixes only | 1,413,096 | 117.2 MB | 17.8 MB |
+| Prefixes and pieces | 2,488,875 | 190.1 MB | 20.5 MB |
+
+Ratio 1.62, under the pass mark of 2 (S2), so pieces cover every message, not only the newest 10,000 per chat.
 
 ## Storage limit
 

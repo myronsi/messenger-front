@@ -5,22 +5,26 @@ import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { setSearchHighlight } from '@/shared/lib/searchHighlight';
 import { useIsMobile } from '@/shared/hooks/use-mobile';
 import { useSearchChatMessagesQuery } from '../api/messageApi';
+import { useOlderHistory } from '../api/olderHistory';
 import type { ChatSearchResult } from '../model/types';
 import { ChatSearchResultsList } from './ChatSearchResultsList';
+import { DeviceSearchBar } from './DeviceSearchBar';
 
 const DEBOUNCE_MS = 250;
+const REFRESH_EVERY = 500;
 
 interface ChatHeaderSearchProps {
   chatId: EntityId;
   onClose: () => void;
   onJumpToMessage: (messageId: EntityId) => void;
   channel?: boolean;
+  encrypted?: boolean;
   onOpenComment?: (comment: ChatSearchResult) => void;
 }
 
 type ChannelScope = 'posts' | 'comments';
 
-const ChatHeaderSearch: React.FC<ChatHeaderSearchProps> = ({ chatId, onClose, onJumpToMessage, channel = false, onOpenComment }) => {
+const ChatHeaderSearch: React.FC<ChatHeaderSearchProps> = ({ chatId, onClose, onJumpToMessage, channel = false, encrypted = false, onOpenComment }) => {
   const { translations } = useLanguage();
   const [query, setQuery] = useState('');
   const [searched, setSearched] = useState('');
@@ -34,9 +38,14 @@ const ChatHeaderSearch: React.FC<ChatHeaderSearchProps> = ({ chatId, onClose, on
     if (result.thread_root_id && onOpenComment) onOpenComment(result);
     else onJumpToMessage(result.id);
   };
-  const { currentData, isFetching, error } = useSearchChatMessagesQuery(
-    { chatId, query: searched, ...(channel ? { scope } : {}) }, { skip: !isPersistedId(chatId) || !searched },
+  const { currentData, isFetching, error, refetch } = useSearchChatMessagesQuery(
+    { chatId, query: searched, ...(channel ? { scope } : {}), ...(encrypted ? { onDevice: true } : {}) }, { skip: !isPersistedId(chatId) || !searched },
   );
+  const older = useOlderHistory(chatId);
+  const refreshStep = older.status === 'running' ? Math.floor(older.loaded / REFRESH_EVERY) : older.status;
+  const refreshRef = useRef<(() => void) | null>(null);
+  refreshRef.current = encrypted && searched && isPersistedId(chatId) ? () => { void refetch(); } : null;
+  useEffect(() => { refreshRef.current?.(); }, [refreshStep]);
   const results = searched ? currentData?.results ?? [] : [];
   const total = results.length;
   const resultsRef = useRef(results);
@@ -121,6 +130,7 @@ const ChatHeaderSearch: React.FC<ChatHeaderSearchProps> = ({ chatId, onClose, on
         <X className="h-5 w-5" />
       </button>
     </div>
+    {(encrypted || currentData?.on_device) && <DeviceSearchBar chatId={chatId} encrypted={encrypted} />}
     {channel && (
       <div role="radiogroup" aria-label={translations.channelComments.search.scope} data-testid="chat-search-scope"
         className="motion-panel-in relative z-59 flex shrink-0 items-center gap-2 border-b border-border bg-background px-4 py-2 sm:px-6">

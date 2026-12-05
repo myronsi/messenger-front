@@ -44,14 +44,21 @@ export const markedParts = (text: string): HighlightPart[] => {
 export const queryWords = (query: string) =>
   [...query.normalize('NFKC').toLocaleLowerCase().matchAll(WORD)].map((found) => found[0]).filter((word) => word.length >= 2);
 
-export const queryParts = (text: string, query: string): HighlightPart[] => {
+const wordRange = (lower: string, words: string[], inside: boolean): [number, number] | null => {
+  const length = Math.max(0, ...words.filter((word) => lower.startsWith(word)).map((word) => word.length));
+  if (length) return [0, length];
+  if (!inside) return null;
+  const word = words.find((candidate) => lower.includes(candidate));
+  return word ? [lower.indexOf(word), lower.indexOf(word) + word.length] : null;
+};
+
+export const queryParts = (text: string, query: string, inside = false): HighlightPart[] => {
   const words = queryWords(query);
   const flat = text.replace(/\s+/g, ' ').trim();
   const ranges: [number, number][] = [];
   for (const found of flat.matchAll(WORD)) {
-    const lower = found[0].toLocaleLowerCase();
-    const length = Math.max(0, ...words.filter((word) => lower.startsWith(word)).map((word) => word.length));
-    if (length) ranges.push([found.index, found.index + length]);
+    const range = wordRange(found[0].toLocaleLowerCase(), words, inside);
+    if (range) ranges.push([found.index + range[0], found.index + range[1]]);
   }
   const start = ranges.length && ranges[0][0] > LEAD ? ranges[0][0] - LEAD : 0;
   const parts: HighlightPart[] = start ? [{ text: '…', match: false }] : [];
@@ -73,4 +80,4 @@ export const hitText = (hit: GlobalSearchHit) => {
 };
 
 export const hitParts = (hit: GlobalSearchHit, query: string) =>
-  (hit.highlight ? markedParts(hit.highlight) : queryParts(hitText(hit), query));
+  (hit.highlight ? markedParts(hit.highlight) : queryParts(hitText(hit), query, !!hit.message.encrypted));
