@@ -27,6 +27,7 @@ import { StickerMessage } from './StickerMessage';
 import { PollMessage } from './PollMessage';
 import { ContactMessage } from './ContactMessage';
 import { LocationMessage } from './LocationMessage';
+import { EncryptedMessageText } from './EncryptedMessageText';
 
 interface MessageContentProps {
   message: Message;
@@ -58,6 +59,7 @@ const MessageContent: React.FC<MessageContentProps> = ({
   if (!message.is_deleted && message.poll) return <PollMessage message={message} poll={message.poll} isMine={isOwnMessage(message)} />;
   if (!message.is_deleted && message.contact) return <ContactMessage contact={message.contact} isMine={isOwnMessage(message)} />;
   if (!message.is_deleted && message.location) return <LocationMessage location={message.location} isMine={isOwnMessage(message)} />;
+  if (message.encrypted && !message.is_deleted) return <EncryptedMessageText message={message} trailing={trailing} />;
   if (message.type !== 'file' || typeof message.content === 'string') {
     const content = renderMessageContent(message);
     if (typeof content !== 'string') return <>{content}{trailing}</>;

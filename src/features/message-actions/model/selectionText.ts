@@ -1,11 +1,10 @@
 import type { EntityId } from '@/shared/api/entityId';
-import { richCopyText, type Message } from '@/entities/message';
+import { plainText, richCopyText, type Message } from '@/entities/message';
 
 export const messageCopyText = (message: Message) => {
   if (message.sticker) return '';
   if (message.poll || message.contact || message.location) return richCopyText(message) ?? '';
-  const text = typeof message.content === 'string' ? message.content : message.content?.caption ?? '';
-  return text.trim();
+  return plainText(message).trim();
 };
 
 export const selectionCopyText = (messages: Message[], ids: ReadonlySet<EntityId>) => messages

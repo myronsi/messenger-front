@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({ deleteMessages: vi.fn(), notify: vi.fn(), copyTe
 vi.mock('@/entities/message', () => ({
   useDeleteMessagesMutation: () => [api.deleteMessages, { isLoading: false }],
   notifyMessageDeletedLocally: api.notify,
+  plainText: (message: { content: string | { caption?: string } }) => (typeof message.content === 'string' ? message.content : message.content.caption ?? ''),
 }));
 vi.mock('@/shared/lib/copyText', () => ({ copyText: api.copyText }));
 vi.mock('@/shared/ui/sonner', () => ({ toast: api.toast }));

@@ -23,7 +23,7 @@ describe('offline database keys', () => {
   it('replaces a key the server made, so data sealed under it can be dropped', async () => {
     const store = memoryBackend();
     const server = await openOfflineKeys(store, 'server', () => deriveOfflineKeys(serverKey));
-    await createOfflineDb(store, server.keys).storeMessages('1', [{ id: '1', content: 'cached', sender: 'alice' }]);
+    await createOfflineDb(store, server.keys).storeMessages('1', [{ id: '1', content: 'cached' }]);
 
     const device = await openOfflineKeys(store, 'device', () => deriveOfflineKeys(serverKey));
 

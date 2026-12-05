@@ -72,7 +72,7 @@ export const useMessageEvents = ({
         return;
       }
       case 'edit':
-        setMessages((previous) => applyMessageEdit(previous, event.message_id, event.new_content, event.timestamp));
+        setMessages((previous) => applyMessageEdit(previous, event.message_id, event.new_content, event.timestamp, event.encrypted));
         return;
       case 'delete':
         if (event.removed_by_moderation) setMessages((previous) => applyModerationRemoval(previous, event.message_id, event.moderation_reason));

@@ -1,6 +1,6 @@
 import { isPersistedId } from '@/shared/api/entityId';
 import type { EntityId } from '@/shared/api/entityId';
-import { sortMessages, withCountChange, type FileMessageContent, type Message, type MessageAttachment, type ReactionInfo } from '@/entities/message';
+import { plainText, sortMessages, withCountChange, type FileMessageContent, type Message, type MessageAttachment, type ReactionInfo } from '@/entities/message';
 import { resolveMediaUrl } from '@/shared/lib/resolveMediaUrl';
 import type { NewMessageEvent, PostStatsItem } from './socketEvents';
 
@@ -45,6 +45,7 @@ export const buildMessageFromSocketEvent = (
   reaction_counts: event.reaction_counts ?? null,
   view_count: event.view_count ?? null,
   read_by: event.read_by || [],
+  ...(event.encrypted ? { encrypted: event.encrypted, chat_id: event.data.chat_id, mentions: event.mentions, mentions_all: event.mentions_all } : {}),
 });
 
 // Inserts a message received from the server, replacing the optimistic copy (pending text or
@@ -91,17 +92,17 @@ export const abandonUnsentMessages = (previous: Message[], releasedUploads: Set<
   return changed ? next : previous;
 };
 
-export const editableText = (message: Message) => (
-  typeof message.content === 'string' ? message.content : message.content?.caption || ''
-);
+export const editableText = (message: Message) => plainText(message);
 
-export const applyMessageEdit = (previous: Message[], messageId: EntityId, content: Message['content'] | null, editedAt?: string): Message[] =>
+export const applyMessageEdit = (
+  previous: Message[], messageId: EntityId, content: Message['content'] | null, editedAt?: string, encrypted?: Message['encrypted'],
+): Message[] =>
   previous.map((message) => {
     if (message.id !== messageId) return message;
     const nextContent = typeof message.content !== 'string' && message.content && (typeof content === 'string' || content == null)
       ? { ...message.content, caption: content || undefined }
       : content ?? message.content;
-    return { ...message, content: nextContent, edited_at: editedAt || new Date().toISOString() };
+    return { ...message, content: nextContent, edited_at: editedAt || new Date().toISOString(), ...(encrypted ? { encrypted } : {}) };
   });
 
 export const addReaction = (previous: Message[], messageId: EntityId, reaction: ReactionInfo): Message[] =>

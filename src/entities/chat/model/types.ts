@@ -58,6 +58,7 @@ export interface OneOnOneChatResponse {
     is_request?: boolean;
     pending_approval_request?: boolean;
     pending_request_id?: EntityId;
+    encrypted_since?: string | null;
   }>;
 }
 

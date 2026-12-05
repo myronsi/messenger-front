@@ -94,7 +94,7 @@ export function useChatListWebSocket(params: UseChatListWebSocketParams) {
         applyTypingFrame(frame);
         if (commentRootOf(frame)) return;
         requestChats.observe(frame);
-        if (!requestChats.isRequest(frame, chatsByIdRef.current)) notifyMessageFrame(frame, activeChatIdRef.current);
+        if (!requestChats.isRequest(frame, chatsByIdRef.current)) void notifyMessageFrame(frame, activeChatIdRef.current);
         if (GO_CHAT_LIST_EVENTS.includes(frame.type) && !applyChatListEvent(frame, {
           chats: chatsByIdRef.current,
           currentUserId: currentUserIdRef.current,

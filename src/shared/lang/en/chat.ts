@@ -59,4 +59,11 @@ export const chat = {
   attachDisabledWhileEditing: "Files can't be attached while editing a message",
   voiceVideoBlocked: "This person does not accept voice messages or videos from you",
   dropFileToAttach: "Drop a file to attach it",
+  messageNotEncrypted: "Couldn't encrypt this message. Try again.",
+  encryptionEnabled: "Messages below are end-to-end encrypted",
+  encryptedMessage: "Encrypted message",
+  encryptedWaiting: "Waiting for the key for this message",
+  encryptedUnverified: "Sent from a device its owner hasn't verified",
+  encryptedFailed: "This message can't be decrypted",
+  encryptedUnconfirmed: "The sender can't be confirmed on this device",
 };

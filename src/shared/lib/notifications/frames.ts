@@ -1,6 +1,7 @@
 import { alertIncomingMessage, type MessageKind } from './alerts';
 import { plainEmoji } from '@/shared/lib/customEmoji';
 import { notificationAccount } from './api';
+import { readEnvelope, type Envelope } from '@/shared/lib/encryptedText';
 
 const record = (value: unknown): Record<string, unknown> => typeof value === 'object' && value !== null ? value as Record<string, unknown> : {};
 const ATTACHMENT_KINDS: Record<string, MessageKind> = { image: 'photo', video: 'video', audio: 'audio', voice: 'voice', file: 'file' };
@@ -21,7 +22,12 @@ const richBody = (message: Record<string, unknown>) => {
   if (message.type === 'contact') return text(record(record(message.contact).user).display_name);
   return null;
 };
-export function notifyMessageFrame(frame: unknown, activeChatId?: string | number) {
+const decryptedBody = async (message: Record<string, unknown>, chatId: string, senderId: string, timestamp: string) => {
+  const state = await readEnvelope({ chatId, senderId, messageId: String(message.id || ''), sentAt: timestamp, envelope: message.encrypted as Envelope });
+  return state.kind === 'text' ? state.text : '';
+};
+
+export async function notifyMessageFrame(frame: unknown, activeChatId?: string | number) {
   const event = record(frame);
   if (event.type !== 'message' && event.type !== 'chat_list_message') return;
   const message = record(event.type === 'message' ? record(event.data).message : event.last_message);
@@ -30,11 +36,13 @@ export function notifyMessageFrame(frame: unknown, activeChatId?: string | numbe
   if (!sender.id && !message.sender_id) return;
   const timestamp = String(message.created_at || message.timestamp || '');
   if (!Number.isFinite(Date.parse(timestamp))) return;
+  const chatId = String(event.chat_id || '');
+  const senderId = String(sender.id || message.sender_id || '');
+  const body = message.encrypted ? await decryptedBody(message, chatId, senderId, timestamp) : richBody(message) ?? (typeof message.content === 'string' ? message.content : '');
   alertIncomingMessage({
-    chatId: String(event.chat_id || ''), messageId: String(message.id || ''),
-    senderId: String(sender.id || message.sender_id || ''),
+    chatId, messageId: String(message.id || ''), senderId,
     title: plainEmoji(String(sender.display_name || sender.username || message.sender_name || 'Messenger')),
-    body: plainEmoji(richBody(message) ?? (typeof message.content === 'string' ? message.content : '')).slice(0, 160), timestamp,
+    body: plainEmoji(body).slice(0, 160), timestamp,
     kind: kindOf(message), live: event.type === 'message',
   }, activeChatId);
 }

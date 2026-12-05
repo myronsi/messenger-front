@@ -29,7 +29,7 @@ export const device = async (server: FakeKeyServer, deviceId = sessionId, owner 
       const backup = server.backups.get(owner);
       return backup ? { ...backup, count: 0, etag: '0' } : null;
     },
-    getBackupKeys: async (version) => server.backupKeys(owner, version),
+    getBackupKeys: async (version) => server.backupKeys(owner, version) as Awaited<ReturnType<KeyApi['getBackupKeys']>>,
   };
   return { runtime, api, engines };
 };

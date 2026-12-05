@@ -19,7 +19,7 @@ interface MessageTapOptions {
   menuOpen: boolean;
 }
 
-const reactable = (message: Message) => isPersistedId(message.id) && !message.is_deleted && !message.is_deleting;
+const reactable = (message: Message) => isPersistedId(message.id) && !message.is_deleted && !message.is_deleting && !message.encrypted;
 
 export const useMessageTap = ({ onMessageClick, userId, wsRef, lastScrollAtRef, canReact, menuOpen }: MessageTapOptions) => {
   const pending = useRef<{ id: EntityId; timer: number } | null>(null);

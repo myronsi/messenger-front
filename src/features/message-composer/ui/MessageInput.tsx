@@ -49,6 +49,7 @@ interface MessageInputProps {
   onVoiceUploadError?: (messageId: EntityId, errorMessage?: string) => void;
   onVoiceUploadComplete?: (messageId: EntityId, created?: unknown) => void;
   mentions?: ComposerMentions;
+  textOnly?: boolean;
 }
 
 const editableCaption = (message: Message | null) => (typeof message?.content === 'string' ? message.content : message?.content?.caption || '');
@@ -58,7 +59,7 @@ const sendsOnEnter = () => !window.matchMedia?.('(pointer: coarse)').matches;
 const MessageInput = forwardRef<HTMLTextAreaElement, MessageInputProps>(({
   messageInput, setMessageInput, replyTo, editingMessage,
   onSendMessage, onSendSticker, onSendRich,
-  onFileUpload,
+  onFileUpload, textOnly = false,
   onCancelReplyOrEdit,
   chatId,
   disableVoice = false, voiceVideoBlocked = false,
@@ -138,6 +139,7 @@ const MessageInput = forwardRef<HTMLTextAreaElement, MessageInputProps>(({
   };
 
   const addFiles = (files: File[]) => {
+    if (textOnly) return;
     const result = addToSelection(selectedFilesRef.current, files, albumsEnabled, translations, voiceVideoBlocked ? translations.voiceVideoBlocked : undefined);
     if (result.error !== undefined) {
       setErrorMessage(result.error);
@@ -242,7 +244,7 @@ const MessageInput = forwardRef<HTMLTextAreaElement, MessageInputProps>(({
         )}</ComposerReveal>
         <div className="flex items-end gap-2">
           <div className="relative flex min-w-0 flex-1 items-end gap-2 rounded-[28px] border border-border/60 bg-background/95 px-2 py-2 md:bg-background/70 md:backdrop-blur-md">
-            {!isRecording && !voicePreview && (
+            {!isRecording && !voicePreview && !textOnly && (
               <AttachMenu chatId={chatId} onPickFile={() => fileInputRef.current?.click()} onSendRich={isGoApi() ? onSendRich : undefined}
                 title={isEditing ? translations.attachDisabledWhileEditing : voiceVideoBlocked ? translations.voiceVideoBlocked : undefined}
                 disabled={isDisabled || isRecording || isStarting || isEditing} />

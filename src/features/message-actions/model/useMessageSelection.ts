@@ -13,7 +13,7 @@ const EMPTY: ReadonlySet<EntityId> = new Set();
 export const isSelectableMessage = (message: Message) =>
   isPersistedId(message.id) && !message.is_deleted && !message.is_deleting && !message.upload_status && !message.system_event;
 
-export const isForwardableMessage = (message: Message) => isSelectableMessage(message) && !message.is_system;
+export const isForwardableMessage = (message: Message) => isSelectableMessage(message) && !message.is_system && !message.encrypted;
 
 export const forwardTargetLimit = (messageCount: number) =>
   Math.max(1, Math.min(MAX_FORWARD_TARGETS, Math.floor(MAX_FORWARD_COPIES / Math.max(1, messageCount))));

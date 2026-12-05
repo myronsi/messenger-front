@@ -8,7 +8,7 @@ import { useDeleteMessageForMeMutation } from '@/entities/message';
 import { discardServerUnsent, notifyMessageDeletedLocally } from '@/entities/message';
 import { messageAudioTrack, queueLast, queueNext, requestAddToPlaylist, requestContentReport } from '@/entities/message';
 import { findPin, isPinnableMessage, requestPinChange, richCopyText, useGetPinnedMessagesQuery } from '@/entities/message';
-import { isConfirmedImport, requestImportAction, stickerSourceOf } from '@/entities/message';
+import { isConfirmedImport, requestImportAction, stickerSourceOf, decryptedText, plainText } from '@/entities/message';
 import { usePollMenuActions } from '../model/pollMenuActions';
 import { isPersistedId } from '@/shared/api/entityId';
 import ContextMenuComponent, { type MenuAction } from '@/shared/ui/ContextMenuComponent';
@@ -92,7 +92,7 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
     const isFile = message?.type === 'file';
     const fileContent = message && typeof message.content !== 'string' ? message.content : null;
     const canEdit = !!message && !message.import && !message.forwarded_from && !message.sticker && !message.poll && !message.contact && !message.location
-      && (message.type === 'message' || (isFile && fileContent?.file_type !== 'voice'));
+      && (message.type === 'message' || (isFile && fileContent?.file_type !== 'voice')) && (!message.encrypted || decryptedText(message) !== null);
     const stickerSource = fileContent && !fileContent.album?.length ? stickerSourceOf(fileContent) : null;
     const canDelete = message ? (canDeleteMessage ? canDeleteMessage(message) : contextMenu.isMine) : contextMenu.isMine;
     const song = message ? messageAudioTrack(message, translations.voiceMessage, isPersistedId(chatId) ? chatId : undefined) : null;
@@ -100,16 +100,16 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
     const pinsOn = isGoApi() && isPersistedId(chatId);
     const { data: pinState } = useGetPinnedMessagesQuery(chatId, { skip: !pinsOn });
     const pin = message ? findPin(pinState, message.id) : null;
-    const canPin = pinsOn && !!message && isPinnableMessage(message);
+    const canPin = pinsOn && !!message && !message.encrypted && isPinnableMessage(message);
     const canReport = isGoApi() && !!message && !contextMenu.isMine && !message.is_own && isPersistedId(message.id)
-      && !message.is_deleted && !message.system_event && !message.is_system;
+      && !message.is_deleted && !message.system_event && !message.is_system && !message.encrypted;
 
     const pollActions = usePollMenuActions(chatId, message, () => closeMenu());
 
     const handleEdit = () => {
       if (message && canEdit) {
         setEditingMessage(message);
-        setMessageInput(plainEmoji(typeof message.content === 'string' ? message.content : fileContent?.caption || ''));
+        setMessageInput(plainEmoji(plainText(message)));
         setReplyTo(null);
         focusComposer(messageInputRef.current);
       }
@@ -160,7 +160,7 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
     };
     const handleCopy = async () => {
       if (message) {
-        const text = richCopyText(message) ?? (message.type === 'file' && typeof message.content !== 'string' ? message.content.file_url : String(message.content));
+        const text = richCopyText(message) ?? (message.type === 'file' && typeof message.content !== 'string' ? message.content.file_url : plainText(message));
         await copyText(text);
       }
       closeMenu();
@@ -193,7 +193,7 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
         onDelete={handleDelete}
         {...(!isFile && { onCopy: handleCopy })}
         onReply={onReply ? handleReply : undefined}
-        onForward={onForward && message ? handleForward : undefined}
+        onForward={onForward && message && !message.encrypted ? handleForward : undefined}
         onTogglePin={canPin && message ? () => { closeMenu(); requestPinChange({ chatId, message, pin }); } : undefined}
         pinned={!!pin}
         onNotMine={message && contextMenu.isMine && isConfirmedImport(message) ? () => { closeMenu(); requestImportAction({ kind: 'notMine', chatId, message }); } : undefined}
