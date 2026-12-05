@@ -7,6 +7,7 @@ import { createCryptoRuntime } from './cryptoRuntime';
 import { keyApi } from './keyApi';
 import { idbSessionRecords } from './sessionRecordsIdb';
 import { createStoreKeys } from './storeKey';
+import { createVerificationFlow } from './verificationFlow';
 import { openWorkerEngine, webLock } from './workerEngine';
 
 export const storeKeys = createStoreKeys(idbSessionRecords, deleteIdbDatabase);
@@ -20,6 +21,8 @@ const signOutLostDevice = async (sessionId: string) => {
 export const runtime = createCryptoRuntime({
   api: keyApi, storeKeys, lock: webLock, openEngine: openWorkerEngine, onDeviceLost: (sessionId) => { void signOutLostDevice(sessionId); },
 });
+
+export const verificationFlow = createVerificationFlow(runtime, keyApi);
 
 let knownSession = getTokenSession(getAccessToken());
 let wanted = 0;
@@ -49,6 +52,7 @@ export const startE2eeSession = () => {
   wanted += 1;
   knownSession = getTokenSession(getAccessToken());
   follow();
+  const stopVerification = verificationFlow.start();
   const stopRealtime = realtime.subscribe({
     onOpen: () => runtime.requestSync(),
     onEvent: (event) => { if (event.type === 'e2ee_sync') runtime.requestSync(); },
@@ -56,6 +60,7 @@ export const startE2eeSession = () => {
   return () => {
     wanted -= 1;
     stopRealtime();
+    stopVerification();
     void runtime.stop();
   };
 };

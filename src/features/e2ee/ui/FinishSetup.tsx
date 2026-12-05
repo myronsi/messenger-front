@@ -11,7 +11,7 @@ import { reauthWithRecoveryKey } from '../model/accountApi';
 import type { CryptoRuntime } from '../model/cryptoRuntime';
 import { SetupLeft, untilLeft } from '../model/interruptedSetup';
 import { keyApi } from '../model/keyApi';
-import { protectHistory, ReauthAfterRecovery, type SetupStep } from '../model/setup';
+import { protectHistory, ReauthAfterRecovery, wouldReplaceBackup, type SetupStep } from '../model/setup';
 import { clearSetupMarker, type SetupMarker } from '../model/setupMarker';
 import { PreviousKeyMismatch, restoreStoredSecrets } from '../model/storedSecrets';
 
@@ -30,6 +30,7 @@ export const FinishSetup = ({ runtime, marker, onDone, onCancel, onStartOver }: 
   const [step, setStep] = useState<SetupStep | null>(null);
   const [error, setError] = useState('');
   const [keyRefused, setKeyRefused] = useState(false);
+  const [replaceWarning, setReplaceWarning] = useState(false);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const mounted = useRef<AbortController | null>(null);
@@ -45,7 +46,7 @@ export const FinishSetup = ({ runtime, marker, onDone, onCancel, onStartOver }: 
     return [400, 403].includes(problemStatus(caught) ?? 0) ? t.finishWrongKey : t.failed;
   };
 
-  const submit = async () => {
+  const submit = async (allowReplace: boolean) => {
     if (running.current) return;
     const key = deviceKey(saved);
     const old = previous.trim() ? deviceKey(previous) : null;
@@ -60,6 +61,10 @@ export const FinishSetup = ({ runtime, marker, onDone, onCancel, onStartOver }: 
         throw caught;
       });
       await restoreStoredSecrets({ runtime, api: keyApi }, key, old, marker.pendingKeyId);
+      if (!allowReplace && await wouldReplaceBackup({ runtime, api: keyApi })) {
+        setReplaceWarning(true);
+        return;
+      }
       await protectHistory({ runtime, api: keyApi, reauth }, key, setStep, marker.pendingKeyId);
       clearSetupMarker(marker.userId);
       onDone();
@@ -76,7 +81,7 @@ export const FinishSetup = ({ runtime, marker, onDone, onCancel, onStartOver }: 
 
   const stepText = step === 'cross-signing' ? t.stepCrossSigning : step === 'backup' ? t.stepBackup : t.stepSecretStorage;
 
-  return <form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+  return <form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void submit(replaceWarning); }}>
     <div className="flex flex-col gap-1">
       <h3 className="text-sm font-medium text-foreground">{t.finishTitle}</h3>
       <p className="text-xs text-muted-foreground">{t.finishDescription}</p>
@@ -84,7 +89,7 @@ export const FinishSetup = ({ runtime, marker, onDone, onCancel, onStartOver }: 
     <div className="flex flex-col gap-1.5">
       <Label htmlFor="finish-setup-key" className="text-[13px] font-medium text-subtle-foreground">{t.savedKey}</Label>
       <Input id="finish-setup-key" type="password" autoComplete="off" className="h-11 border-input" required maxLength={128}
-        value={saved} onChange={(event) => setSaved(event.target.value)} />
+        value={saved} onChange={(event) => { setSaved(event.target.value); setReplaceWarning(false); }} />
     </div>
     {marker.storageCheck !== null && <div className="flex flex-col gap-1.5">
       <Label htmlFor="finish-setup-previous" className="text-[13px] font-medium text-subtle-foreground">{t.previousKey}</Label>
@@ -95,9 +100,12 @@ export const FinishSetup = ({ runtime, marker, onDone, onCancel, onStartOver }: 
     {step && step !== 'done' && <p role="status" className="flex items-center gap-2 text-sm text-subtle-foreground">
       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{stepText}
     </p>}
+    {replaceWarning && <p role="alert" className="text-sm text-destructive">{t.finishReplaceWarning}</p>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <div className="flex flex-wrap gap-2">
-      <Button className="h-11 font-semibold" disabled={busy || !saved.trim()}>{t.finishSetup}</Button>
+      <Button className="h-11 font-semibold" variant={replaceWarning ? 'destructive' : 'default'} disabled={busy || !saved.trim()}>
+        {replaceWarning ? t.finishReplaceConfirm : t.finishSetup}
+      </Button>
       <Button type="button" variant="outline" className="h-11" disabled={busy} onClick={onCancel}>{t.cancel}</Button>
       {keyRefused && <Button type="button" variant="outline" className="h-11" disabled={busy}
         onClick={() => { clearSetupMarker(marker.userId); onStartOver(); }}>{t.startOver}</Button>}

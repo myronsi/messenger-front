@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { callApi, callApiStatus, bubble, encryptionLine, notDecrypted, reopenChat, signedUp, turnOnHistoryProtection, typeAndSend, type HistoryItem } from './e2ee';
+import { callApi, callApiStatus, bubble, encryptionLine, notDecrypted, reopenChat, signedUp, signIn, turnOnHistoryProtection, typeAndSend, type HistoryItem } from './e2ee';
 import {
-  acceptChatRequestIfPresent, createEnglishContext, openChatFromList, openPreviewChat, sendMessage, waitForLoginPage, waitForMessenger, type SmokeUser,
+  acceptChatRequestIfPresent, createEnglishContext, openChatFromList, openPreviewChat, sendMessage, waitForMessenger,
 } from './helpers';
 
 const serverName = process.env.E2E_E2EE_SERVER_NAME ?? 'messenger-dev';
@@ -38,13 +38,6 @@ const matrixId = async (page: Page) => `@${(await callApi<{ id: string | number 
 const queryKeys = (page: Page, userId: string) => callApi<KeysQuery>(page, '/e2ee/keys/query', 'POST', { device_keys: { [userId]: [] } });
 
 const keyId = (key: SignedKeys) => Object.keys(key.keys)[0];
-
-const signIn = async (page: Page, user: SmokeUser) => {
-  await waitForLoginPage(page);
-  await page.getByLabel('Username').fill(user.username);
-  await page.getByLabel('Password', { exact: true }).fill(user.password);
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-};
 
 test.describe('E2EE milestone 1 on a backend with E2EE on', () => {
   test.skip(process.env.E2E_E2EE !== '1', 'Needs a backend with E2EE on; see e2e/smoke/README.md');

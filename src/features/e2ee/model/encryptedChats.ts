@@ -31,7 +31,7 @@ export const serverNameOf = (matrixUserId: string) => matrixUserId.slice(matrixU
 export const matrixUser = (id: string, server: string) => `@${id}:${server}`;
 export const matrixRoom = (chatId: string, server: string) => `!${chatId}:${server}`;
 
-const flushKeys = async (engine: CryptoEngine, send: Send) => {
+export const flushKeys = async (engine: CryptoEngine, send: Send) => {
   for (let round = 0; round < MAX_FLUSH_ROUNDS; round += 1) {
     const requests = await engine.outgoing();
     if (!requests.length) return;

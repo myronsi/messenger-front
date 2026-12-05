@@ -84,6 +84,10 @@ export const createCryptoRuntime = (deps: RuntimeDeps) => {
       if (current.flushWanted && !current.stopped) {
         current.flushWanted = false;
         await flush(engine);
+        if (await engine.replayHeldRequests() > 0) {
+          keysChanged();
+          current.flushWanted = true;
+        }
       }
     }
   };

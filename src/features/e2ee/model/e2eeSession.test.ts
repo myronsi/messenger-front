@@ -29,6 +29,7 @@ vi.mock('./sessionRecordsIdb', () => ({ idbSessionRecords: {} }));
 vi.mock('./storeKey', () => ({ createStoreKeys: () => ({ forget: h.forget }) }));
 vi.mock('./workerEngine', () => ({ openWorkerEngine: vi.fn(), webLock: vi.fn() }));
 vi.mock('./keyApi', () => ({ keyApi: {} }));
+vi.mock('./verificationFlow', () => ({ createVerificationFlow: () => ({ start: () => () => undefined }) }));
 vi.mock('./cryptoRuntime', () => ({
   createCryptoRuntime: (deps: RuntimeDeps) => { h.deps = deps; return h.runtime; },
 }));
