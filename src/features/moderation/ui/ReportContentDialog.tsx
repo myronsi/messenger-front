@@ -39,7 +39,7 @@ export const ReportContentDialog = ({ request, onClose }: ReportContentDialogPro
     setError(null);
     const body = { reason, note: note.trim() || null };
     try {
-      if (request.kind === 'message') await reportMessage({ chatId: request.chatId, messageId: request.messageId, ...body }).unwrap();
+      if (request.kind === 'message') await reportMessage({ chatId: request.chatId, messageId: request.messageId, franked: request.franked, ...body }).unwrap();
       else await reportGroup({ chatId: request.chatId, ...body }).unwrap();
       toast(t.sent);
       onClose();

@@ -17,10 +17,10 @@ export const createPayloadEncryption = ({ chatId, members }: ChatEncryption): En
   const body = payload.content as string;
   const named = new Set(mentionedNames(body));
   const mentions = members.filter((member) => member.username && named.has(member.username.toLowerCase())).map((member) => member.id);
-  const encrypted = await encryptText({ chatId, memberIds: members.map((member) => member.id), body });
+  const { envelope, frankingCommitment } = await encryptText({ chatId, memberIds: members.map((member) => member.id), body });
   const rest = { ...payload };
   delete rest.content;
-  return { ...rest, encrypted, ...(mentions.length ? { mentions } : {}) };
+  return { ...rest, encrypted: envelope, franking_commitment: frankingCommitment, ...(mentions.length ? { mentions } : {}) };
 };
 
 export const withEncryption = (deliver: (payload: OutgoingPayload) => void, encrypt: EncryptPayload | undefined, onFailed: (id: EntityId) => void) => (
