@@ -20,6 +20,7 @@ export interface IntegrityTarget {
 export declare const CRYPTO_WASM_FILE: string;
 export declare const HASHES_TITLE: string;
 export declare const sha256Hex: (data: Uint8Array | string) => string;
+export declare const holdsOriginal: (file: string, data: Uint8Array, files: readonly FileHash[]) => boolean;
 export declare const sriSha384: (data: Uint8Array | string) => string;
 export declare const integrityTargets: (html: string) => IntegrityTarget[];
 export declare const addHtmlIntegrity: (html: string, readAsset: (url: string) => Uint8Array | null) => string;

@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  addHtmlIntegrity, compareHashes, formatHashesFile, hashDist, integrityTargets, parseHashesFile, publicEnv, sriSha384,
+  addHtmlIntegrity, compareHashes, formatHashesFile, hashDist, holdsOriginal, integrityTargets, parseHashesFile, publicEnv, sriSha384,
 } from '../../scripts/web-trust.mjs';
 
 const entry = Buffer.from('import "./chunk.js";');
@@ -72,5 +73,15 @@ describe('web trust build helpers', () => {
     const expected = [{ path: 'index.html', sha256: a }, { path: 'assets/a.js', sha256: a }, { path: 'sw.js', sha256: a }];
     const actual = [{ path: 'index.html', sha256: a }, { path: 'assets/a.js', sha256: b }, { path: 'assets/new.js', sha256: a }];
     expect(compareHashes(expected, actual)).toEqual(['changed  assets/a.js', 'missing  sw.js', 'extra    assets/new.js']);
+  });
+
+  it('accepts a differently compressed copy only when it unpacks to the listed file', () => {
+    const files = [{ path: 'assets/index-a.js', sha256: createHash('sha256').update(entry).digest('hex') }];
+    expect(holdsOriginal('assets/index-a.js.gz', gzipSync(entry, { level: 1 }), files)).toBe(true);
+    expect(holdsOriginal('assets/index-a.js.br', brotliCompressSync(entry), files)).toBe(true);
+    expect(holdsOriginal('assets/index-a.js.gz', gzipSync(chunk), files)).toBe(false);
+    expect(holdsOriginal('assets/index-a.js.gz', Buffer.from('not gzip'), files)).toBe(false);
+    expect(holdsOriginal('assets/other.js.gz', gzipSync(entry), files)).toBe(false);
+    expect(holdsOriginal('assets/index-a.js', entry, files)).toBe(false);
   });
 });

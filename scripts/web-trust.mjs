@@ -1,11 +1,25 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { brotliDecompressSync, gunzipSync } from "node:zlib";
 
 export const CRYPTO_WASM_FILE = "matrix_sdk_crypto_wasm_bg.wasm";
 export const HASHES_TITLE = "messenger-front build hashes";
 
 export const sha256Hex = (data) => createHash("sha256").update(data).digest("hex");
+
+const COMPRESSED = /\.(gz|br)$/;
+
+export const holdsOriginal = (file, data, files) => {
+  if (!COMPRESSED.test(file)) return false;
+  const original = files.find((entry) => entry.path === file.replace(COMPRESSED, ""));
+  if (!original) return false;
+  try {
+    return sha256Hex(file.endsWith(".gz") ? gunzipSync(data) : brotliDecompressSync(data)) === original.sha256;
+  } catch {
+    return false;
+  }
+};
 
 export const sriSha384 = (data) => `sha384-${createHash("sha384").update(data).digest("base64")}`;
 

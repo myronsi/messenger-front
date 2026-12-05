@@ -47,11 +47,14 @@ node scripts/verify-build.mjs v0.6.43 --live https://<web origin>
 
 The script downloads the hashes file of the tag from the GitHub release (or reads `--hashes <file>`), clones the tag into a temporary folder, checks that the tag points at the commit in the file, runs `npm ci --legacy-peer-deps --ignore-scripts` and `npm run build` with exactly the header's `VITE_*` values and commit, and compares every file. With `--live` it also downloads each listed file from the origin (with `Accept-Encoding: identity`) and compares it. It exits with 0 when everything matches and with 1 and the list of differences otherwise (`missing`, `changed`, `extra`, `live …`).
 
-Use the Node and npm versions from the header: the script warns when they differ, because Brotli and gzip output can change between versions.
+Use the Node and npm versions from the header: the script warns when they differ.
+
+- The clone uses `core.autocrlf=false`, so a Windows checkout has the repository's bytes (with CRLF line endings `boot.js`, `index.html` and the chunks come out different).
+- The precompressed `.gz` and `.br` files can come out differently on another machine even with the same Node version: Node's zlib output can differ between operating systems and CPUs (v0.6.42 rebuilt on Windows gave 40 different `.gz` files with identical contents). A rebuilt `.gz` or `.br` that unpacks to the listed file counts as a match (the script prints how many). With `--live`, every served `.gz` and `.br` must match the hashes file byte for byte and unpack to the listed file.
 
 ## Reproducible builds
 
-The build embeds only the version and the commit (`buildInfo` in `vite.config.ts`), so two builds of the same commit with the same values give the same bytes. The CI `bundle` job proves it on every pull request: it builds, copies the checkout to another folder, builds there again and fails if the two hash lists differ.
+The build embeds only the version and the commit (`buildInfo` in `vite.config.ts`), so two builds of the same commit with the same values give the same bytes. The service worker's precache list is sorted by URL (`manifestTransforms` in `vite.config.ts`): Workbox otherwise lists the files in the order the file system returns them, which differs between Linux and Windows. The CI `bundle` job proves it on every pull request: it builds, copies the checkout to another folder, builds there again and fails if the two hash lists differ.
 
 ## In the app
 

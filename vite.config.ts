@@ -190,6 +190,7 @@ export default defineConfig(({ command, mode }) => {
           // Only the app shell is precached; API, WebSocket and media requests always go to the network.
           globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
           globIgnores: ["static/**", "favicon.ico", "**/*.wasm"],
+          manifestTransforms: [(entries) => ({ manifest: [...entries].sort((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0)) })],
           navigateFallback: "/index.html",
           navigateFallbackDenylist: [/^\/api(\/|$)/, /^\/static\//],
           cleanupOutdatedCaches: true,

@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { compareHashes, hashDist, parseHashesFile, sha256Hex } from "./web-trust.mjs";
+import { compareHashes, hashDist, holdsOriginal, parseHashesFile, sha256Hex } from "./web-trust.mjs";
 
 const REPOSITORY = "https://github.com/myronsi/messenger-front";
 const LIVE_PARALLEL = 8;
@@ -57,13 +57,19 @@ const buildEnv = (expected) => {
   return { ...env, ...expected.env, GITHUB_SHA: expected.commit };
 };
 
-const buildFromSource = (expected, folder) => {
-  run("git", ["clone", "--quiet", "--depth", "1", "--branch", tag, values.repo, folder]);
+const buildFromSource = (expected, folder, recompressed) => {
+  run("git", ["-c", "core.autocrlf=false", "-c", "core.eol=lf", "clone", "--quiet", "--depth", "1", "--branch", tag, values.repo, folder]);
   const commit = capture("git", ["-C", folder, "rev-parse", "HEAD"]);
   if (commit !== expected.commit) throw new Error(`${tag} is commit ${commit}, the hashes file names ${expected.commit}`);
   run("npm", ["ci", "--legacy-peer-deps", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: folder });
   run("npm", ["run", "build"], { cwd: folder, env: buildEnv(expected) });
-  return compareHashes(expected.files, hashDist(path.join(folder, "dist")));
+  const dist = path.join(folder, "dist");
+  return compareHashes(expected.files, hashDist(dist)).filter((line) => {
+    const changed = /^changed {2}(.+)$/.exec(line)?.[1];
+    if (!changed || !holdsOriginal(changed, readFileSync(path.join(dist, changed)), expected.files)) return true;
+    recompressed.push(changed);
+    return false;
+  });
 };
 
 const compareLive = async (expected, origin) => {
@@ -74,8 +80,10 @@ const compareLive = async (expected, origin) => {
       const url = new URL(file.path, `${origin.replace(/\/+$/, "")}/`);
       try {
         const response = await fetch(url, { headers: { "accept-encoding": "identity" }, redirect: "error" });
-        if (!response.ok) differences.push(`live ${response.status}  ${file.path}`);
-        else if (sha256Hex(new Uint8Array(await response.arrayBuffer())) !== file.sha256) differences.push(`live changed  ${file.path}`);
+        const data = response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
+        if (!data) differences.push(`live ${response.status}  ${file.path}`);
+        else if (sha256Hex(data) !== file.sha256) differences.push(`live changed  ${file.path}`);
+        else if (/\.(gz|br)$/.test(file.path) && !holdsOriginal(file.path, data, expected.files)) differences.push(`live content  ${file.path}`);
       } catch (error) {
         differences.push(`live failed  ${file.path} (${error.message})`);
       }
@@ -95,12 +103,17 @@ const main = async () => {
   }
 
   const folder = mkdtempSync(path.join(tmpdir(), "messenger-front-verify-"));
+  const recompressed = [];
   let differences;
   try {
-    differences = buildFromSource(expected, folder);
+    differences = buildFromSource(expected, folder, recompressed);
   } finally {
     if (values.keep) console.log(`Build kept in ${folder}`);
     else rmSync(folder, { recursive: true, force: true });
+  }
+  if (recompressed.length) {
+    console.log(`
+${recompressed.length} precompressed file(s) differ only in how they are compressed: they unpack to the expected file.`);
   }
   if (values.live) differences.push(...await compareLive(expected, values.live));
 

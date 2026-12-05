@@ -30,6 +30,7 @@ vi.mock('@/shared/ui/sonner', () => ({ toast: mocks.toast }));
 vi.mock('../model/runtimeLoader', () => ({ loadE2eeSession: async () => mocks.session }));
 vi.mock('@/shared/lib/encryptedText', () => ({ setEncryptedTextProvider: vi.fn() }));
 vi.mock('../model/textProvider', () => ({ createTextProvider: () => ({}) }));
+vi.mock('./VerificationDialog', () => ({ VerificationDialog: () => null }));
 
 beforeEach(() => {
   mocks.state.status = 'starting';
