@@ -19,4 +19,15 @@ export const offlineStorage = {
     cleared: "Datos sin conexión borrados",
     unavailable: "Los datos sin conexión no están disponibles en este navegador.",
   },
+  deviceSearch: {
+    onDevice: "En este dispositivo",
+    encryptedHint: "Este chat tiene cifrado de extremo a extremo, así que solo se buscan los mensajes de este dispositivo.",
+    searchOlder: "Buscar mensajes anteriores",
+    resume: "Seguir con mensajes anteriores",
+    loading: "Cargando mensajes anteriores… {count} cargados",
+    cancel: "Cancelar",
+    done: "Todos los mensajes de este chat están en este dispositivo.",
+    capped: "Se detuvo en el límite de almacenamiento. Puedes aumentarlo en Ajustes > Datos y almacenamiento.",
+    failed: "No se pudieron cargar los mensajes anteriores. Inténtalo de nuevo.",
+  },
 };

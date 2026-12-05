@@ -19,4 +19,15 @@ export const offlineStorage = {
     cleared: "Offline-Daten gelöscht",
     unavailable: "Offline-Daten sind in diesem Browser nicht verfügbar.",
   },
+  deviceSearch: {
+    onDevice: "Auf diesem Gerät",
+    encryptedHint: "Dieser Chat ist Ende-zu-Ende-verschlüsselt, daher werden nur Nachrichten auf diesem Gerät durchsucht.",
+    searchOlder: "Ältere Nachrichten durchsuchen",
+    resume: "Mit älteren Nachrichten weitermachen",
+    loading: "Ältere Nachrichten werden geladen … {count} geladen",
+    cancel: "Abbrechen",
+    done: "Alle Nachrichten dieses Chats sind auf diesem Gerät.",
+    capped: "Beim Speicherlimit angehalten. Du kannst es unter Einstellungen > Daten und Speicher erhöhen.",
+    failed: "Ältere Nachrichten konnten nicht geladen werden. Versuch es noch einmal.",
+  },
 };

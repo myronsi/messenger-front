@@ -2,6 +2,7 @@ import { apiClient } from '@/shared/api/client';
 import { contractQuery } from '@/shared/api/queryResult';
 import { messageModel } from '@/shared/api/goModels';
 import { getOfflineDb } from '@/shared/offline';
+import { decryptedText } from '../model/encryptedMessage';
 import { attachmentView } from '../model/videoAttachment';
 import type { FileMessageContent, Message } from '../model/types';
 import { findLinks } from './chatLinksApi';
@@ -42,6 +43,7 @@ const attachmentOf = (message: Message): FileMessageContent | null =>
   (message.content && typeof message.content === 'object' ? message.content : null);
 
 export const globalSearchText = (message: Message) => {
+  if (message.encrypted) return message.is_deleted ? '' : message.decrypted_text ?? decryptedText(message) ?? '';
   if (message.poll) return [message.poll.question, ...message.poll.options.map((option) => option.text)].join(' ');
   if (message.location) return message.location.title ?? '';
   if (message.contact) return '';

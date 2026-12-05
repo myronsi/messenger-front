@@ -1,11 +1,9 @@
-import { apiClient } from '@/shared/api/client';
-import { contractQuery } from '@/shared/api/queryResult';
-import { messageModel } from '@/shared/api/goModels';
 import type { EntityId } from '@/shared/api/entityId';
 import { messengerApi } from '@/shared/api/baseApi';
 import type { ChatAudiosResponse, ChatFilesResponse, ChatPhotosResponse, ChatSearchResponse, ForwardMessagesResponse, Message } from '../model/types';
 import type { MessageHistoryResponse } from '../model/history';
 import { forgetHistory, isUnreachable, localHistoryPage, localSearch, storeHistory } from './offlineHistory';
+import { fetchHistoryPage } from './historyPage';
 
 export { storeHistory, useLocalHistoryPage } from './offlineHistory';
 export * from './globalSearchApi';
@@ -64,23 +62,8 @@ export const messageApi = messengerApi.injectEndpoints({
       aroundId?: EntityId | null;
     }>({
       queryFn: async (args, { signal }) => {
-        const { chatId, limit = 50, beforeId, afterId, aroundId } = args;
-        const result = await contractQuery(async () => {
-          const response = await apiClient.GET('/chats/{chat_id}/messages', {
-            params: { path: { chat_id: String(chatId) }, query: {
-              limit, ...(beforeId ? { before: String(beforeId) } : {}),
-              ...(afterId ? { after: String(afterId) } : {}), ...(aroundId ? { around: String(aroundId) } : {}),
-            } }, signal,
-          });
-          const data = response.data;
-          return { ...response, data: data ? {
-            history: data.items.map(messageModel), has_more: Boolean(data.next_cursor),
-            has_more_before: Boolean(afterId ? data.prev_cursor : data.next_cursor),
-            has_more_after: Boolean(afterId ? data.next_cursor : data.prev_cursor),
-            next_before_id: (afterId ? data.prev_cursor : data.next_cursor) ?? null,
-            next_after_id: (afterId ? data.next_cursor : data.prev_cursor) ?? null,
-          } : undefined };
-        });
+        const { chatId } = args;
+        const result = await fetchHistoryPage(args, signal);
         if (result.data) storeHistory(chatId, result.data.history);
         else if (result.error?.status === 403 || result.error?.status === 404) forgetHistory(chatId);
         else if (isUnreachable(result.error)) {
@@ -111,12 +94,16 @@ export const messageApi = messengerApi.injectEndpoints({
       providesTags: (result, error, chatId) => [{ type: 'Message', id: `${chatId}-files` }],
     }),
 
-    searchChatMessages: builder.query<ChatSearchResponse, { chatId: EntityId; query: string; scope?: 'posts' | 'comments' }>({
-      queryFn: async ({ chatId, query, scope }, _api, _extra, baseQuery) => {
+    searchChatMessages: builder.query<ChatSearchResponse, { chatId: EntityId; query: string; scope?: 'posts' | 'comments'; onDevice?: boolean }>({
+      queryFn: async ({ chatId, query, scope, onDevice }, _api, _extra, baseQuery) => {
+        if (onDevice) {
+          const local = await localSearch(chatId, query).catch(() => null);
+          return { data: { results: local?.results ?? [], on_device: true } };
+        }
         const result = await baseQuery(`/messages/search/${chatId}?q=${encodeURIComponent(query)}${scope ? `&in=${scope}` : ''}`);
         if (isUnreachable(result.error) && scope !== 'comments') {
           const local = await localSearch(chatId, query).catch(() => null);
-          if (local) return { data: local };
+          if (local) return { data: { ...local, on_device: true } };
         }
         return result.error ? { error: result.error } : { data: result.data as ChatSearchResponse };
       },
