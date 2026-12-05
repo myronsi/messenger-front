@@ -2349,7 +2349,8 @@ export interface paths {
          *     is `404`, except a post of a public channel, which anyone who can read it with
          *     `GET /public-groups/{public_name}/posts` can report; their own messages and system messages are `422`. Reports of users, messages and groups share the
          *     limit of 20 a day (`429`). Reporting a message does not block anyone and does not change the sender's
-         *     account status.
+         *     account status. For encrypted messages the server has no text: the reporter sends it with `franked`, which
+         *     the server verifies (`docs/e2ee-chats.md`); without it moderation sees that the message was encrypted.
          */
         post: operations["reportMessage"];
         /**
@@ -6662,6 +6663,13 @@ export interface components {
              *     illegal, for example which law it breaks.
              */
             note?: string | null;
+            /**
+             * @description Message reports only: the decrypted text and franking key of encrypted messages in the report, the
+             *     reported one and up to 5 before and after it that the reporter can read. The server checks each against
+             *     the message's stamp; only checked text reaches moderation, marked as verified. A message that does not
+             *     check out, has no stamp or is not in the report answers `422` (field `franked`).
+             */
+            franked?: components["schemas"]["FrankedMessage"][];
         };
         /** @description Why moderation removed something, shown only to its author. */
         ModerationRemovalReason: {
@@ -7319,6 +7327,26 @@ export interface components {
             device_id: string;
         };
         /**
+         * @description The server's stamp on the franking commitment of an encrypted message: `tag = HMAC-SHA-256(server key,
+         *     commitment || chat id || sender id || message id || time)`. Reports send the text and franking key back; the
+         *     server checks both against the stored stamp (`docs/e2ee-chats.md`).
+         */
+        E2EEFranking: {
+            /** @description The sender's commitment, unpadded base64 */
+            commitment: string;
+            /** @description The server's tag, unpadded base64 */
+            tag: string;
+            /** @description Which server key made the tag */
+            key_id: string;
+        };
+        FrankedMessage: {
+            message_id: components["schemas"]["Id"];
+            /** @description The decrypted text, exactly as the sender committed to it. */
+            text: string;
+            /** @description The 32-byte franking key from inside the ciphertext, unpadded base64. */
+            franking_key: string;
+        };
+        /**
          * @description What a reply shows of the message it answers, so a client can draw the quote without loading that
          *     message. Set on messages of history pages and `message` events when the recipient can see the answered
          *     message; absent when it is gone or hidden for them, and on chat-list previews and search results.
@@ -7387,6 +7415,8 @@ export interface components {
              *     other messages and when deleted. Chat-list previews and events carry it too: the client decrypts.
              */
             encrypted?: components["schemas"]["E2EEEnvelope"];
+            /** @description The server's stamp of an encrypted message sent with `franking_commitment`; absent otherwise. */
+            franking?: components["schemas"]["E2EEFranking"];
             attachment: components["schemas"]["Attachment"] | null;
             reply_to: components["schemas"]["Id"] | null;
             reply_preview?: components["schemas"]["ReplyPreview"];
@@ -7656,6 +7686,13 @@ export interface components {
              */
             encrypted?: components["schemas"]["E2EEEnvelope"];
             /**
+             * @description With `encrypted` only: `HMAC-SHA-256(franking key, text)` as unpadded base64, where the client drew the
+             *     32-byte franking key for this message and put it inside the ciphertext. The server stamps it
+             *     (`Message.franking`) so a report can later prove the text. Without it the message cannot be reported with
+             *     verified text.
+             */
+            franking_commitment?: string;
+            /**
              * @description With `encrypted` only: the user ids the text mentions, which the server cannot read. Each must be a
              *     member of the chat.
              */
@@ -7709,6 +7746,13 @@ export interface components {
              *     text. Plain `content` for a message in an encrypted chat answers `409 chat_encrypted`.
              */
             encrypted?: components["schemas"]["E2EEEnvelope"];
+            /**
+             * @description With `encrypted` only: `HMAC-SHA-256(franking key, text)` as unpadded base64, where the client drew the
+             *     32-byte franking key for this version of the message and put it inside the ciphertext. The server stamps it
+             *     (`Message.franking`) so a report can later prove the text. Without it the message cannot be reported with
+             *     verified text.
+             */
+            franking_commitment?: string;
             /** @description With `encrypted` only; replaces the message's mentions. */
             mentions?: components["schemas"]["Id"][];
             /** @description With `encrypted` only. */
