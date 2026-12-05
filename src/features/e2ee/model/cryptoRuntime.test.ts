@@ -2,7 +2,7 @@ import { initAsync } from '@matrix-org/matrix-sdk-crypto-wasm';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { FakeKeyServer, problem } from '../test/fakeKeyServer';
 import { fakeLocks, memoryEngines, memoryStoreKeys, serverApi, timers } from '../test/fakeRuntime';
-import { createCryptoRuntime, RuntimeNotReady, type CryptoRuntime, type RuntimeStatus } from './cryptoRuntime';
+import { createCryptoRuntime, RuntimeNotReady, type CryptoRuntime, type RuntimeDeps, type RuntimeStatus } from './cryptoRuntime';
 
 const userId = '@0b6a2a9e-3f7e-4c41-9d0b-5d7f3f1e2a10:messenger';
 const sessionId = 'a1f4c2d6-0e7b-4b8a-9c3d-6e5f4a3b2c10';
@@ -13,12 +13,11 @@ const until = async (runtime: CryptoRuntime, status: RuntimeStatus) => {
   await vi.waitFor(() => expect(runtime.getState().status).toBe(status), { timeout: 3000 });
 };
 
-const setup = (server = new FakeKeyServer(), locks = fakeLocks()) => {
-  const engines = memoryEngines();
+const setup = (server = new FakeKeyServer(), locks = fakeLocks(), extra: Partial<RuntimeDeps> = {}, engines = memoryEngines()) => {
   const storeKeys = memoryStoreKeys();
   const clock = timers();
   const api = serverApi(server, userId, sessionId);
-  const runtime = createCryptoRuntime({ api, storeKeys, lock: locks.lock, openEngine: engines.open, ...clock });
+  const runtime = createCryptoRuntime({ api, storeKeys, lock: locks.lock, openEngine: engines.open, ...clock, ...extra });
   return { server, locks, engines, storeKeys, clock, api, runtime };
 };
 
@@ -66,7 +65,7 @@ describe('crypto runtime', () => {
   it('lets a second tab of the same session wait until the first one stops', async () => {
     const shared = fakeLocks();
     const first = setup(new FakeKeyServer(), shared);
-    const second = setup(first.server, shared);
+    const second = setup(first.server, shared, {}, memoryEngines(first.engines.disk));
     first.runtime.start(sessionId);
     await until(first.runtime, 'ready');
     second.runtime.start(sessionId);
@@ -84,7 +83,7 @@ describe('crypto runtime', () => {
   it('stops a tab that still waits for the lock without waiting for the other tab', async () => {
     const shared = fakeLocks();
     const first = setup(new FakeKeyServer(), shared);
-    const second = setup(first.server, shared);
+    const second = setup(first.server, shared, {}, memoryEngines(first.engines.disk));
     first.runtime.start(sessionId);
     await until(first.runtime, 'ready');
     second.runtime.start(sessionId);
@@ -129,6 +128,23 @@ describe('crypto runtime', () => {
     await until(runtime, 'retrying');
     clock.runAll();
     await until(runtime, 'ready');
+    await runtime.stop();
+  });
+
+  it('reports a lost device when the server already holds other keys for this session', async () => {
+    const server = new FakeKeyServer();
+    const first = setup(server);
+    first.runtime.start(sessionId);
+    await until(first.runtime, 'ready');
+    await vi.waitFor(() => expect(server.oneTimeKeyCount(userId, sessionId)).toBeGreaterThan(0));
+    await first.runtime.stop();
+
+    const onDeviceLost = vi.fn();
+    const { runtime, clock } = setup(server, fakeLocks(), { onDeviceLost });
+    runtime.start(sessionId);
+    await until(runtime, 'lost');
+    expect(onDeviceLost).toHaveBeenCalledWith(sessionId);
+    expect(clock.count()).toBe(0);
     await runtime.stop();
   });
 

@@ -1,5 +1,6 @@
+import { apiClient } from '@/shared/api/client';
 import { realtime } from '@/shared/api/realtime';
-import { getAccessToken, subscribeToAccessToken } from '@/shared/auth/session';
+import { endSession, getAccessToken, subscribeToAccessToken } from '@/shared/auth/session';
 import { getTokenSession } from '@/shared/auth/tokenClaims';
 import { deleteIdbDatabase } from '@/shared/offline/idbBackend';
 import { createCryptoRuntime } from './cryptoRuntime';
@@ -10,7 +11,15 @@ import { openWorkerEngine, webLock } from './workerEngine';
 
 export const storeKeys = createStoreKeys(idbSessionRecords, deleteIdbDatabase);
 
-export const runtime = createCryptoRuntime({ api: keyApi, storeKeys, lock: webLock, openEngine: openWorkerEngine });
+const signOutLostDevice = async (sessionId: string) => {
+  if (getTokenSession(getAccessToken()) !== sessionId) return;
+  await apiClient.POST('/auth/logout').catch(() => undefined);
+  endSession();
+};
+
+export const runtime = createCryptoRuntime({
+  api: keyApi, storeKeys, lock: webLock, openEngine: openWorkerEngine, onDeviceLost: (sessionId) => { void signOutLostDevice(sessionId); },
+});
 
 let knownSession = getTokenSession(getAccessToken());
 

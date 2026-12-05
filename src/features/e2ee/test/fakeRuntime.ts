@@ -22,17 +22,17 @@ export const fakeLocks = () => {
   return { lock, isHeld: (name: string) => held.has(name) };
 };
 
-export const memoryEngines = () => {
+export const memoryEngines = (disk = new Map<string, OlmMachine>()) => {
   const started: EngineStart[] = [];
   const machines: OlmMachine[] = [];
   const open = async (start: EngineStart): Promise<OpenedEngine> => {
     started.push({ ...start, storeKey: new Uint8Array(start.storeKey) });
-    const machine = await OlmMachine.initialize(new UserId(start.userId), new DeviceId(start.deviceId));
+    const machine = disk.get(start.storeName) ?? await OlmMachine.initialize(new UserId(start.userId), new DeviceId(start.deviceId));
+    disk.set(start.storeName, machine);
     machines.push(machine);
-    const engine = createCryptoEngine(machine);
-    return { engine, stop: () => engine.close() };
+    return { engine: createCryptoEngine(machine), stop: async () => undefined };
   };
-  return { open, started, machines };
+  return { open, started, machines, disk };
 };
 
 export const timers = () => {

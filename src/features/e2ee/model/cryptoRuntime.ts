@@ -1,10 +1,11 @@
 import type { CryptoEngine } from './engine';
+import { problemStatus } from '@/shared/api/problem';
 import { isE2eeUnavailable, type KeyApi } from './keyApi';
 import type { KeyRequest } from './keyRequests';
 import { cryptoStoreName, type StoreKeys } from './storeKey';
 import type { E2eeSync } from './syncTypes';
 
-export type RuntimeStatus = 'idle' | 'waiting' | 'starting' | 'ready' | 'retrying' | 'unavailable' | 'stopped';
+export type RuntimeStatus = 'idle' | 'waiting' | 'starting' | 'ready' | 'retrying' | 'unavailable' | 'lost' | 'stopped';
 
 export interface RuntimeState {
   status: RuntimeStatus;
@@ -28,6 +29,7 @@ export interface RuntimeDeps {
   storeKeys: Pick<StoreKeys, 'open' | 'saveSince' | 'forgetOthers'>;
   lock: (name: string, task: () => Promise<void>, signal: AbortSignal) => Promise<void>;
   openEngine: (start: EngineStart) => Promise<OpenedEngine>;
+  onDeviceLost?: (sessionId: string) => void;
   retryDelays?: readonly number[];
   setTimer?: (run: () => void, ms: number) => unknown;
   clearTimer?: (timer: unknown) => void;
@@ -35,6 +37,10 @@ export interface RuntimeDeps {
 
 export class RuntimeNotReady extends Error {
   constructor() { super('End-to-end encryption is not ready on this device yet.'); }
+}
+
+export class DeviceKeysLost extends Error {
+  constructor() { super('The server holds other keys for this session; the local crypto store was lost.'); }
 }
 
 const RETRY_DELAYS = [1_000, 2_000, 5_000, 10_000, 30_000, 60_000];
@@ -60,7 +66,9 @@ interface Session {
 
 export const sendKeyRequests = async (engine: CryptoEngine, send: KeyApi['send'], requests: KeyRequest[]) => {
   for (const request of requests) {
-    const response = await send(request.call);
+    const response = await send(request.call).catch((error: unknown) => {
+      throw request.call.kind === 'keys-upload' && problemStatus(error) === 409 ? new DeviceKeysLost() : error;
+    });
     if (request.id && request.type !== undefined) await engine.markSent(request.id, request.type, response);
   }
 };
@@ -137,6 +145,11 @@ export const createCryptoRuntime = (deps: RuntimeDeps) => {
       if (state.status === 'retrying') setState(current, { status: 'ready' });
     }, (error: unknown) => {
       if (current.stopped) return;
+      if (error instanceof DeviceKeysLost) {
+        setState(current, { status: 'lost' });
+        deps.onDeviceLost?.(current.sessionId);
+        return;
+      }
       current.syncWanted = true;
       current.flushWanted = true;
       if (isE2eeUnavailable(error)) {

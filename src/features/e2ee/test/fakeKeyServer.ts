@@ -119,6 +119,8 @@ export class FakeKeyServer {
         throw new Error('device keys belong to another user or device');
       }
       const userDevices = this.devices.get(userId) ?? new Map<string, SignedObject>();
+      const stored = userDevices.get(deviceId);
+      if (stored && JSON.stringify(stored.keys) !== JSON.stringify(deviceKeys.keys)) throw problem(409, 'conflict');
       userDevices.set(deviceId, deviceKeys);
       this.devices.set(userId, userDevices);
       this.changes.push(userId);
