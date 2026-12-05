@@ -95,6 +95,8 @@ export const moderation = {
     restrictedToastTitle: "Недоступно для вашего аккаунта",
     restrictedToastDescription: "{action}: запрещено статусом вашего аккаунта.",
     reportMessage: "Пожаловаться",
+    cantReportWithText: "На это сообщение нельзя пожаловаться с его текстом",
+    reportUncheckable: "Не удалось проверить жалобу. Попробуйте позже.",
     reportGroup: "Пожаловаться на группу",
     reportMessageTitle: "Жалоба на сообщение от {name}",
     reportMessageDescription: "Модераторы увидят это сообщение и до 5 сообщений до и после него так, как их видите вы. Копия хранится 6 месяцев. {name} не узнает, кто пожаловался.",

@@ -25,6 +25,10 @@ describe('franking', () => {
     expect(await frankingCommitment(key, `${text} `)).not.toBe(commitment);
   });
 
+  it('gives the same commitment as the server for its test vector', async () => {
+    expect(await frankingCommitment('ZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmY', 'hello')).toBe('7FuV8jasSCZ9iyJSvBZqiedjdJ2roGc22DEXbWflMVo');
+  });
+
   it('accepts only 43-character unpadded keys', () => {
     expect(isFrankingKey(`${'A'.repeat(43)}=`)).toBe(false);
     expect(isFrankingKey('A'.repeat(42))).toBe(false);

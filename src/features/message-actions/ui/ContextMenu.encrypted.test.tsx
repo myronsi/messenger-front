@@ -1,9 +1,9 @@
 import { createRef } from 'react';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { en } from '@/shared/lang/en';
-import type { Message } from '@/entities/message';
-import { encryptText, resetEncryptedTextCache, setEncryptedTextProvider } from '@/shared/lib/encryptedText';
+import { envelopeOf, type Message } from '@/entities/message';
+import { encryptText, readEnvelope, resetEncryptedTextCache, setEncryptedTextProvider } from '@/shared/lib/encryptedText';
 import ContextMenu from './ContextMenu';
 
 vi.mock('@/shared/contexts/LanguageContext', () => ({ useLanguage: () => ({ translations: en, language: 'en' }) }));
@@ -19,8 +19,8 @@ const envelope = { algorithm: 'm.megolm.v1.aes-sha2' as const, ciphertext: 'ciph
 const plain: Message = { id: '10', sender: 'Anna', sender_id: '1', chat_id: '5', content: 'before the switch', timestamp: '2026-12-05T10:00:00Z', type: 'message', read_by: [] };
 const sealed: Message = { ...plain, id: '11', content: null as unknown as string, encrypted: envelope };
 
-const renderMenu = (message: Message, encryptedChat: boolean) => render(
-  <ContextMenu ref={createRef<HTMLDivElement>()} contextMenu={{ x: 10, y: 10, messageId: message.id, isMine: true }} messages={[message]} token=""
+const renderMenu = (message: Message, encryptedChat: boolean, isMine = true) => render(
+  <ContextMenu ref={createRef<HTMLDivElement>()} contextMenu={{ x: 10, y: 10, messageId: message.id, isMine }} messages={[message]} token=""
     chatId="5" userId="1" setContextMenu={vi.fn()} setEditingMessage={vi.fn()} setMessageInput={vi.fn()} setReplyTo={vi.fn()} setModal={vi.fn()}
     wsRef={{ current: null }} isClosing={false} onClose={vi.fn()} reactionMenu={{ message, x: 0, y: 0 }} setReactionMenu={vi.fn()}
     messageInputRef={{ current: null }} onReply={vi.fn()} onForward={vi.fn()} encryptedChat={encryptedChat} />,
@@ -51,4 +51,28 @@ describe('ContextMenu in an encrypted chat', () => {
     expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Forward' })).not.toBeInTheDocument();
   });
+
+  it('offers Report for a stamped message whose commitment opens, and says why otherwise', async () => {
+    const franking = { commitment: 'c', tag: 't', key_id: 'k' };
+    const theirs = { ...sealed, sender_id: '2', is_own: false };
+    setEncryptedTextProvider({
+      ownUserId: () => '1', encrypt: async () => { throw new Error('unused'); }, subscribe: () => () => undefined,
+      read: async ({ messageId }) => ({ kind: 'text', text: 'hi', confirmed: true, ...(messageId === '12' ? { frankingKey: 'A'.repeat(43) } : {}) }),
+    });
+    const stamped = { ...theirs, id: '12', franking };
+    const unstamped = { ...theirs, id: '13' };
+    const bad = { ...theirs, id: '14', encrypted: { ...envelope, ciphertext: 'other' }, franking };
+    for (const item of [stamped, unstamped, bad]) await readEnvelope(envelopeOf(item)!);
+
+    renderMenu(stamped, true, false);
+    expect(screen.getByRole('button', { name: 'Report' })).toBeEnabled();
+    cleanup();
+    for (const item of [unstamped, bad]) {
+      renderMenu(item, true, false);
+      expect(screen.queryByRole('button', { name: 'Report' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: "This message can't be reported with its text" })).toBeDisabled();
+      cleanup();
+    }
+  });
 });
+

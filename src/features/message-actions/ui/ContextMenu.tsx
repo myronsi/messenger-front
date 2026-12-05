@@ -3,12 +3,13 @@ import type { EntityId } from '@/shared/api/entityId';
 import { focusComposer } from '@/shared/lib/composerFocus';
 import { copyText } from '@/shared/lib/copyText';
 import React, { forwardRef, useEffect } from 'react';
+import { Flag } from 'lucide-react';
 import { Message, ContextMenuState, ModalState } from '@/entities/message';
 import { useDeleteMessageForMeMutation } from '@/entities/message';
 import { discardServerUnsent, notifyMessageDeletedLocally } from '@/entities/message';
 import { messageAudioTrack, queueLast, queueNext, requestAddToPlaylist, requestContentReport } from '@/entities/message';
 import { findPin, isPinnableMessage, requestPinChange, richCopyText, useGetPinnedMessagesQuery } from '@/entities/message';
-import { isConfirmedImport, requestImportAction, stickerSourceOf, decryptedText, frankedAround, plainText } from '@/entities/message';
+import { isConfirmedImport, requestImportAction, stickerSourceOf, decryptedText, frankedAround, frankedOf, plainText } from '@/entities/message';
 import { usePollMenuActions } from '../model/pollMenuActions';
 import { isPersistedId } from '@/shared/api/entityId';
 import ContextMenuComponent, { type MenuAction } from '@/shared/ui/ContextMenuComponent';
@@ -103,8 +104,12 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
     const { data: pinState } = useGetPinnedMessagesQuery(chatId, { skip: !pinsOn });
     const pin = message ? findPin(pinState, message.id) : null;
     const canPin = pinsOn && !!message && !message.encrypted && isPinnableMessage(message);
-    const canReport = isGoApi() && !!message && !contextMenu.isMine && !message.is_own && isPersistedId(message.id)
+    const reportable = isGoApi() && !!message && !contextMenu.isMine && !message.is_own && isPersistedId(message.id)
       && !message.is_deleted && !message.system_event && !message.is_system;
+    const withoutText = reportable && !!message?.encrypted && !frankedOf(message);
+    const canReport = reportable && !withoutText;
+    const reportNotice: MenuAction[] = withoutText
+      ? [{ key: 'report-without-text', icon: Flag, label: translations.moderation.cantReportWithText, onClick: () => undefined, disabled: true }] : [];
 
     const pollActions = usePollMenuActions(chatId, message, () => closeMenu());
 
@@ -206,7 +211,7 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
           });
         } : undefined}
         onMakeSticker={stickerSource && isGoApi() ? () => { closeMenu(); makeStickerFrom(stickerSource, fileContent?.file_name); } : undefined}
-        extraActions={message && messageActions ? [...pollActions, ...messageActions(message, closeMenu)] : pollActions}
+        extraActions={[...(message && messageActions ? [...pollActions, ...messageActions(message, closeMenu)] : pollActions), ...reportNotice]}
         audioActions={musicTrack ? {
           onPlayNext: () => { closeMenu(); queueNext(musicTrack, translations.audioPlayer.playingNext); },
           onAddToQueue: () => { closeMenu(); queueLast(musicTrack, translations.audioPlayer.addedToQueue); },

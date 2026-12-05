@@ -4,13 +4,13 @@ import type { Translations } from '@/shared/contexts/LanguageContext';
 import { envelopeText, useEnvelopeText, type EnvelopeText, type EnvelopeToRead } from '@/shared/lib/encryptedText';
 import type { Message } from './types';
 
-type Readable = Pick<Message, 'id' | 'encrypted' | 'chat_id' | 'sender_id' | 'timestamp' | 'is_deleted'>;
+type Readable = Pick<Message, 'id' | 'encrypted' | 'chat_id' | 'sender_id' | 'timestamp' | 'is_deleted'> & Partial<Pick<Message, 'franking'>>;
 
 export const envelopeOf = (message: Readable | undefined | null): EnvelopeToRead | null => (
   message?.encrypted && !message.is_deleted && message.chat_id != null && message.sender_id != null
     ? {
-      chatId: String(message.chat_id), senderId: String(message.sender_id), messageId: String(message.id),
-      sentAt: message.timestamp, envelope: message.encrypted,
+      chatId: String(message.chat_id), senderId: String(message.sender_id), messageId: message.id == null ? '' : String(message.id),
+      sentAt: message.timestamp, envelope: message.encrypted, ...(message.franking ? { commitment: message.franking.commitment } : {}),
     }
     : null
 );

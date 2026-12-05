@@ -95,6 +95,8 @@ export const moderation = {
     restrictedToastTitle: "Not allowed for your account",
     restrictedToastDescription: "{action} is blocked by your account status.",
     reportMessage: "Report",
+    cantReportWithText: "This message can't be reported with its text",
+    reportUncheckable: "This report could not be checked. Try again later.",
     reportGroup: "Report group",
     reportMessageTitle: "Report message from {name}",
     reportMessageDescription: "Moderators see this message and up to 5 messages before and after it, as you see them. The copy is kept for 6 months. {name} will not know who reported it.",

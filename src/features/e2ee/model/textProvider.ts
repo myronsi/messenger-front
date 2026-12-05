@@ -1,10 +1,17 @@
 import type { EncryptedTextProvider } from '@/shared/lib/encryptedText';
 import { RuntimeNotReady } from './runtimeTypes';
-import { decryptEnvelope, encryptText, restoreRoomKeys } from './encryptedChats';
+import { decryptEnvelope, encryptText, restoreRoomKeys, type ReadResult } from './encryptedChats';
+import { frankingCommitment } from './franking';
 import { keyApi } from './keyApi';
 import type { SessionModule } from './runtimeLoader';
 
 const localId = (matrixUserId: string) => matrixUserId.slice(1, matrixUserId.indexOf(':'));
+
+const withOpenedFranking = async (result: ReadResult, commitment: string | undefined): Promise<ReadResult> => {
+  if (result.kind !== 'text' || !result.frankingKey) return result;
+  if (commitment && await frankingCommitment(result.frankingKey, result.text) === commitment) return result;
+  return { kind: 'text', text: result.text, confirmed: result.confirmed };
+};
 
 export const createTextProvider = (load: () => Promise<SessionModule>, api: Pick<typeof keyApi, 'send' | 'getBackupKeys'> = keyApi): EncryptedTextProvider => {
   let loaded: SessionModule | null = null;
@@ -35,12 +42,12 @@ export const createTextProvider = (load: () => Promise<SessionModule>, api: Pick
       const current = await ready();
       return encryptText(current.runtime, api.send, chatId, memberIds, { body });
     },
-    async read({ chatId, senderId, messageId, sentAt, envelope }) {
+    async read({ chatId, senderId, messageId, sentAt, envelope, commitment }) {
       const current = await session();
       if (current.runtime.getState().status !== 'ready') return { kind: 'waiting' };
       const result = await decryptEnvelope(current.runtime, api.send, { chatId, senderId, messageId, sentAt: sentAt ?? '', envelope });
       if (result.kind === 'waiting') restoreOnce(current);
-      return result;
+      return withOpenedFranking(result, commitment);
     },
     subscribe(listener) {
       let stops: (() => void)[] = [];
