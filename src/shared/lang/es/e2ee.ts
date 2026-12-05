@@ -39,6 +39,7 @@ export const e2ee: typeof en = {
     finishWrongKey: "Esta no es tu clave de recuperación actual. Revísala o vuelve a configurarlo con una clave nueva.",
     previousKeyWrong: "Esta clave no desbloquea tu protección del historial anterior.",
     finishKeyInvalid: "Introduce la clave de recuperación completa de 52 caracteres.",
+    startOver: "Empezar de nuevo",
   },
   sessionLimit: {
     title: "Cierra una sesión para continuar",

@@ -39,6 +39,7 @@ export interface CryptoEngine {
   trackUsers(userIds: string[]): Promise<void>;
   bootstrapCrossSigning(): Promise<KeyRequest[]>;
   exportCrossSigning(): Promise<CrossSigningSeeds | null>;
+  ownKeysQuery(userId: string): Promise<KeyRequest | null>;
   keptCrossSigning(userId: string): Promise<CrossSigningSeeds | null>;
   keptBackupKey(server: ServerBackup): Promise<string | null>;
   importSecrets(userId: string, secrets: KeptSecrets, server: ServerBackup | null): Promise<KeptSecrets>;
@@ -106,6 +107,9 @@ export const createCryptoEngine = (machine: OlmMachine): CryptoEngine => {
       return [upload, signingKeysRequest(requests.uploadSigningKeysRequest), toKeyRequest(requests.uploadSignaturesRequest)].filter(known);
     },
     exportCrossSigning,
+    async ownKeysQuery(userId) {
+      return toKeyRequest(machine.queryKeysForUsers([new UserId(userId)]));
+    },
     keptCrossSigning,
     async keptBackupKey(server) {
       const keys = await machine.getBackupKeys();
@@ -117,10 +121,10 @@ export const createCryptoEngine = (machine: OlmMachine): CryptoEngine => {
     },
     async importSecrets(userId, secrets, server) {
       const imported: KeptSecrets = {};
-      if (secrets.crossSigning) {
+      if (secrets.crossSigning && !await keptCrossSigning(userId)) {
         const { master, selfSigning, userSigning } = secrets.crossSigning;
-        const status = await machine.importCrossSigningKeys(master, selfSigning, userSigning);
-        if (status.hasMaster && status.hasSelfSigning && status.hasUserSigning && await keptCrossSigning(userId)) imported.crossSigning = secrets.crossSigning;
+        const status = await machine.importCrossSigningKeys(master, selfSigning, userSigning).catch(() => null);
+        if (status?.hasMaster && status.hasSelfSigning && status.hasUserSigning && await keptCrossSigning(userId)) imported.crossSigning = secrets.crossSigning;
       }
       if (secrets.backup && server && backupPublicKey(secrets.backup.privateKey) === server.publicKey) {
         const key = BackupDecryptionKey.fromBase64(secrets.backup.privateKey);

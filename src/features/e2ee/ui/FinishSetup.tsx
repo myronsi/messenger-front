@@ -11,17 +11,17 @@ import { reauthWithRecoveryKey } from '../model/accountApi';
 import type { CryptoRuntime } from '../model/cryptoRuntime';
 import { SetupLeft, untilLeft } from '../model/interruptedSetup';
 import { keyApi } from '../model/keyApi';
-import { PreviousKeyMismatch, restoreFromPreviousKey } from '../model/previousKey';
 import { protectHistory, ReauthAfterRecovery, type SetupStep } from '../model/setup';
 import { clearSetupMarker, type SetupMarker } from '../model/setupMarker';
+import { PreviousKeyMismatch, restoreStoredSecrets } from '../model/storedSecrets';
 
 const deviceKey = (text: string) => {
   const parsed = parseRecoveryKey(text);
   return parsed?.kind === 'device' ? parsed.key : null;
 };
 
-export const FinishSetup = ({ runtime, marker, onDone, onCancel }: {
-  runtime: Pick<CryptoRuntime, 'use' | 'sessionKey'>; marker: SetupMarker; onDone: () => void; onCancel: () => void;
+export const FinishSetup = ({ runtime, marker, onDone, onCancel, onStartOver }: {
+  runtime: Pick<CryptoRuntime, 'use' | 'sessionKey'>; marker: SetupMarker; onDone: () => void; onCancel: () => void; onStartOver: () => void;
 }) => {
   const t = useLanguage().translations.historyProtection;
   const twoFactor = useTwoFactorConfirm();
@@ -29,6 +29,7 @@ export const FinishSetup = ({ runtime, marker, onDone, onCancel }: {
   const [previous, setPrevious] = useState('');
   const [step, setStep] = useState<SetupStep | null>(null);
   const [error, setError] = useState('');
+  const [keyRefused, setKeyRefused] = useState(false);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const mounted = useRef<AbortController | null>(null);
@@ -50,12 +51,15 @@ export const FinishSetup = ({ runtime, marker, onDone, onCancel }: {
     const old = previous.trim() ? deviceKey(previous) : null;
     if (!key || (previous.trim() && !old)) { setError(t.finishKeyInvalid); return; }
     running.current = true;
-    setBusy(true); setError('');
+    setBusy(true); setError(''); setKeyRefused(false);
     try {
       const verifier = await deriveRecoveryVerifier(key);
       const reauth = () => untilLeft(twoFactor.confirm((code) => reauthWithRecoveryKey(verifier, code)), mounted.current?.signal);
-      await reauth();
-      if (old) await restoreFromPreviousKey({ runtime, api: keyApi }, old);
+      await reauth().catch((caught: unknown) => {
+        if (problemStatus(caught) === 403) setKeyRefused(true);
+        throw caught;
+      });
+      await restoreStoredSecrets({ runtime, api: keyApi }, key, old, marker.pendingKeyId);
       await protectHistory({ runtime, api: keyApi, reauth }, key, setStep, marker.pendingKeyId);
       clearSetupMarker(marker.userId);
       onDone();
@@ -95,6 +99,8 @@ export const FinishSetup = ({ runtime, marker, onDone, onCancel }: {
     <div className="flex flex-wrap gap-2">
       <Button className="h-11 font-semibold" disabled={busy || !saved.trim()}>{t.finishSetup}</Button>
       <Button type="button" variant="outline" className="h-11" disabled={busy} onClick={onCancel}>{t.cancel}</Button>
+      {keyRefused && <Button type="button" variant="outline" className="h-11" disabled={busy}
+        onClick={() => { clearSetupMarker(marker.userId); onStartOver(); }}>{t.startOver}</Button>}
     </div>
     {twoFactor.dialog}
   </form>;

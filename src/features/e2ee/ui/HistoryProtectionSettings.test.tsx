@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRecoveryKey, deriveRecoveryVerifier, formatRecoveryKey, parseRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
-import { PreviousKeyMismatch } from '../model/previousKey';
 import { ReauthAfterRecovery } from '../model/setup';
+import { PreviousKeyMismatch } from '../model/storedSecrets';
 import { HistoryProtectionSettings } from './HistoryProtectionSettings';
 
 const readProtection = vi.fn();
@@ -36,9 +36,9 @@ vi.mock('@/shared/lib/copyText', () => ({ copyText: async () => true }));
 vi.mock('@/shared/auth/session', () => ({ getAccessToken: () => 'token' }));
 vi.mock('@/shared/auth/tokenClaims', () => ({ getTokenSubject: () => '42' }));
 vi.mock('../model/keyApi', () => ({ keyApi: { getAccountData: async (type: string) => accountData.get(type) ?? null } }));
-vi.mock('../model/previousKey', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../model/previousKey')>(),
-  restoreFromPreviousKey: (...args: unknown[]) => restore(...args),
+vi.mock('../model/storedSecrets', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../model/storedSecrets')>(),
+  restoreStoredSecrets: (...args: unknown[]) => restore(...args),
 }));
 
 const shownKey = () => screen.getByTestId('recovery-key').textContent ?? '';
@@ -238,7 +238,7 @@ describe('HistoryProtectionSettings', () => {
     expect(reauth).toHaveBeenCalledWith(await deriveRecoveryVerifier(key), undefined);
     expect(replaceKey).not.toHaveBeenCalled();
     expect(protectHistory.mock.calls[0][3]).toBe('pending-id');
-    expect(restore).not.toHaveBeenCalled();
+    expect([...restore.mock.calls[0].slice(2), restore.mock.invocationCallOrder[0] < protectHistory.mock.invocationCallOrder[0]]).toEqual([null, 'pending-id', true]);
     expect(localStorage.getItem(MARKER)).toBeNull();
   });
 
@@ -262,7 +262,7 @@ describe('HistoryProtectionSettings', () => {
     const previous = createRecoveryKey();
     const expected = [...previous];
     let seen: number[] = [];
-    restore.mockImplementationOnce(async (_deps: unknown, key: Uint8Array) => { seen = [...key]; return {}; });
+    restore.mockImplementationOnce(async (_deps: unknown, _key: Uint8Array, old: Uint8Array) => { seen = [...old]; return {}; });
     fill(previous);
 
     expect(await screen.findByText('History protection is on.')).toBeInTheDocument();
@@ -278,5 +278,22 @@ describe('HistoryProtectionSettings', () => {
     expect(await screen.findByText(/Not set up yet/)).toBeInTheDocument();
     await waitFor(() => expect(localStorage.getItem(MARKER)).toBeNull());
     expect(screen.queryByRole('button', { name: 'Finish setup' })).not.toBeInTheDocument();
+  });
+
+  it('offers to start over only when the saved key is refused, and then runs a normal setup', async () => {
+    interrupted(null);
+    reauth.mockRejectedValueOnce({ status: 500 }).mockRejectedValueOnce({ status: 403, problem: { status: 403, code: 'forbidden' } });
+    render(<HistoryProtectionSettings username="anna" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Finish setup' }));
+    fireEvent.change(screen.getByLabelText('Recovery key you saved'), { target: { value: formatRecoveryKey(createRecoveryKey()) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }));
+    expect(await screen.findByText(/could not be turned on/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start over' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Finish setup' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Start over' }));
+
+    expect(localStorage.getItem(MARKER)).toBeNull();
+    expect(shownKey()).toMatch(/^([A-Z2-7]{4}-){12}[A-Z2-7]{4}$/);
+    expect(protectHistory).not.toHaveBeenCalled();
   });
 });
