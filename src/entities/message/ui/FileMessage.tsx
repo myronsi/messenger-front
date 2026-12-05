@@ -15,15 +15,20 @@ interface FileMessageProps {
   fileSize?: number;
   uploadProgress?: number;
   onCancelUpload?: () => void;
+  onDownload?: (signal: AbortSignal) => Promise<void>;
+  describeFailure?: (error: unknown) => string;
 }
 
-const FileMessage: React.FC<FileMessageProps> = ({ config, fileName, fileUrl, isMobile, fileSize, uploadProgress, onCancelUpload }) => {
+const FileMessage: React.FC<FileMessageProps> = ({
+  config, fileName, fileUrl, isMobile, fileSize, uploadProgress, onCancelUpload, onDownload, describeFailure,
+}) => {
   const { translations, language } = useLanguage();
   const [isHovered, setIsHovered] = useState(false);
   const [downloadStatus, setDownloadStatus] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
   const IconComponent = isMobile ? config.onHover : (isHovered ? config.onHover : config.icon);
   const uploading = uploadProgress !== undefined;
-  const status = uploading ? fillPercent(translations.uploadProgress, uploadProgress) : downloadStatus;
+  const status = uploading ? fillPercent(translations.uploadProgress, uploadProgress) : downloadStatus ?? failure;
 
   return (
     <div
@@ -37,7 +42,8 @@ const FileMessage: React.FC<FileMessageProps> = ({ config, fileName, fileUrl, is
           <ProgressCircle progress={uploadProgress} label={status ?? ''}><X size={16} /></ProgressCircle>
         </button>
       ) : (
-        <DownloadButton fileUrl={fileUrl} fileName={fileName} onProgressChange={setDownloadStatus}
+        <DownloadButton fileUrl={fileUrl} fileName={fileName} onProgressChange={(next) => { setDownloadStatus(next); if (next) setFailure(null); }}
+          onDownload={onDownload} onFailed={(error) => setFailure(describeFailure?.(error) ?? translations.errorLoading)}
           icon={<IconComponent size={20} className="cursor-pointer" />} />
       )}
       <div className="min-w-0 max-w-[calc(100%-40px)] flex-1">

@@ -28,9 +28,8 @@ export interface MessageAttachment {
   processing?: MediaProcessing;
   source_url?: string;
   animation_url?: string;
-  audio_title?: string;
-  audio_artist?: string;
-  audio_album?: string;
+  audio_title?: string; audio_artist?: string; audio_album?: string;
+  part?: 'thumbnail' | 'display';
 }
 
 export type MediaProcessing = 'queued' | 'running' | 'done' | 'failed';

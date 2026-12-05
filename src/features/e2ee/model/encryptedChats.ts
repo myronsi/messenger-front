@@ -12,7 +12,10 @@ const MAX_FLUSH_ROUNDS = 20;
 
 export interface EncryptedText {
   body: string;
+  content?: Record<string, unknown>;
 }
+
+const MEDIA_TYPES = new Set(['m.file', 'm.image', 'm.video', 'm.audio', 'io.messenger.album']);
 
 export interface EnvelopeToRead {
   chatId: string;
@@ -22,7 +25,7 @@ export interface EnvelopeToRead {
   envelope: Envelope;
 }
 
-export type ReadResult = { kind: 'text'; text: string; confirmed: boolean } | Exclude<DecryptResult, { kind: 'decrypted' }>;
+export type ReadResult = { kind: 'text'; text: string; confirmed: boolean; content?: Record<string, unknown> } | Exclude<DecryptResult, { kind: 'decrypted' }>;
 
 type Runtime = Pick<CryptoRuntime, 'use' | 'keysChanged'>;
 type Send = KeyApi['send'];
@@ -53,7 +56,7 @@ export const encryptText = (runtime: Runtime, send: Send, chatId: string, member
     const claim = await engine.missingSessions(users);
     if (claim) await sendKeyRequests(engine, send, [claim]);
     await sendKeyRequests(engine, send, await engine.shareRoomKey(roomId, users));
-    const encrypted = JSON.parse(await engine.encrypt(roomId, JSON.stringify({ msgtype: 'm.text', body: text.body }))) as Record<string, unknown>;
+    const encrypted = JSON.parse(await engine.encrypt(roomId, JSON.stringify(text.content ?? { msgtype: 'm.text', body: text.body }))) as Record<string, unknown>;
     if (!isEnvelope(encrypted)) throw new Error('the crypto engine returned an unexpected envelope');
     const { algorithm, ciphertext, session_id: sessionId, sender_key: senderKey, device_id: deviceId } = encrypted;
     return { algorithm, ciphertext, session_id: sessionId, sender_key: senderKey, device_id: deviceId } satisfies Envelope;
@@ -70,8 +73,10 @@ export const decryptEnvelope = (runtime: Runtime, send: Send, read: EnvelopeToRe
       sender, eventId: `$${read.messageId}`, sentAt: Date.parse(read.sentAt) || 0, content: { ...read.envelope },
     });
     if (result.kind !== 'decrypted') return result;
-    const { body } = result.content;
-    return typeof body === 'string' && result.content.msgtype === 'm.text' ? { kind: 'text', text: body, confirmed: result.confirmed } : { kind: 'failed' };
+    const { body, msgtype } = result.content;
+    if (typeof body !== 'string' || typeof msgtype !== 'string') return { kind: 'failed' };
+    if (msgtype === 'm.text') return { kind: 'text', text: body, confirmed: result.confirmed };
+    return MEDIA_TYPES.has(msgtype) ? { kind: 'text', text: body, confirmed: result.confirmed, content: result.content } : { kind: 'failed' };
   },
 );
 

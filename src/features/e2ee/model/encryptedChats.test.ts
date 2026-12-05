@@ -1,9 +1,12 @@
 import { initAsync } from '@matrix-org/matrix-sdk-crypto-wasm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
+import { fileContent } from '@/shared/e2eeMedia/content';
+import { decryptFile, encryptFile } from '@/shared/e2eeMedia/encryptedFile';
+import { parseMediaContent } from '@/shared/e2eeMedia/parseContent';
 import { FakeKeyServer } from '../test/fakeKeyServer';
 import { device, otherSession, runtimes, sessionId, userId } from '../test/setupDevice';
-import { decryptEnvelope, encryptText, matrixRoom, MEGOLM, restoreRoomKeys, type Envelope } from './encryptedChats';
+import { decryptEnvelope, encryptText, matrixRoom, MEGOLM, restoreRoomKeys, type Envelope, type ReadResult } from './encryptedChats';
 import { protectHistory } from './setup';
 import { restoreStoredSecrets } from './storedSecrets';
 
@@ -66,6 +69,26 @@ describe('encrypted direct chats', () => {
     expect(server.calls.some((call) => call.kind === 'to-device' && call.body.includes('hello Ben'))).toBe(false);
     await expect(readSoon(benDevice, anna, 'm1', envelope)).resolves.toEqual({ kind: 'text', text: 'hello Ben', confirmed: true });
     await expect(read(annaDevice, anna, 'm1', envelope)).resolves.toEqual({ kind: 'text', text: 'hello Ben', confirmed: true });
+  });
+
+  it('sends a file whose key only the other member reads, and that member opens the file', async () => {
+    const server = new FakeKeyServer();
+    const annaDevice = await ready(server, sessionId, userId);
+    const benDevice = await ready(server, benSession, benId);
+    const plain = new TextEncoder().encode('the contract, page 1');
+    const { ciphertext, info } = await encryptFile(new Blob([plain]));
+    const content = fileContent({ file: { url: 'att-1', ...info }, name: 'contract.pdf', mimetype: 'application/pdf', size: plain.length }, 'signed');
+
+    const envelope = await encryptText(annaDevice.runtime, annaDevice.api.send, chatId, [ben], { body: content.body, content: { ...content } });
+
+    expect(JSON.stringify(envelope)).not.toContain(info.key.k);
+    expect(server.calls.some((call) => call.body.includes(info.key.k) || call.body.includes('contract.pdf'))).toBe(false);
+    const result = (await readSoon(benDevice, anna, 'm2', envelope)) as ReadResult;
+    expect(result).toMatchObject({ kind: 'text', text: 'signed', confirmed: true });
+    const received = result.kind === 'text' ? parseMediaContent(result.content, [{ id: 'att-1', kind: 'file', part: null }]) : null;
+    expect(received).toEqual(content);
+    const opened = await decryptFile(ciphertext, (received as typeof content).file, 'application/pdf');
+    expect(Array.from(new Uint8Array(await opened.arrayBuffer()))).toEqual(Array.from(plain));
   });
 
   it('refuses an envelope that the server claims another member sent', async () => {

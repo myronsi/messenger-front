@@ -2,7 +2,7 @@ import type { EntityId } from '@/shared/api/entityId';
 import { systemEventText } from './systemEvents';
 import type { ChatLastMessage } from './types';
 import { richLabel } from './richMessage';
-import { encryptedNotice, envelopeOf } from './encryptedMessage';
+import { encryptedPreview, envelopeOf } from './encryptedMessage';
 import { envelopeText, useEncryptedTextVersion } from '@/shared/lib/encryptedText';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { formatDateLabel, formatTime, parseUtcDate } from '@/shared/utils/dateFormatters';
@@ -25,6 +25,8 @@ export function useChatFormatters(currentUserId?: EntityId) {
   const getLastMessagePreview = (lastMessage?: ChatLastMessage | null) => {
     if (!lastMessage) return translations.noMessagesYet;
     if (lastMessage.system_event) return systemEventText(lastMessage.system_event, translations, (id) => !!id && id === currentUserId);
+    const read = envelopeOf(lastMessage);
+    if (read && !lastMessage.delivery_error) return encryptedPreview(lastMessage, envelopeText(read), translations);
     if (lastMessage.type === 'file' && typeof lastMessage.content !== 'string') {
       const fileType = lastMessage.content.file_type;
       const fileName = lastMessage.content.file_name || '';
@@ -35,8 +37,6 @@ export function useChatFormatters(currentUserId?: EntityId) {
       return translations.fileMessagePreview;
     }
     if (lastMessage.delivery_error) return lastMessage.delivery_error;
-    const read = envelopeOf(lastMessage);
-    if (read) return encryptedNotice(envelopeText(read), translations);
     if (lastMessage.sticker) return `${lastMessage.sticker.emoji} ${translations.sticker}`;
     const rich = richLabel(lastMessage, translations);
     if (rich) return rich;

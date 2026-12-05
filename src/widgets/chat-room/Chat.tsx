@@ -248,7 +248,7 @@ const Chat: React.FC<ChatProps> = ({ chatId, chatName, chatDisplayName, interloc
               }
             }}
             chatId={chatId} token={token}
-            disableVoice={isPreview || encrypted} voiceVideoBlocked={voiceVideoBlocked} textOnly={encrypted}
+            disableVoice={isPreview || encrypted} voiceVideoBlocked={voiceVideoBlocked} singleFile={encrypted}
             isSending={isPreview && isCreatingPreviewChat}
             disabled={isPreview && hasPendingApprovalRequest}
             onVoiceUploadStart={createOptimisticUploadMessage}

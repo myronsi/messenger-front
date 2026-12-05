@@ -2,25 +2,30 @@ import { encryptText } from '@/shared/lib/encryptedText';
 import { mentionedNames } from '@/shared/lib/mentions';
 import type { EntityId } from '@/shared/api/entityId';
 import type { OutgoingPayload } from './types';
+import { createEncryptedUpload, type EncryptedUpload } from './encryptedUpload';
 
 export interface ChatEncryption {
   chatId: string;
   members: { id: string; username?: string }[];
 }
 
-export type EncryptPayload = (payload: OutgoingPayload) => Promise<OutgoingPayload>;
+export type EncryptPayload = ((payload: OutgoingPayload) => Promise<OutgoingPayload>) & { upload?: EncryptedUpload };
 
 const isTextEvent = (payload: OutgoingPayload) => (payload.type === 'message' || payload.type === 'edit') && typeof payload.content === 'string';
 
-export const createPayloadEncryption = ({ chatId, members }: ChatEncryption): EncryptPayload => async (payload) => {
-  if (!isTextEvent(payload)) return payload;
-  const body = payload.content as string;
-  const named = new Set(mentionedNames(body));
-  const mentions = members.filter((member) => member.username && named.has(member.username.toLowerCase())).map((member) => member.id);
-  const encrypted = await encryptText({ chatId, memberIds: members.map((member) => member.id), body });
-  const rest = { ...payload };
-  delete rest.content;
-  return { ...rest, encrypted, ...(mentions.length ? { mentions } : {}) };
+export const createPayloadEncryption = ({ chatId, members }: ChatEncryption): EncryptPayload => {
+  const memberIds = members.map((member) => member.id);
+  const encrypt = async (payload: OutgoingPayload) => {
+    if (!isTextEvent(payload)) return payload;
+    const body = payload.content as string;
+    const named = new Set(mentionedNames(body));
+    const mentions = members.filter((member) => member.username && named.has(member.username.toLowerCase())).map((member) => member.id);
+    const encrypted = await encryptText({ chatId, memberIds, body });
+    const rest = { ...payload };
+    delete rest.content;
+    return { ...rest, encrypted, ...(mentions.length ? { mentions } : {}) };
+  };
+  return Object.assign(encrypt, { upload: createEncryptedUpload(chatId, memberIds) });
 };
 
 export const withEncryption = (deliver: (payload: OutgoingPayload) => void, encrypt: EncryptPayload | undefined, onFailed: (id: EntityId) => void) => (
