@@ -36,6 +36,7 @@ export const RecoveryKeySettings = ({ onDismissSafetyChange, onCreated, onReceip
   useEffect(() => { onDismissSafetyChange?.(busy || Boolean(key)); }, [busy, key, onDismissSafetyChange]);
   useEffect(() => () => onDismissSafetyChange?.(false), [onDismissSafetyChange]);
   const locked = Boolean(status?.locked_until && new Date(status.locked_until).getTime() > Date.now());
+  const deviceKey = status?.kind === 'device';
   const locale = localeOf(language, undefined);
   const create = async () => {
     onDismissSafetyChange?.(true);
@@ -60,13 +61,13 @@ export const RecoveryKeySettings = ({ onDismissSafetyChange, onCreated, onReceip
     ? [
       unconfirmed ? t.keySavingUnconfirmed : t.keyExists,
       status.created_at && fillTemplate(t.keyCreatedOn, { date: new Date(status.created_at).toLocaleDateString(locale) }),
-      t.keyReplaceHint,
+      deviceKey ? t.keyDeviceManaged : t.keyReplaceHint,
     ].filter(Boolean).join(' ')
     : t.keyMissing;
   return <SecurityRow id="recovery-key-settings" title={t.keyTitle} description={key ? undefined : description}>
     {key ? <RecoveryKeyReceipt recoveryKey={key} username={user?.username || ''} onContinue={() => { setKey(''); onReceiptComplete?.(); }} /> : <>
       {locked ? <p className="text-sm text-muted-foreground">{fillTemplate(t.lockedUntil, { date: new Date(status!.locked_until!).toLocaleString(locale) })}</p>
-        : status && <form id="recovery-key-form" className="flex flex-col gap-3" onSubmit={e => { e.preventDefault(); void create(); }}>
+        : status && !deviceKey && <form id="recovery-key-form" className="flex flex-col gap-3" onSubmit={e => { e.preventDefault(); void create(); }}>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="recovery-password" className={securityLabel}>{t.currentPassword}</Label>
             <Input id="recovery-password" type="password" autoComplete="current-password" className={securityInput} value={password}

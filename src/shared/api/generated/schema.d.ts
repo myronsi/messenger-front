@@ -126,6 +126,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/session-limit/resolve": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+                /**
+                 * @description Proof that the request comes from the device the session is bound to: a compact JWS (`typ` `dpop+jwt`,
+                 *     `alg` `ES256`, the public P-256 key as `jwk` in the protected header) over `htm` (HTTP method), `htu`
+                 *     (absolute request URL without query and fragment), `iat` (Unix seconds) and `jti` (unique per proof).
+                 *     A session created with a proof is bound to its key; an unbound session is bound at its first refresh
+                 *     with a proof. Refreshing a bound session without a proof of its key ends the session (`401`). Bad
+                 *     proofs are answered `400` (`invalid_request`), an `iat` more than 5 minutes off with `401`
+                 *     (`device_proof_stale`); the session survives, and the client may retry with its clock corrected by the
+                 *     `Date` response header.
+                 */
+                "Device-Proof"?: components["parameters"]["DeviceProof"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign one session out and finish a sign-in that hit the session limit
+         * @description Takes the `pending_login` of a `409` `session_limit_reached` answer (single use) and the id of one of the listed
+         *     sessions. Signs that session out and finishes the sign-in with the same tokens, cookie and security events as
+         *     the original request would have given; the answer is always a `TokenResponse`, also for a QR sign-in (no
+         *     `status` field). Send it from the same client, with the same device key, as the sign-in.
+         *     If the limit is still reached afterwards (the user was more than one session over the limit, or the chosen
+         *     session was already gone), the chosen session stays signed out and the answer is `409` `session_limit_reached`
+         *     again with a new `pending_login`, the original deadline and the remaining sessions: pick another one.
+         *     An unknown, used or expired `pending_login` answers `401` `unauthenticated`: sign in again.
+         */
+        post: operations["resolveSessionLimit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/refresh": {
         parameters: {
             query?: never;
@@ -232,7 +275,11 @@ export interface paths {
         /** Get recovery-key status without revealing its hash */
         get: operations["getRecoveryKey"];
         put?: never;
-        /** Create or regenerate a recovery key after password and second-factor confirmation */
+        /**
+         * Create or regenerate a recovery key after password and second-factor confirmation
+         * @description Success also opens the calling session's E2EE re-auth grant for 300 seconds, exactly like `POST /e2ee/reauth`,
+         *     so a setup flow can write protected `e2ee` keys next without sending the same two-factor code again.
+         */
         post: operations["replaceRecoveryKey"];
         delete?: never;
         options?: never;
@@ -4868,7 +4915,9 @@ export interface paths {
          *     client address). While the request is open the answer is `pending` or `scanned`. The first poll after
          *     approval signs the device in exactly like a successful `POST /auth/login`: it sets the refresh cookie and
          *     returns `status: approved` with the token fields. Later polls, unknown requests, a wrong `poll_token` and
-         *     expired requests all answer `expired`.
+         *     expired requests all answer `expired`. Like a login, the approved poll can answer `409`
+         *     `session_limit_reached`; stop polling then and resolve it. It does so once per request; later polls answer
+         *     `expired`. Its `expires_in` never runs past the QR request's own expiry.
          */
         post: operations["pollQrLogin"];
         delete?: never;
@@ -5511,6 +5560,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/e2ee/reauth": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm the account once for the protected writes of one setup or reset
+         * @description Checks the password, or the verifier of a recovery key made on the device, plus the two-factor code (or a backup
+         *     code) when two-factor is on. On success this session may send the protected E2EE writes (replacing cross-signing
+         *     keys, changing secret storage, creating, replacing or deleting a backup version, changing its `auth_data`) without
+         *     `auth` for `expires_in` seconds. The grant belongs to this session only and ends with it; it is not extended by
+         *     use. A successful `auth` in one of those writes opens the same grant. Not allowed for 24 hours after an account
+         *     recovery (`409` `conflict`).
+         */
+        post: operations["reauthenticateE2EE"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/e2ee/keys/upload": {
         parameters: {
             query?: never;
@@ -5863,10 +5942,19 @@ export interface components {
             [key: string]: unknown;
         };
         E2EEEmpty: Record<string, never>;
-        /** @description Confirms a destructive change with the account password, plus the two-factor code (or a backup code) when two-factor is on. */
+        /**
+         * @description Confirms a protected change with the account password or with the verifier of a recovery key made on the device
+         *     (one of the two), plus the two-factor code (or a backup code) when two-factor is on. Without `auth`, a write
+         *     succeeds only while this session holds a grant from `POST /e2ee/reauth`.
+         */
         E2EEReauth: {
-            password: string;
+            password?: string;
+            recovery_verifier?: components["schemas"]["RecoveryVerifier"];
             code?: string;
+        };
+        E2EEReauthGrant: {
+            /** @description Seconds the grant lasts */
+            expires_in: number;
         };
         E2EEKeysUploadRequest: {
             device_keys?: components["schemas"]["E2EEObject"];
@@ -6094,7 +6182,7 @@ export interface components {
          *     codes must be treated like `internal_error`.
          * @enum {string}
          */
-        ErrorCode: "invalid_request" | "validation_failed" | "unauthenticated" | "invalid_credentials" | "two_factor_required" | "invalid_two_factor_code" | "token_expired" | "forbidden" | "not_found" | "conflict" | "already_exists" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "client_outdated" | "device_proof_stale" | "invalid_client_version" | "blocked_by_user" | "approval_required" | "user_verification_required" | "session_too_new" | "calls_unavailable" | "calls_not_allowed" | "call_identity_required" | "call_full" | "call_ended" | "already_in_call" | "stale_epoch" | "limit_reached" | "reauth_required" | "account_restricted" | "poll_closed" | "quiz_answered" | "internal_error";
+        ErrorCode: "invalid_request" | "validation_failed" | "unauthenticated" | "invalid_credentials" | "two_factor_required" | "invalid_two_factor_code" | "token_expired" | "forbidden" | "not_found" | "conflict" | "already_exists" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "client_outdated" | "device_proof_stale" | "invalid_client_version" | "blocked_by_user" | "approval_required" | "user_verification_required" | "session_too_new" | "calls_unavailable" | "calls_not_allowed" | "call_identity_required" | "call_full" | "call_ended" | "already_in_call" | "stale_epoch" | "limit_reached" | "reauth_required" | "session_limit_reached" | "account_restricted" | "poll_closed" | "quiz_answered" | "internal_error";
         /** @description RFC 9457 problem details. `426 Upgrade Required` (`client_outdated`) uses the same format. */
         Problem: {
             /**
@@ -6187,6 +6275,8 @@ export interface components {
              *     `false` is refused with `422` and the field `age_confirmed`.
              */
             age_confirmed?: boolean;
+            /** @description Sets a recovery key made on the device instead of a server-made one; the response then has no `recovery_key`. */
+            recovery_verifier?: components["schemas"]["RecoveryVerifier"];
         };
         LoginRequest: {
             username: components["schemas"]["Username"];
@@ -6204,21 +6294,44 @@ export interface components {
             /** @description Seconds until the access token expires */
             expires_in: number;
         };
+        /**
+         * @description Login verifier of a recovery key made on the device: 32 bytes in unpadded base64url. The client derives it from
+         *     the key with HKDF-SHA-256 (`docs/e2ee-keys.md`); the key itself never reaches the server. The server keeps only
+         *     a keyed hash.
+         */
+        RecoveryVerifier: string;
+        /**
+         * @description `server` for a key the server made and showed once, `device` for a key made on the device.
+         * @enum {string}
+         */
+        RecoveryKeyKind: "server" | "device";
+        /**
+         * @description Proves the current recovery key with `recovery_key` (a server-made key as shown) or `recovery_verifier` (derived
+         *     from a key made on the device). Exactly one of the two.
+         */
         RecoverWithKeyRequest: {
             username: string;
-            recovery_key: string;
+            recovery_key?: string;
+            recovery_verifier?: components["schemas"]["RecoveryVerifier"];
             new_password: string;
             code?: string;
+            /** @description The replacement key, made on the device; the response then has no `recovery_key`. */
+            new_recovery_verifier?: components["schemas"]["RecoveryVerifier"];
         };
         ReplaceRecoveryKeyRequest: {
             password: string;
             code?: string;
+            /** @description Sets a recovery key made on the device instead of a server-made one; the response then has no `recovery_key`. */
+            recovery_verifier?: components["schemas"]["RecoveryVerifier"];
         };
+        /** @description `recovery_key` is missing when the request set a key made on the device. */
         RecoveryKeyResult: {
-            recovery_key: string;
+            recovery_key?: string;
         };
         RecoveryKeyStatus: {
             exists: boolean;
+            /** @description `null` without a key. */
+            kind: components["schemas"]["RecoveryKeyKind"] | null;
             /** Format: date-time */
             created_at: string | null;
             /** Format: date-time */
@@ -6284,6 +6397,19 @@ export interface components {
         };
         UpdateSecuritySettingsRequest: {
             session_duration_days: number;
+        };
+        SessionLimitProblem: components["schemas"]["Problem"] & {
+            /** @description Single use; bound to this sign-in attempt and its device key. Only good for the resolve call. */
+            pending_login: string;
+            /** @description Seconds until `pending_login` expires */
+            expires_in: number;
+            /** @description The user's active sessions, most recently used first. `is_current` is always false. */
+            sessions: components["schemas"]["Session"][];
+        };
+        SessionLimitResolveRequest: {
+            pending_login: string;
+            /** Format: uuid */
+            revoke_session_id: string;
         };
         Session: {
             /** Format: uuid */
@@ -8040,6 +8166,8 @@ export interface components {
         };
         DeviceRecoveryComplete: {
             new_password: string;
+            /** @description Sets a recovery key made on the device instead of a server-made one; the response then has no `recovery_key`. */
+            recovery_verifier?: components["schemas"]["RecoveryVerifier"];
         };
         /**
          * @description `pending` until a signed-in device opens the request, `scanned` once it did, then `approved` or `denied`.
@@ -8149,6 +8277,8 @@ export interface components {
             token: string;
             new_password: string;
             code?: string;
+            /** @description Sets a recovery key made on the device instead of a server-made one; the response then has no `recovery_key`. */
+            recovery_verifier?: components["schemas"]["RecoveryVerifier"];
         };
         EmailResetAccepted: {
             message: string;
@@ -8362,6 +8492,19 @@ export interface components {
             };
             content: {
                 "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Every factor passed, but the user already has as many active sessions as the server allows
+         *     (`AUTH_MAX_SESSIONS`). No session was created. Show `sessions` and let the user sign one out with
+         *     `POST /auth/session-limit/resolve` before `expires_in` runs out.
+         */
+        SessionLimitReached: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["SessionLimitProblem"];
             };
         };
         /** @description Upload exceeds the size limit */
@@ -8582,6 +8725,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["SessionLimitReached"];
             426: components["responses"]["ClientOutdated"];
             429: components["responses"]["TooManyRequests"];
         };
@@ -8627,6 +8771,53 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["SessionLimitReached"];
+            426: components["responses"]["ClientOutdated"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    resolveSessionLimit: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+                /**
+                 * @description Proof that the request comes from the device the session is bound to: a compact JWS (`typ` `dpop+jwt`,
+                 *     `alg` `ES256`, the public P-256 key as `jwk` in the protected header) over `htm` (HTTP method), `htu`
+                 *     (absolute request URL without query and fragment), `iat` (Unix seconds) and `jti` (unique per proof).
+                 *     A session created with a proof is bound to its key; an unbound session is bound at its first refresh
+                 *     with a proof. Refreshing a bound session without a proof of its key ends the session (`401`). Bad
+                 *     proofs are answered `400` (`invalid_request`), an `iat` more than 5 minutes off with `401`
+                 *     (`device_proof_stale`); the session survives, and the client may retry with its clock corrected by the
+                 *     `Date` response header.
+                 */
+                "Device-Proof"?: components["parameters"]["DeviceProof"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionLimitResolveRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed in */
+            200: {
+                headers: {
+                    "Set-Cookie": components["headers"]["RefreshCookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["SessionLimitReached"];
             426: components["responses"]["ClientOutdated"];
             429: components["responses"]["TooManyRequests"];
         };
@@ -16040,6 +16231,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            409: components["responses"]["SessionLimitReached"];
             426: components["responses"]["ClientOutdated"];
             429: components["responses"]["TooManyRequests"];
         };
@@ -16838,13 +17030,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Conflict */
+            /** @description Conflict, or the session limit (`session_limit_reached`, see `SessionLimitReached`) */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["SessionLimitProblem"] | components["schemas"]["Problem"];
                 };
             };
             /** @description Invalid input */
@@ -17990,6 +18182,41 @@ export interface operations {
             426: components["responses"]["ClientOutdated"];
             429: components["responses"]["TooManyRequests"];
             503: components["responses"]["CallsUnavailable"];
+        };
+    };
+    reauthenticateE2EE: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["E2EEReauth"];
+            };
+        };
+        responses: {
+            /** @description Grant opened */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["E2EEReauthGrant"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            426: components["responses"]["ClientOutdated"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     uploadE2EEKeys: {

@@ -99,6 +99,7 @@ export const securityUi = {
     keySavingUnconfirmed: "Ein Wiederherstellungsschlüssel ist vorhanden. Dieser Browser kann nicht bestätigen, dass du eine Kopie gespeichert hast.",
     keyCreatedOn: "Erstellt am {date}.",
     keyReplaceHint: "Wenn du einen neuen erstellst, wird der alte deaktiviert.",
+    keyDeviceManaged: "Dieser Schlüssel entsperrt auch deinen geschützten Nachrichtenverlauf. Ändere ihn unter Verlaufsschutz → Auf diesem Gerät neu einrichten.",
     keyMissing: "Erstelle einen Wiederherstellungsschlüssel, damit du ein vergessenes Passwort zurücksetzen kannst. Bewahre ihn sicher auf.",
     keyLoading: "Wiederherstellungseinstellungen werden geladen…",
     keyLoadFailed: "Die Einstellungen des Wiederherstellungsschlüssels konnten nicht geladen werden.",

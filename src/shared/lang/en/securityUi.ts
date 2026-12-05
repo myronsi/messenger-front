@@ -99,6 +99,7 @@ export const securityUi = {
     keySavingUnconfirmed: "A recovery key exists. This browser cannot confirm that you saved a copy.",
     keyCreatedOn: "Created {date}.",
     keyReplaceHint: "Making a new one turns the old one off.",
+    keyDeviceManaged: "This key also unlocks your protected message history. To change it, use History protection → Set up again on this device.",
     keyMissing: "Create a recovery key so you can reset a forgotten password. Save it somewhere safe.",
     keyLoading: "Loading recovery settings…",
     keyLoadFailed: "Unable to load recovery key settings.",
