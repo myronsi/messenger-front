@@ -1,41 +1,13 @@
-import { initAsync } from '@matrix-org/matrix-sdk-crypto-wasm';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
 import { FakeKeyServer } from '../test/fakeKeyServer';
-import { device, otherSession, runtimes, sessionId, userId } from '../test/setupDevice';
-import { protectHistory, readProtection } from './setup';
+import { device, otherSession, userId } from '../test/setupDevice';
+import { protectedDevice, stageOf, useVerificationFlows, WAIT } from '../test/verificationHarness';
+import { readProtection } from './setup';
 import { RecoveryKeyOpensNothing, unlockWithRecoveryKey } from './unlockDevice';
-import { createVerificationFlow, type VerificationFlow } from './verificationFlow';
-
-type Device = Awaited<ReturnType<typeof device>>;
-
-const WAIT = { timeout: 15_000, interval: 50 };
-const stops: (() => void)[] = [];
-
-const protectedDevice = async (server: FakeKeyServer) => {
-  const created = await device(server, sessionId, userId);
-  const recoveryKey = createRecoveryKey();
-  await protectHistory({ runtime: created.runtime, api: created.api, reauth: async () => { server.reauth(sessionId); } }, recoveryKey);
-  return { ...created, recoveryKey };
-};
-
-const flowOf = (owner: Device) => {
-  const flow = createVerificationFlow(owner.runtime, owner.api);
-  stops.push(flow.start());
-  return flow;
-};
-
-const stageOf = (flow: VerificationFlow, id: string) => flow.current().find((view) => view.id === id)?.stage;
 
 describe('verifying a new device of the same user', () => {
-  beforeAll(async () => {
-    await initAsync();
-  });
-
-  afterEach(async () => {
-    stops.splice(0).forEach((stop) => stop());
-    await Promise.all(runtimes.splice(0).map((runtime) => runtime.stop()));
-  });
+  const flowOf = useVerificationFlows();
 
   it('compares emoji, cross-signs the new device and hands over the secrets', async () => {
     const server = new FakeKeyServer();

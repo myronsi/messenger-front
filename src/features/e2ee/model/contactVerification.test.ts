@@ -1,44 +1,16 @@
-import { initAsync } from '@matrix-org/matrix-sdk-crypto-wasm';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
+import { describe, expect, it, vi } from 'vitest';
 import { FakeKeyServer } from '../test/fakeKeyServer';
-import { device, runtimes, sessionId, userId } from '../test/setupDevice';
+import { device, sessionId, userId } from '../test/setupDevice';
+import { protectedDevice, stageOf, useVerificationFlows, WAIT } from '../test/verificationHarness';
 import { sendKeyRequests } from './sendKeyRequests';
-import { protectHistory } from './setup';
-import { createVerificationFlow, type VerificationFlow } from './verificationFlow';
 
-type Device = Awaited<ReturnType<typeof device>>;
-
-const WAIT = { timeout: 15_000, interval: 50 };
 const bobId = '@5c1e9a7d-2b4f-4e8a-8d3c-7f6a5b4c3d21:messenger';
 const bobSession = 'd4b7f5e9-3bae-4ebd-8f60-9b8c7d6e5f43';
 const bobNewSession = 'e5c8a6fa-4cbf-4fce-9a71-ac9d8e7f6a54';
 const localOf = (matrixId: string) => matrixId.slice(1, matrixId.indexOf(':'));
-const stops: (() => void)[] = [];
-
-const protectedDevice = async (server: FakeKeyServer, deviceId: string, owner: string) => {
-  const created = await device(server, deviceId, owner);
-  await protectHistory({ runtime: created.runtime, api: created.api, reauth: async () => { server.reauth(deviceId); } }, createRecoveryKey());
-  return created;
-};
-
-const flowOf = (owner: Device) => {
-  const flow = createVerificationFlow(owner.runtime, owner.api);
-  stops.push(flow.start());
-  return flow;
-};
-
-const stageOf = (flow: VerificationFlow, id: string) => flow.current().find((view) => view.id === id)?.stage;
 
 describe('verifying a contact', () => {
-  beforeAll(async () => {
-    await initAsync();
-  });
-
-  afterEach(async () => {
-    stops.splice(0).forEach((stop) => stop());
-    await Promise.all(runtimes.splice(0).map((runtime) => runtime.stop()));
-  });
+  const flowOf = useVerificationFlows();
 
   it('compares emoji with the contact, shows them verified and pauses on a changed identity until approved', async () => {
     const server = new FakeKeyServer();
