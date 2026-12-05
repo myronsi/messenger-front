@@ -1,3 +1,4 @@
+import { problemCode, problemStatus } from '@/shared/api/problem';
 import { deriveSecretStorageKey } from '@/shared/auth/deviceRecoveryKey';
 import { sendKeyRequests, type CryptoRuntime } from './cryptoRuntime';
 import { isReauthRequired, type E2eeObject, type KeyApi } from './keyApi';
@@ -17,8 +18,12 @@ export type ProtectionStatus = 'off' | 'on' | 'other-device';
 
 export interface SetupDeps {
   runtime: Pick<CryptoRuntime, 'use'>;
-  api: Pick<KeyApi, 'send' | 'putAccountData' | 'createBackup'>;
+  api: Pick<KeyApi, 'send' | 'putAccountData' | 'createBackup' | 'getAccountData'>;
   reauth: () => Promise<void>;
+}
+
+export class ReauthAfterRecovery extends Error {
+  constructor() { super('History protection can only be set up 24 hours after an account recovery.'); }
 }
 
 const withGrant = (reauth: () => Promise<void>) => async <T,>(write: () => Promise<T>): Promise<T> => {
@@ -26,44 +31,53 @@ const withGrant = (reauth: () => Promise<void>) => async <T,>(write: () => Promi
     return await write();
   } catch (error) {
     if (!isReauthRequired(error)) throw error;
-    await reauth();
+    await reauth().catch((failure: unknown) => {
+      throw problemStatus(failure) === 409 && problemCode(failure) === 'conflict' ? new ReauthAfterRecovery() : failure;
+    });
     return write();
   }
 };
 
-export const protectHistory = async (deps: SetupDeps, recoveryKey: Uint8Array<ArrayBuffer>, onStep: (step: SetupStep) => void = () => undefined) => {
+const storageKeyId = async (api: SetupDeps['api'], pendingKeyId: string) => {
+  const current = (await api.getAccountData(DEFAULT_KEY_TYPE))?.key;
+  return typeof current === 'string' && current ? current : pendingKeyId;
+};
+
+export const protectHistory = async (
+  deps: SetupDeps, recoveryKey: Uint8Array<ArrayBuffer>, onStep: (step: SetupStep) => void = () => undefined, pendingKeyId = randomKeyId(),
+) => {
   const storageKey = await deriveSecretStorageKey(recoveryKey);
   const granted = withGrant(deps.reauth);
+  const { runtime, api } = deps;
   try {
-    await deps.runtime.use(async (engine) => {
-      onStep('cross-signing');
-      for (const request of await engine.bootstrapCrossSigning()) {
-        await granted(() => sendKeyRequests(engine, deps.api.send, [request]));
-      }
-      const seeds = await engine.exportCrossSigning();
-      if (!seeds) throw new Error('the cross-signing keys were not created');
+    onStep('cross-signing');
+    const requests = await runtime.use((engine) => engine.bootstrapCrossSigning());
+    for (const request of requests) {
+      await granted(() => runtime.use((engine) => sendKeyRequests(engine, api.send, [request])));
+    }
+    const seeds = await runtime.use((engine) => engine.exportCrossSigning());
+    if (!seeds) throw new Error('the cross-signing keys were not created');
 
-      onStep('backup');
-      const backup = await engine.prepareBackup();
-      const version = await granted(() => deps.api.createBackup(backup.algorithm, backup.authData));
-      await engine.activateBackup(version);
+    onStep('backup');
+    const backup = await runtime.use((engine) => engine.prepareBackup());
+    const version = await granted(() => api.createBackup(backup.algorithm, backup.authData));
+    await runtime.use((engine) => engine.activateBackup(version));
 
-      onStep('secret-storage');
-      const keyId = randomKeyId();
-      const description = await createKeyDescription(storageKey);
-      await granted(() => deps.api.putAccountData(`m.secret_storage.key.${keyId}`, { ...description }));
-      const secrets: [string, string][] = [
-        [SECRET_NAMES.master, seeds.master],
-        [SECRET_NAMES.selfSigning, seeds.selfSigning],
-        [SECRET_NAMES.userSigning, seeds.userSigning],
-        [SECRET_NAMES.backup, backup.privateKey],
-      ];
-      for (const [name, secret] of secrets) {
-        const content: E2eeObject = { encrypted: { [keyId]: await encryptSecret(secret, storageKey, name) } };
-        await granted(() => deps.api.putAccountData(name, content));
-      }
-      await granted(() => deps.api.putAccountData(DEFAULT_KEY_TYPE, { key: keyId }));
-    });
+    onStep('secret-storage');
+    const keyId = await storageKeyId(api, pendingKeyId);
+    const description = await createKeyDescription(storageKey);
+    await granted(() => api.putAccountData(`m.secret_storage.key.${keyId}`, { ...description }));
+    const secrets: [string, string][] = [
+      [SECRET_NAMES.master, seeds.master],
+      [SECRET_NAMES.selfSigning, seeds.selfSigning],
+      [SECRET_NAMES.userSigning, seeds.userSigning],
+      [SECRET_NAMES.backup, backup.privateKey],
+    ];
+    for (const [name, secret] of secrets) {
+      const content: E2eeObject = { encrypted: { [keyId]: await encryptSecret(secret, storageKey, name) } };
+      await granted(() => api.putAccountData(name, content));
+    }
+    await granted(() => api.putAccountData(DEFAULT_KEY_TYPE, { key: keyId }));
     onStep('done');
   } finally {
     storageKey.fill(0);

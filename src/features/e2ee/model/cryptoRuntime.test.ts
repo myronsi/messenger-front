@@ -148,6 +148,33 @@ describe('crypto runtime', () => {
     await runtime.stop();
   });
 
+  it('keeps the session when the one-time key quota is full', async () => {
+    const onDeviceLost = vi.fn();
+    const { runtime, api } = setup(new FakeKeyServer(), fakeLocks(), { onDeviceLost });
+    const send = api.send;
+    vi.spyOn(api, 'send').mockImplementation(async (call) => {
+      if (call.kind === 'keys-upload') throw problem(409, 'limit_reached');
+      return send(call);
+    });
+    runtime.start(sessionId);
+    await until(runtime, 'retrying');
+    expect(onDeviceLost).not.toHaveBeenCalled();
+    await runtime.stop();
+  });
+
+  it('starts a new engine when the worker crashes and goes back to ready', async () => {
+    const { runtime, engines } = setup();
+    runtime.start(sessionId);
+    await until(runtime, 'ready');
+
+    engines.crash(0);
+
+    await vi.waitFor(() => expect(engines.started).toHaveLength(2));
+    await until(runtime, 'ready');
+    await expect(runtime.use(async () => 'works')).resolves.toBe('works');
+    await runtime.stop();
+  });
+
   it('runs setup work one task at a time with the engine and the Matrix user id', async () => {
     const { runtime } = setup();
     runtime.start(sessionId);

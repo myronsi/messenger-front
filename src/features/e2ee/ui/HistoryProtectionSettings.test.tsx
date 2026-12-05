@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { deriveRecoveryVerifier, parseRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
+import { ReauthAfterRecovery } from '../model/setup';
 import { HistoryProtectionSettings } from './HistoryProtectionSettings';
 
 const readProtection = vi.fn();
@@ -17,7 +18,8 @@ vi.mock('../model/flag', () => ({ isE2eeEnabled: () => true }));
 vi.mock('../model/runtimeLoader', () => ({
   loadE2eeSession: async () => ({ runtime: { subscribe: () => () => undefined, getState: () => runtimeState } }),
 }));
-vi.mock('../model/setup', () => ({
+vi.mock('../model/setup', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../model/setup')>(),
   readProtection: (...args: unknown[]) => readProtection(...args),
   protectHistory: (...args: unknown[]) => protectHistory(...args),
 }));
@@ -101,7 +103,7 @@ describe('HistoryProtectionSettings', () => {
   });
 
   it('explains the 24-hour wait after an account recovery', async () => {
-    protectHistory.mockRejectedValueOnce({ status: 409, problem: { status: 409, code: 'conflict' } });
+    protectHistory.mockRejectedValueOnce(new ReauthAfterRecovery());
     render(<HistoryProtectionSettings username="anna" />);
     await throughReceipt();
     fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'pass-word' } });

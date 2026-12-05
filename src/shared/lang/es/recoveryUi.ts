@@ -58,6 +58,7 @@ export const recoveryUi = {
     keyTooManyAttempts: "Demasiados intentos. Inténtalo de nuevo más tarde.",
     keyWeakPassword: "Revisa tu nueva contraseña. Debe tener al menos 8 caracteres.",
     keyFailed: "No se pudo recuperar la cuenta. Comprueba tu nombre de usuario, tu clave de recuperación y tu código de autenticación.",
+    keyInvalid: "Revisa la clave de recuperación. Tiene 32 caracteres, o 52 si la creaste para la protección del historial.",
     keyIncomplete: "El servidor devolvió una respuesta incompleta. Prueba a iniciar sesión con tu nueva contraseña.",
     connectFailed: "No se pudo conectar. Inténtalo de nuevo.",
     deviceTitle: "Aprobar en otro dispositivo",

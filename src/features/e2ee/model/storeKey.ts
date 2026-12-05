@@ -17,7 +17,9 @@ export const STORE_KEY_BYTES = 32;
 
 export const cryptoStoreName = (sessionId: string) => `messenger-crypto-${sessionId}`;
 
-export const cryptoDatabaseNames = (sessionId: string) => [`${cryptoStoreName(sessionId)}::matrix-sdk-crypto`];
+export const cryptoDatabaseNames = (sessionId: string) => [
+  `${cryptoStoreName(sessionId)}::matrix-sdk-crypto`, `${cryptoStoreName(sessionId)}::matrix-sdk-crypto-meta`,
+];
 
 const unwrap = async (record: SessionRecord) => {
   const raw = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: record.iv }, record.wrappingKey, record.wrapped));

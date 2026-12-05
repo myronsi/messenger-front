@@ -65,7 +65,7 @@ describe('crypto store key', () => {
 
     await keys.forget('session-a');
     expect(rows.has('session-a')).toBe(false);
-    expect(deleted).toEqual(['messenger-crypto-session-a::matrix-sdk-crypto']);
+    expect(deleted).toEqual(['messenger-crypto-session-a::matrix-sdk-crypto', 'messenger-crypto-session-a::matrix-sdk-crypto-meta']);
 
     await keys.forgetOthers('session-c');
     expect([...rows.keys()]).toEqual(['session-c']);

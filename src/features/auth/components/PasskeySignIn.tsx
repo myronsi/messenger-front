@@ -36,18 +36,28 @@ export const PasskeySignIn = ({ username, onSignedIn, compact = false }: { usern
   onSignedInRef.current = onSignedIn;
   const busyRef = useRef(busy);
   busyRef.current = busy;
+  const limitOpen = useRef(false);
   useEffect(() => {
     if (!supported) return;
     const controller = new AbortController();
     const rearm = window.setTimeout(() => {
-      if (!busyRef.current) setAutofillRun(run => run + 1);
+      if (!busyRef.current && !limitOpen.current) setAutofillRun(run => run + 1);
     }, AUTOFILL_REARM_MS);
     void browserSupportsWebAuthnAutofill().then(async available => {
       if (!available || controller.signal.aborted) return;
-      const user = await signInWithPasskey('', true, controller.signal).catch((failure: unknown) => afterLimit(failure, askRef.current));
+      const user = await signInWithPasskey('', true, controller.signal).catch(async (failure: unknown) => {
+        limitOpen.current = true;
+        try {
+          return await afterLimit(failure, askRef.current);
+        } finally {
+          limitOpen.current = false;
+        }
+      });
       if (!controller.signal.aborted) onSignedInRef.current(user);
     }).catch((failure: unknown) => {
-      if (controller.signal.aborted || !(failure instanceof PasskeyVerifyError)) return;
+      if (controller.signal.aborted) return;
+      if (isSessionLimitCancelled(failure)) setAutofillRun(run => run + 1);
+      if (!(failure instanceof PasskeyVerifyError)) return;
       setError(true);
       setAutofillRun(run => run + 1);
     });

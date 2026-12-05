@@ -1,12 +1,12 @@
 import { initAsync } from '@matrix-org/matrix-sdk-crypto-wasm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRecoveryKey, deriveSecretStorageKey } from '@/shared/auth/deviceRecoveryKey';
-import { FakeKeyServer } from '../test/fakeKeyServer';
+import { FakeKeyServer, problem } from '../test/fakeKeyServer';
 import { fakeLocks, memoryEngines, memoryStoreKeys, serverApi, timers } from '../test/fakeRuntime';
 import { createCryptoRuntime, type CryptoRuntime } from './cryptoRuntime';
 import type { KeyApi } from './keyApi';
 import { checkSecretStorageKey, decryptSecret, type EncryptedSecret } from './secretStorage';
-import { DEFAULT_KEY_TYPE, protectHistory, readProtection, SECRET_NAMES, type SetupStep } from './setup';
+import { DEFAULT_KEY_TYPE, protectHistory, ReauthAfterRecovery, readProtection, SECRET_NAMES, type SetupStep } from './setup';
 
 const userId = '@0b6a2a9e-3f7e-4c41-9d0b-5d7f3f1e2a10:messenger';
 const sessionId = 'a1f4c2d6-0e7b-4b8a-9c3d-6e5f4a3b2c10';
@@ -102,5 +102,46 @@ describe('history protection setup', () => {
 
     expect(server.getAccountData(userId, DEFAULT_KEY_TYPE)).toEqual(keyId);
     expect(server.backups.get(userId)!.version).toBe('1');
+  });
+  it('keeps one secret storage key id across retries and later setups', async () => {
+    const server = new FakeKeyServer();
+    const { runtime, api } = await device(server);
+    const keyIds = () => [...(server.accountData.get(userId)?.keys() ?? [])].filter((type) => type.startsWith('m.secret_storage.key.'));
+    const flaky = { ...api, putAccountData: vi.fn(api.putAccountData).mockRejectedValueOnce(new TypeError('Failed to fetch')) };
+    const reauth = async () => { server.reauth(sessionId); };
+
+    await expect(protectHistory({ runtime, api: flaky, reauth }, createRecoveryKey(), undefined, 'pending-key-id')).rejects.toThrow('Failed to fetch');
+    await protectHistory({ runtime, api, reauth }, createRecoveryKey(), undefined, 'pending-key-id');
+    await protectHistory({ runtime, api, reauth }, createRecoveryKey(), undefined, 'another-pending-id');
+
+    expect(keyIds()).toEqual(['m.secret_storage.key.pending-key-id']);
+    expect(server.getAccountData(userId, DEFAULT_KEY_TYPE)).toEqual({ key: 'pending-key-id' });
+    await expect(readProtection({ runtime, api })).resolves.toBe('on');
+  });
+
+  it('waits for re-auth outside the crypto queue, so sync goes on and the runtime can stop', async () => {
+    const server = new FakeKeyServer();
+    const first = await device(server, otherSession);
+    await protectHistory({ runtime: first.runtime, api: first.api, reauth: async () => undefined }, createRecoveryKey());
+    const second = await device(server);
+    const reauth = vi.fn(() => new Promise<void>(() => undefined));
+
+    const setup = protectHistory({ runtime: second.runtime, api: second.api, reauth }, createRecoveryKey());
+    setup.catch(() => undefined);
+    await vi.waitFor(() => expect(reauth).toHaveBeenCalled());
+
+    await expect(second.runtime.use(async () => 'free')).resolves.toBe('free');
+    await second.runtime.stop();
+    expect(second.runtime.getState().status).toBe('stopped');
+  });
+
+  it('tells the 24-hour wait after an account recovery apart from other re-auth failures', async () => {
+    const server = new FakeKeyServer();
+    const first = await device(server, otherSession);
+    await protectHistory({ runtime: first.runtime, api: first.api, reauth: async () => undefined }, createRecoveryKey());
+    const second = await device(server);
+
+    await expect(protectHistory({ runtime: second.runtime, api: second.api, reauth: async () => { throw problem(409, 'conflict'); } }, createRecoveryKey()))
+      .rejects.toBeInstanceOf(ReauthAfterRecovery);
   });
 });

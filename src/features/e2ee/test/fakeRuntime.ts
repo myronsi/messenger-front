@@ -25,14 +25,16 @@ export const fakeLocks = () => {
 export const memoryEngines = (disk = new Map<string, OlmMachine>()) => {
   const started: EngineStart[] = [];
   const machines: OlmMachine[] = [];
+  const crashes: (() => void)[] = [];
   const open = async (start: EngineStart): Promise<OpenedEngine> => {
     started.push({ ...start, storeKey: new Uint8Array(start.storeKey) });
     const machine = disk.get(start.storeName) ?? await OlmMachine.initialize(new UserId(start.userId), new DeviceId(start.deviceId));
     disk.set(start.storeName, machine);
     machines.push(machine);
-    return { engine: createCryptoEngine(machine), stop: async () => undefined };
+    const crashed = new Promise<void>((resolve) => { crashes.push(resolve); });
+    return { engine: createCryptoEngine(machine), stop: async () => undefined, crashed };
   };
-  return { open, started, machines, disk };
+  return { open, started, machines, disk, crash: (index: number) => crashes[index]() };
 };
 
 export const timers = () => {

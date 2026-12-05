@@ -1,5 +1,5 @@
 import type { CryptoEngine } from './engine';
-import { problemStatus } from '@/shared/api/problem';
+import { problemCode, problemStatus } from '@/shared/api/problem';
 import { isE2eeUnavailable, type KeyApi } from './keyApi';
 import type { KeyRequest } from './keyRequests';
 import { cryptoStoreName, type StoreKeys } from './storeKey';
@@ -22,6 +22,7 @@ export interface EngineStart {
 export interface OpenedEngine {
   engine: CryptoEngine;
   stop: () => Promise<void>;
+  crashed?: Promise<void>;
 }
 
 export interface RuntimeDeps {
@@ -67,7 +68,7 @@ interface Session {
 export const sendKeyRequests = async (engine: CryptoEngine, send: KeyApi['send'], requests: KeyRequest[]) => {
   for (const request of requests) {
     const response = await send(request.call).catch((error: unknown) => {
-      throw request.call.kind === 'keys-upload' && problemStatus(error) === 409 ? new DeviceKeysLost() : error;
+      throw request.call.kind === 'keys-upload' && problemStatus(error) === 409 && problemCode(error) === 'conflict' ? new DeviceKeysLost() : error;
     });
     if (request.id && request.type !== undefined) await engine.markSent(request.id, request.type, response);
   }
@@ -152,6 +153,7 @@ export const createCryptoRuntime = (deps: RuntimeDeps) => {
       }
       current.syncWanted = true;
       current.flushWanted = true;
+      if (!current.opened) return;
       if (isE2eeUnavailable(error)) {
         setState(current, { status: 'unavailable' });
         return;
@@ -177,6 +179,7 @@ export const createCryptoRuntime = (deps: RuntimeDeps) => {
       }
       current.opened = opened;
       current.userId = first.user_id;
+      void opened.crashed?.then(() => restartAfterCrash(current, opened));
       await exclusive(current, async () => {
         await applySync(current, opened.engine, first);
         await opened.engine.trackUsers([first.user_id]);
@@ -191,26 +194,37 @@ export const createCryptoRuntime = (deps: RuntimeDeps) => {
     kick(current);
   };
 
-  const holdLock = async (current: Session) => {
-    if (current.stopped) return;
+  const openUntilReady = async (current: Session) => {
     setState(current, { status: 'starting' });
     for (;;) {
       try {
         await open(current);
-        break;
+        return;
       } catch (error) {
-        if (current.stopped) break;
+        if (current.stopped) return;
         await current.opened?.stop().catch(() => undefined);
         current.opened = null;
         if (isE2eeUnavailable(error)) {
           setState(current, { status: 'unavailable' });
-          break;
+          return;
         }
         setState(current, { status: 'retrying' });
         await new Promise<void>((resolve) => retryLater(current, resolve));
-        if (current.stopped) break;
+        if (current.stopped) return;
       }
     }
+  };
+
+  const restartAfterCrash = async (current: Session, crashed: OpenedEngine) => {
+    if (current.stopped || current.opened !== crashed) return;
+    current.opened = null;
+    await crashed.stop().catch(() => undefined);
+    if (!current.stopped) await openUntilReady(current);
+  };
+
+  const holdLock = async (current: Session) => {
+    if (current.stopped) return;
+    await openUntilReady(current);
     await current.done;
   };
 

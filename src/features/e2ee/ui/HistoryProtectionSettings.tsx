@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Loader2, ShieldCheck } from 'lucide-react';
-import { problemCode, problemStatus } from '@/shared/api/problem';
+import { problemCode } from '@/shared/api/problem';
 import { createRecoveryKey, deriveRecoveryVerifier, formatRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { Button } from '@/shared/ui/button';
@@ -10,7 +10,8 @@ import { RecoveryKeyReceipt } from '@/shared/ui/RecoveryKeyReceipt';
 import { isTwoFactorCancelled, useTwoFactorConfirm } from '@/shared/ui/useTwoFactorConfirm';
 import { reauthWithRecoveryKey, replaceWithDeviceRecoveryKey } from '../model/accountApi';
 import { keyApi } from '../model/keyApi';
-import { protectHistory, readProtection, type ProtectionStatus, type SetupStep } from '../model/setup';
+import { randomKeyId } from '../model/secretStorage';
+import { protectHistory, ReauthAfterRecovery, readProtection, type ProtectionStatus, type SetupStep } from '../model/setup';
 import { useE2eeSession } from '../model/useE2eeSession';
 
 type Key = Uint8Array<ArrayBuffer>;
@@ -21,7 +22,6 @@ type Phase =
   | { kind: 'working'; key: Key; step: SetupStep };
 
 const isWrongPassword = (error: unknown) => ['invalid_credentials', 'invalid_password'].includes(problemCode(error) ?? '');
-const isAfterRecovery = (error: unknown) => problemStatus(error) === 409 && problemCode(error) === 'conflict';
 
 export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDismissSafetyChange }: {
   username: string; onRecoveryKeyChanged?: () => void; onDismissSafetyChange?: (blocked: boolean) => void;
@@ -32,6 +32,7 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
   const [status, setStatus] = useState<ProtectionStatus | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'status' });
   const [password, setPassword] = useState('');
+  const pendingKeyId = useRef(randomKeyId());
   const ready = state.status === 'ready' && session !== null;
 
   useEffect(() => {
@@ -61,8 +62,7 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
       }
     } catch (error) {
       if (isTwoFactorCancelled(error)) return;
-      const message = isWrongPassword(error) ? t.wrongPassword : isAfterRecovery(error) ? t.afterRecovery : t.failed;
-      setPhase({ kind: 'password', key, registered, error: message });
+      setPhase({ kind: 'password', key, registered, error: isWrongPassword(error) ? t.wrongPassword : t.failed });
       return;
     }
     setPassword('');
@@ -71,11 +71,11 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
         runtime: session.runtime,
         api: keyApi,
         reauth: () => twoFactor.confirm((code) => reauthWithRecoveryKey(verifier, code)),
-      }, key, (step) => setPhase({ kind: 'working', key, step }));
+      }, key, (step) => setPhase({ kind: 'working', key, step }), pendingKeyId.current);
       setStatus('on');
       finish(key, t.done);
     } catch (error) {
-      setPhase({ kind: 'password', key, registered: true, error: isAfterRecovery(error) ? t.afterRecovery : t.failed });
+      setPhase({ kind: 'password', key, registered: true, error: error instanceof ReauthAfterRecovery ? t.afterRecovery : t.failed });
     }
   };
 

@@ -142,3 +142,9 @@ it('opens security activity as its own sub-page with the sign-out action', () =>
   fireEvent.click(screen.getByRole('button', { name: en.signOutOtherDevices }));
   expect(settings.handleRevokeOtherSessions).toHaveBeenCalled();
 });
+
+it('shows the list instead of history protection when end-to-end encryption is off in this build', () => {
+  renderPanel('encryption');
+  expect(screen.queryByText('History protection')).not.toBeInTheDocument();
+  expect(row('Recovery', /^Recovery key/)).toBeInTheDocument();
+});
