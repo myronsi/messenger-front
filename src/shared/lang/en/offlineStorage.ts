@@ -19,4 +19,15 @@ export const offlineStorage = {
     cleared: "Offline data cleared",
     unavailable: "Offline data is not available in this browser.",
   },
+  deviceSearch: {
+    onDevice: "On this device",
+    encryptedHint: "This chat is end-to-end encrypted, so only messages on this device are searched.",
+    searchOlder: "Search older messages",
+    resume: "Continue with older messages",
+    loading: "Loading older messages… {count} loaded",
+    cancel: "Cancel",
+    done: "All messages of this chat are on this device.",
+    capped: "Stopped at the storage limit. You can raise it in Settings > Data and storage.",
+    failed: "Older messages could not be loaded. Try again.",
+  },
 };
