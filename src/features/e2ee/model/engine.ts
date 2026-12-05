@@ -4,6 +4,7 @@ import { canonicalJson } from './canonicalJson';
 import { signingKeysRequest, toKeyRequest, type KeyRequest, type OutgoingKeyRequest } from './keyRequests';
 import { createRoomCrypto, type RoomCrypto } from './roomCrypto';
 import type { E2eeSync } from './syncTypes';
+import { createVerifications, type Verifications } from './verification';
 
 export interface CrossSigningSeeds {
   master: string;
@@ -32,7 +33,7 @@ export interface EngineStatus {
   backupVersion: string | null;
 }
 
-export interface CryptoEngine extends RoomCrypto {
+export interface CryptoEngine extends RoomCrypto, Verifications {
   identity(): Promise<{ curve25519: string; ed25519: string }>;
   outgoing(): Promise<KeyRequest[]>;
   markSent(id: string, type: number, response: string): Promise<void>;
@@ -72,6 +73,7 @@ const onlyMismatch = (error: unknown) => {
 
 export const createCryptoEngine = (machine: OlmMachine): CryptoEngine => {
   let pendingBackup: BackupDecryptionKey | null = null;
+  const { noteToDevice, screenToDevice, ...verifications } = createVerifications(machine);
   const exportCrossSigning = async (): Promise<CrossSigningSeeds | null> => {
     const keys = await machine.exportCrossSigningKeys();
     if (!keys?.masterKey || !keys.self_signing_key || !keys.userSigningKey) return null;
@@ -84,6 +86,7 @@ export const createCryptoEngine = (machine: OlmMachine): CryptoEngine => {
   };
   return {
     ...createRoomCrypto(machine),
+    ...verifications,
     async identity() {
       const keys = machine.identityKeys;
       return { curve25519: keys.curve25519.toBase64(), ed25519: keys.ed25519.toBase64() };
@@ -98,7 +101,7 @@ export const createCryptoEngine = (machine: OlmMachine): CryptoEngine => {
     },
     async receiveSync(sync) {
       const processed = await machine.receiveSyncChanges(
-        JSON.stringify(sync.to_device.events),
+        JSON.stringify(await screenToDevice(sync.to_device.events)),
         new DeviceLists(
           sync.device_lists.changed.map((id) => new UserId(id)),
           sync.device_lists.left.map((id) => new UserId(id)),
@@ -106,6 +109,7 @@ export const createCryptoEngine = (machine: OlmMachine): CryptoEngine => {
         new Map(Object.entries(sync.device_one_time_keys_count)),
         new Set(sync.device_unused_fallback_key_types),
       );
+      noteToDevice(processed.map((event) => event.rawEvent));
       return processed.length;
     },
     async trackUsers(userIds) {

@@ -1,0 +1,122 @@
+import type { CryptoRuntime } from './cryptoRuntime';
+import type { CryptoEngine } from './engine';
+import type { KeyApi } from './keyApi';
+import type { KeyRequest } from './keyRequests';
+import { sendKeyRequests } from './sendKeyRequests';
+import { readServerBackup } from './setup';
+import type { VerificationView } from './verification';
+
+type Runtime = Pick<CryptoRuntime, 'use' | 'keysChanged' | 'subscribeKeys' | 'subscribe' | 'getState' | 'flushSoon'>;
+type Api = Pick<KeyApi, 'send' | 'getBackup'>;
+
+export interface VerificationFlow {
+  current(): VerificationView[];
+  subscribe(listener: () => void): () => void;
+  refresh(): Promise<void>;
+  verifyThisDevice(): Promise<string>;
+  verifyUser(userId: string): Promise<string[]>;
+  accept(id: string): Promise<void>;
+  confirm(id: string): Promise<void>;
+  cancel(id: string): Promise<void>;
+  start(): () => void;
+}
+
+const NONE: VerificationView[] = [];
+
+export const createVerificationFlow = (runtime: Runtime, api: Api): VerificationFlow => {
+  let views = NONE;
+  let queue = Promise.resolve();
+  const listeners = new Set<() => void>();
+
+  const publish = (next: VerificationView[]) => {
+    if (JSON.stringify(next) === JSON.stringify(views)) return;
+    views = next.length ? next : NONE;
+    listeners.forEach((listener) => listener());
+  };
+
+  const serial = <T,>(task: () => Promise<T>) => {
+    const run = queue.then(task);
+    queue = run.then(() => undefined, () => undefined);
+    return run;
+  };
+
+  const ready = () => runtime.getState().status === 'ready';
+
+  const send = (requests: KeyRequest[]) => runtime.use((engine) => sendKeyRequests(engine, api.send, requests));
+
+  const takeBackupKey = async () => {
+    const keys = await runtime.use((engine) => engine.inboxBackupKeys());
+    if (!keys.length) return;
+    const server = await readServerBackup(api);
+    if (!server) return;
+    for (const privateKey of keys) {
+      const imported = await runtime.use((engine, userId) => engine.importSecrets(userId, { backup: { privateKey, version: server.version } }, server));
+      if (imported.backup) {
+        await runtime.use((engine) => engine.clearBackupInbox());
+        runtime.keysChanged();
+        return;
+      }
+    }
+  };
+
+  const refresh = () => serial(async () => {
+    if (!ready()) {
+      publish(NONE);
+      return;
+    }
+    publish(await runtime.use((engine) => engine.verifications()));
+  });
+
+  const advance = () => serial(async () => {
+    if (!ready()) return;
+    await send(await runtime.use((engine) => engine.advanceVerifications()));
+    runtime.flushSoon();
+    await takeBackupKey();
+    publish(await runtime.use((engine) => engine.verifications()));
+  });
+
+  const act = async <T,>(task: (engine: CryptoEngine) => Promise<{ value: T; requests: KeyRequest[] }>) => {
+    const { value, requests } = await serial(() => runtime.use(task));
+    await serial(() => send(requests));
+    runtime.flushSoon();
+    await advance().catch(() => undefined);
+    return value;
+  };
+
+  const requestsOnly = (task: (engine: CryptoEngine) => Promise<KeyRequest[]>) => async (engine: CryptoEngine) => ({
+    value: undefined, requests: await task(engine),
+  });
+
+  return {
+    current: () => views,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    refresh,
+    verifyThisDevice: () => act(async (engine) => {
+      const { id, requests } = await engine.requestOwnVerification();
+      return { value: id, requests };
+    }),
+    verifyUser: (userId) => act(async (engine) => {
+      const { ids, requests } = await engine.requestUserVerification(userId);
+      return { value: ids, requests };
+    }),
+    accept: (id) => act(requestsOnly((engine) => engine.acceptVerification(id))),
+    confirm: (id) => act(requestsOnly((engine) => engine.confirmEmoji(id))),
+    cancel: (id) => act(requestsOnly((engine) => engine.cancelVerification(id))),
+    start() {
+      const kick = () => { void advance().catch(() => undefined); };
+      let status = runtime.getState().status;
+      const onState = () => {
+        const next = runtime.getState().status;
+        if (next === status) return;
+        status = next;
+        kick();
+      };
+      const stops = [runtime.subscribeKeys(kick), runtime.subscribe(onState)];
+      kick();
+      return () => stops.forEach((stop) => stop());
+    },
+  };
+};
