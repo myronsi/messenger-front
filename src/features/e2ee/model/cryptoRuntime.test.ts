@@ -1,0 +1,148 @@
+import { initAsync } from '@matrix-org/matrix-sdk-crypto-wasm';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { FakeKeyServer, problem } from '../test/fakeKeyServer';
+import { fakeLocks, memoryEngines, memoryStoreKeys, serverApi, timers } from '../test/fakeRuntime';
+import { createCryptoRuntime, RuntimeNotReady, type CryptoRuntime, type RuntimeStatus } from './cryptoRuntime';
+
+const userId = '@0b6a2a9e-3f7e-4c41-9d0b-5d7f3f1e2a10:messenger';
+const sessionId = 'a1f4c2d6-0e7b-4b8a-9c3d-6e5f4a3b2c10';
+const otherUser = '@7c1d4e55-8a2b-4f3c-b1e6-2d9a6c4b8f21:messenger';
+const lockName = `e2ee-crypto:${sessionId}`;
+
+const until = async (runtime: CryptoRuntime, status: RuntimeStatus) => {
+  await vi.waitFor(() => expect(runtime.getState().status).toBe(status), { timeout: 3000 });
+};
+
+const setup = (server = new FakeKeyServer(), locks = fakeLocks()) => {
+  const engines = memoryEngines();
+  const storeKeys = memoryStoreKeys();
+  const clock = timers();
+  const api = serverApi(server, userId, sessionId);
+  const runtime = createCryptoRuntime({ api, storeKeys, lock: locks.lock, openEngine: engines.open, ...clock });
+  return { server, locks, engines, storeKeys, clock, api, runtime };
+};
+
+describe('crypto runtime', () => {
+  beforeAll(async () => {
+    await initAsync();
+  });
+
+  it('opens the session store under the lock, uploads keys and remembers the sync position', async () => {
+    const { runtime, server, engines, storeKeys, locks } = setup();
+    runtime.start(sessionId);
+    await until(runtime, 'ready');
+
+    expect(locks.isHeld(lockName)).toBe(true);
+    expect(engines.started[0]).toMatchObject({ userId, deviceId: sessionId, storeName: `messenger-crypto-${sessionId}` });
+    await vi.waitFor(() => expect(server.oneTimeKeyCount(userId, sessionId)).toBeGreaterThan(0));
+    expect(server.calls.some((call) => call.kind === 'keys-query')).toBe(true);
+    expect(storeKeys.since.get(sessionId)).toBeTruthy();
+    expect(storeKeys.forgotten).toEqual([`others-than:${sessionId}`]);
+    expect(runtime.getState().userId).toBe(userId);
+    await runtime.stop();
+    expect(locks.isHeld(lockName)).toBe(false);
+  });
+
+  it('syncs again on request and keeps syncing while the server says more messages wait', async () => {
+    const { runtime, server, api } = setup();
+    const sync = vi.spyOn(api, 'sync');
+    runtime.start(sessionId);
+    await until(runtime, 'ready');
+    await vi.waitFor(() => expect(server.oneTimeKeyCount(userId, sessionId)).toBeGreaterThan(0));
+    sync.mockClear();
+    server.syncPageSize = 2;
+    for (let index = 0; index < 5; index += 1) server.queueToDevice(otherUser, userId, sessionId, 'io.messenger.e2ee.ping', { index });
+
+    runtime.requestSync();
+
+    await vi.waitFor(() => expect(sync).toHaveBeenCalledTimes(3));
+    expect(sync.mock.calls.map(([since]) => since?.split('.')[1])).toEqual(['0', '2', '4']);
+    await vi.waitFor(() => expect(server.pending(userId, sessionId)).toBe(1));
+    runtime.requestSync();
+    await vi.waitFor(() => expect(server.pending(userId, sessionId)).toBe(0));
+    await runtime.stop();
+  });
+
+  it('lets a second tab of the same session wait until the first one stops', async () => {
+    const shared = fakeLocks();
+    const first = setup(new FakeKeyServer(), shared);
+    const second = setup(first.server, shared);
+    first.runtime.start(sessionId);
+    await until(first.runtime, 'ready');
+    second.runtime.start(sessionId);
+    await Promise.resolve();
+
+    expect(second.runtime.getState().status).toBe('waiting');
+    expect(second.engines.started).toHaveLength(0);
+
+    await first.runtime.stop();
+    await until(second.runtime, 'ready');
+    expect(second.engines.started).toHaveLength(1);
+    await second.runtime.stop();
+  });
+
+  it('stops a tab that still waits for the lock without waiting for the other tab', async () => {
+    const shared = fakeLocks();
+    const first = setup(new FakeKeyServer(), shared);
+    const second = setup(first.server, shared);
+    first.runtime.start(sessionId);
+    await until(first.runtime, 'ready');
+    second.runtime.start(sessionId);
+
+    await second.runtime.stop();
+
+    expect(second.engines.started).toHaveLength(0);
+    expect(shared.isHeld(lockName)).toBe(true);
+    await first.runtime.stop();
+  });
+
+  it('stays off and lets go of the lock when the server has end-to-end encryption turned off', async () => {
+    const { runtime, api, locks, engines } = setup();
+    vi.spyOn(api, 'sync').mockRejectedValue(problem(501, 'not_implemented'));
+    runtime.start(sessionId);
+    await until(runtime, 'unavailable');
+    await runtime.stop();
+    expect(locks.isHeld(lockName)).toBe(false);
+    expect(engines.started).toHaveLength(0);
+    await expect(runtime.use(async () => 1)).rejects.toBeInstanceOf(RuntimeNotReady);
+  });
+
+  it('retries a failed request later and goes back to ready', async () => {
+    const { runtime, api, clock, server } = setup();
+    const send = vi.spyOn(api, 'send').mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    runtime.start(sessionId);
+    await until(runtime, 'retrying');
+    expect(clock.count()).toBe(1);
+
+    clock.runAll();
+
+    await until(runtime, 'ready');
+    await vi.waitFor(() => expect(server.oneTimeKeyCount(userId, sessionId)).toBeGreaterThan(0));
+    expect(send.mock.calls.length).toBeGreaterThan(1);
+    await runtime.stop();
+  });
+
+  it('retries the start when the first sync fails for a reason other than a turned-off server', async () => {
+    const { runtime, api, clock } = setup();
+    vi.spyOn(api, 'sync').mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    runtime.start(sessionId);
+    await until(runtime, 'retrying');
+    clock.runAll();
+    await until(runtime, 'ready');
+    await runtime.stop();
+  });
+
+  it('runs setup work one task at a time with the engine and the Matrix user id', async () => {
+    const { runtime } = setup();
+    runtime.start(sessionId);
+    await until(runtime, 'ready');
+    const order: string[] = [];
+    await Promise.all([
+      runtime.use(async (_, id) => { order.push(`a:${id}`); await Promise.resolve(); order.push('a-done'); }),
+      runtime.use(async () => { order.push('b'); }),
+    ]);
+    expect(order).toEqual([`a:${userId}`, 'a-done', 'b']);
+    await runtime.stop();
+    expect(runtime.getState().status).toBe('stopped');
+  });
+});

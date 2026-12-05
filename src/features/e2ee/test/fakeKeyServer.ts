@@ -1,18 +1,13 @@
-import { e2eePrefix, type KeyHttpRequest, type KeyTransport } from '../model/keyRequests';
+import { ContractProblem } from '@/shared/api/tasks';
+import type { KeyCall, KeySender } from '../model/keyRequests';
+import type { E2eeSync } from '../model/syncTypes';
 
 type Json = Record<string, unknown>;
 type SignedObject = Json & { signatures?: Record<string, Record<string, string>> };
-type ToDeviceEvent = { sender: string; type: string; content: unknown };
-
-export type SyncResponse = {
-  next_batch: string;
-  to_device: { events: ToDeviceEvent[] };
-  device_lists: { changed: string[]; left: string[] };
-  device_one_time_keys_count: Record<string, number>;
-  device_unused_fallback_key_types: string[];
-};
+type ToDeviceEvent = { sender: string; type: string; content: Json };
 
 const deviceKey = (userId: string, deviceId: string) => `${userId}|${deviceId}`;
+const SYNC_PAGE = 100;
 
 function mergeSignatures(target: SignedObject, source: SignedObject) {
   const merged = { ...(target.signatures ?? {}) };
@@ -22,33 +17,44 @@ function mergeSignatures(target: SignedObject, source: SignedObject) {
   target.signatures = merged;
 }
 
+export const problem = (status: number, code: string) => new ContractProblem(status, { status, code });
+
 export class FakeKeyServer {
-  readonly requests: KeyHttpRequest[] = [];
+  readonly calls: KeyCall[] = [];
+  readonly accountData = new Map<string, Map<string, Json>>();
+  readonly backups = new Map<string, { version: string; algorithm: string; auth_data: Json }>();
+  readonly grants = new Set<string>();
+  syncPageSize = SYNC_PAGE;
   private readonly devices = new Map<string, Map<string, SignedObject>>();
   private readonly oneTimeKeys = new Map<string, Map<string, Json>>();
   private readonly fallbackKeys = new Map<string, Map<string, Json>>();
   private readonly crossSigning = new Map<string, Record<string, SignedObject>>();
   private readonly inbox = new Map<string, ToDeviceEvent[]>();
   private readonly changes: string[] = [];
-  private readonly syncPositions = new Map<string, number>();
+  private readonly confirmed = new Map<string, number>();
+  private nextVersion = 1;
 
-  transportFor(userId: string, deviceId: string): KeyTransport {
-    return async (request) => JSON.stringify(this.handle(userId, deviceId, request));
+  senderFor(userId: string, deviceId: string): KeySender {
+    return async (call) => JSON.stringify(this.handle(userId, deviceId, call));
   }
 
-  sync(userId: string, deviceId: string): SyncResponse {
+  sync(userId: string, deviceId: string, since: string | null): E2eeSync {
     const key = deviceKey(userId, deviceId);
-    const from = this.syncPositions.get(key) ?? 0;
-    this.syncPositions.set(key, this.changes.length);
+    const [changeFrom, delivered] = since ? since.split('.').map(Number) : [this.changes.length, 0];
     const events = this.inbox.get(key) ?? [];
-    this.inbox.set(key, []);
+    const acknowledged = delivered - (this.confirmed.get(key) ?? 0);
+    if (acknowledged > 0) events.splice(0, acknowledged);
+    this.confirmed.set(key, delivered);
+    const page = events.slice(0, this.syncPageSize);
     const fallback = this.fallbackKeys.get(key) ?? new Map();
     return {
-      next_batch: String(this.changes.length),
-      to_device: { events },
-      device_lists: { changed: [...new Set(this.changes.slice(from))], left: [] },
+      next_batch: `${this.changes.length}.${delivered + page.length}`,
+      to_device: { events: page as E2eeSync['to_device']['events'], more: events.length > page.length },
+      device_lists: { changed: since ? [...new Set(this.changes.slice(changeFrom))] : [], left: [] },
       device_one_time_keys_count: this.countOneTimeKeys(key),
       device_unused_fallback_key_types: [...new Set([...fallback.keys()].map((id) => id.split(':')[0]))],
+      user_id: userId,
+      device_id: deviceId,
     };
   }
 
@@ -56,17 +62,53 @@ export class FakeKeyServer {
     return this.oneTimeKeys.get(deviceKey(userId, deviceId))?.size ?? 0;
   }
 
-  private handle(userId: string, deviceId: string, request: KeyHttpRequest): Json {
-    this.requests.push(request);
-    const path = request.path.slice(e2eePrefix.length);
-    const body = request.body ? (JSON.parse(request.body) as Json) : {};
-    if (path === '/keys/upload') return this.upload(userId, deviceId, body);
-    if (path === '/keys/query') return this.query(userId, body);
-    if (path === '/keys/claim') return this.claim(body);
-    if (path === '/keys/device-signing/upload') return this.uploadSigningKeys(userId, body);
-    if (path === '/keys/signatures/upload') return this.uploadSignatures(body);
-    if (path.startsWith('/to-device/')) return this.toDevice(userId, path, body);
-    throw new Error(`fake key server: no route for ${request.method} ${request.path}`);
+  signingKeys(userId: string) {
+    return this.crossSigning.get(userId) ?? {};
+  }
+
+  pending(userId: string, deviceId: string) {
+    return this.inbox.get(deviceKey(userId, deviceId))?.length ?? 0;
+  }
+
+  queueToDevice(senderId: string, userId: string, deviceId: string, type: string, content: Json) {
+    const key = deviceKey(userId, deviceId);
+    this.inbox.set(key, [...(this.inbox.get(key) ?? []), { sender: senderId, type, content }]);
+  }
+
+  reauth(deviceId: string) {
+    this.grants.add(deviceId);
+  }
+
+  putAccountData(userId: string, deviceId: string, type: string, content: Json) {
+    const stored = this.accountData.get(userId) ?? new Map<string, Json>();
+    if (stored.has(type) && !this.grants.has(deviceId)) throw problem(403, 'reauth_required');
+    stored.set(type, content);
+    this.accountData.set(userId, stored);
+  }
+
+  getAccountData(userId: string, type: string) {
+    return this.accountData.get(userId)?.get(type) ?? null;
+  }
+
+  createBackup(userId: string, deviceId: string, algorithm: string, authData: Json) {
+    if (this.backups.has(userId) && !this.grants.has(deviceId)) throw problem(403, 'reauth_required');
+    const version = String(this.nextVersion++);
+    this.backups.set(userId, { version, algorithm, auth_data: authData });
+    return version;
+  }
+
+  private handle(userId: string, deviceId: string, call: KeyCall): Json {
+    this.calls.push(call);
+    const body = JSON.parse(call.body) as Json;
+    switch (call.kind) {
+      case 'keys-upload': return this.upload(userId, deviceId, body);
+      case 'keys-query': return this.query(userId, body);
+      case 'keys-claim': return this.claim(body);
+      case 'signing-keys-upload': return this.uploadSigningKeys(userId, deviceId, body);
+      case 'signatures-upload': return this.uploadSignatures(body);
+      case 'to-device': return this.toDevice(userId, call.eventType, body);
+      case 'backup-keys': return { count: 0, etag: '0' };
+    }
   }
 
   private upload(userId: string, deviceId: string, body: Json): Json {
@@ -83,13 +125,13 @@ export class FakeKeyServer {
     }
     const store = this.oneTimeKeys.get(key) ?? new Map<string, Json>();
     for (const [id, value] of Object.entries((body.one_time_keys as Json | undefined) ?? {})) {
+      if (!id.startsWith('signed_curve25519:')) throw new Error(`unsupported one-time key ${id}`);
       store.set(id, value as Json);
     }
     this.oneTimeKeys.set(key, store);
-    const fallback = (body.fallback_keys as Json | undefined) ?? {};
-    if (Object.keys(fallback).length > 0) {
-      this.fallbackKeys.set(key, new Map(Object.entries(fallback) as [string, Json][]));
-    }
+    const fallback = Object.entries((body.fallback_keys as Json | undefined) ?? {});
+    if (fallback.length > 1) throw new Error('only one fallback key is stored');
+    if (fallback.length === 1) this.fallbackKeys.set(key, new Map(fallback as [string, Json][]));
     return { one_time_key_counts: this.countOneTimeKeys(key) };
   }
 
@@ -119,13 +161,7 @@ export class FakeKeyServer {
       if (signing?.self_signing) selfSigningKeys[userId] = signing.self_signing;
       if (signing?.user_signing && userId === callerId) userSigningKeys[userId] = signing.user_signing;
     }
-    return {
-      device_keys: deviceKeys,
-      master_keys: masterKeys,
-      self_signing_keys: selfSigningKeys,
-      user_signing_keys: userSigningKeys,
-      failures: {},
-    };
+    return { device_keys: deviceKeys, master_keys: masterKeys, self_signing_keys: selfSigningKeys, user_signing_keys: userSigningKeys, failures: {} };
   }
 
   private claim(body: Json): Json {
@@ -141,10 +177,7 @@ export class FakeKeyServer {
           found = [fromPool, pool.get(fromPool) as Json];
           pool.delete(fromPool);
         } else {
-          const fallback = [...(this.fallbackKeys.get(key)?.entries() ?? [])].find(([id]) =>
-            id.startsWith(`${algorithm}:`),
-          );
-          if (fallback) found = fallback;
+          found = [...(this.fallbackKeys.get(key)?.entries() ?? [])].find(([id]) => id.startsWith(`${algorithm}:`));
         }
         if (!found) continue;
         claimed[userId] = claimed[userId] ?? {};
@@ -154,13 +187,10 @@ export class FakeKeyServer {
     return { one_time_keys: claimed, failures: {} };
   }
 
-  private uploadSigningKeys(userId: string, body: Json): Json {
+  private uploadSigningKeys(userId: string, deviceId: string, body: Json): Json {
     const current = this.crossSigning.get(userId) ?? {};
-    for (const [field, usage] of [
-      ['master_key', 'master'],
-      ['self_signing_key', 'self_signing'],
-      ['user_signing_key', 'user_signing'],
-    ] as const) {
+    if (current.master && !this.grants.has(deviceId)) throw problem(403, 'reauth_required');
+    for (const [field, usage] of [['master_key', 'master'], ['self_signing_key', 'self_signing'], ['user_signing_key', 'user_signing']] as const) {
       const value = body[field] as SignedObject | undefined;
       if (!value) continue;
       if (value.user_id !== userId) throw new Error('cross-signing key belongs to another user');
@@ -188,18 +218,12 @@ export class FakeKeyServer {
     return { failures: {} };
   }
 
-  private toDevice(senderId: string, path: string, body: Json): Json {
-    const [, , eventType] = path.split('/');
-    const messages = (body.messages as Record<string, Record<string, unknown>>) ?? {};
+  private toDevice(senderId: string, eventType: string, body: Json): Json {
+    const messages = (body.messages as Record<string, Record<string, Json>>) ?? {};
     for (const [userId, deviceContents] of Object.entries(messages)) {
       for (const [deviceId, content] of Object.entries(deviceContents)) {
         const targets = deviceId === '*' ? [...(this.devices.get(userId)?.keys() ?? [])] : [deviceId];
-        for (const target of targets) {
-          const key = deviceKey(userId, target);
-          const events = this.inbox.get(key) ?? [];
-          events.push({ sender: senderId, type: decodeURIComponent(eventType), content });
-          this.inbox.set(key, events);
-        }
+        for (const target of targets) this.queueToDevice(senderId, userId, target, eventType, content);
       }
     }
     return {};

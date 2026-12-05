@@ -46,6 +46,7 @@ jobs:
           VITE_BASE_URL: https://staging.messenger.viserix.com/api/v2
           VITE_WS_URL: wss://staging.messenger.viserix.com/api/v2
           VITE_CLIENT_API_VERSION: ''
+          VITE_E2EE: 'true'
       - name: Configure staging SSH
         env:
           SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}

@@ -4,22 +4,28 @@ import type {
   KeysClaimRequest,
   KeysQueryRequest,
   KeysUploadRequest,
-  OlmMachine,
   RoomMessageRequest,
   SignatureUploadRequest,
   ToDeviceRequest,
   UploadSigningKeysRequest,
 } from '@matrix-org/matrix-sdk-crypto-wasm';
 
-export const e2eePrefix = '/api/v2/e2ee';
+export type KeyCall =
+  | { kind: 'keys-upload'; body: string }
+  | { kind: 'keys-query'; body: string }
+  | { kind: 'keys-claim'; body: string }
+  | { kind: 'signing-keys-upload'; body: string }
+  | { kind: 'signatures-upload'; body: string }
+  | { kind: 'to-device'; eventType: string; txnId: string; body: string }
+  | { kind: 'backup-keys'; version: string; body: string };
 
-export type KeyHttpRequest = {
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE';
-  path: string;
-  body?: string;
-};
+export interface KeyRequest {
+  id?: string;
+  type?: RequestType;
+  call: KeyCall;
+}
 
-export type KeyTransport = (request: KeyHttpRequest) => Promise<string>;
+export type KeySender = (call: KeyCall) => Promise<string>;
 
 export type OutgoingKeyRequest =
   | KeysUploadRequest
@@ -30,53 +36,34 @@ export type OutgoingKeyRequest =
   | RoomMessageRequest
   | KeysBackupRequest;
 
-const segment = (value: string) => encodeURIComponent(value);
-
-export function toHttpRequest(request: OutgoingKeyRequest): KeyHttpRequest {
+const callOf = (request: OutgoingKeyRequest): KeyCall | null => {
   switch (request.type) {
     case RequestType.KeysUpload:
-      return { method: 'POST', path: `${e2eePrefix}/keys/upload`, body: request.body };
+      return { kind: 'keys-upload', body: request.body };
     case RequestType.KeysQuery:
-      return { method: 'POST', path: `${e2eePrefix}/keys/query`, body: request.body };
+      return { kind: 'keys-query', body: request.body };
     case RequestType.KeysClaim:
-      return { method: 'POST', path: `${e2eePrefix}/keys/claim`, body: request.body };
+      return { kind: 'keys-claim', body: request.body };
+    case RequestType.SignatureUpload:
+      return { kind: 'signatures-upload', body: request.body };
     case RequestType.ToDevice: {
       const toDevice = request as ToDeviceRequest;
-      return {
-        method: 'PUT',
-        path: `${e2eePrefix}/to-device/${segment(toDevice.event_type)}/${segment(toDevice.txn_id)}`,
-        body: toDevice.body,
-      };
+      return { kind: 'to-device', eventType: toDevice.event_type, txnId: toDevice.txn_id, body: toDevice.body };
     }
-    case RequestType.SignatureUpload:
-      return { method: 'POST', path: `${e2eePrefix}/keys/signatures/upload`, body: request.body };
     case RequestType.KeysBackup: {
       const backup = request as KeysBackupRequest;
-      return {
-        method: 'PUT',
-        path: `${e2eePrefix}/room-keys/keys?version=${segment(backup.version)}`,
-        body: backup.body,
-      };
+      return { kind: 'backup-keys', version: backup.version, body: backup.body };
     }
-    case RequestType.RoomMessage:
-      throw new Error('room messages are not sent through the key API');
+    default:
+      return null;
   }
-  throw new Error(`unknown key request type ${String(request.type)}`);
-}
+};
 
-export function signingKeysHttpRequest(request: UploadSigningKeysRequest): KeyHttpRequest {
-  return { method: 'POST', path: `${e2eePrefix}/keys/device-signing/upload`, body: request.body };
-}
+export const toKeyRequest = (request: OutgoingKeyRequest): KeyRequest | null => {
+  const call = callOf(request);
+  return call && { id: request.id, type: request.type, call };
+};
 
-export async function flushOutgoingRequests(machine: OlmMachine, transport: KeyTransport): Promise<number> {
-  let sent = 0;
-  for (;;) {
-    const requests = (await machine.outgoingRequests()) as OutgoingKeyRequest[];
-    if (requests.length === 0) return sent;
-    for (const request of requests) {
-      const response = await transport(toHttpRequest(request));
-      await machine.markRequestAsSent(request.id, request.type, response);
-      sent += 1;
-    }
-  }
-}
+export const signingKeysRequest = (request: UploadSigningKeysRequest): KeyRequest => ({
+  call: { kind: 'signing-keys-upload', body: request.body },
+});

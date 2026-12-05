@@ -26,6 +26,7 @@ import { PackManager } from '@/widgets/pack-manager';
 import { qrLoginRequestId } from '@/shared/lib/qrLoginPath';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { CallProvider, CallStage } from '@/features/calls';
+import { E2eeRuntime } from '@/features/e2ee';
 import { Button } from '@/shared/ui/button';
 import { DelayedSpinner } from '@/shared/ui/DelayedSpinner';
 import { ChunkErrorBoundary } from '@/shared/ui/ChunkErrorBoundary';
@@ -215,6 +216,7 @@ const MessengerApp = ({ username, onLogout }: MessengerAppProps) => {
         {<RecoveryApprovalPrompt key={`approval:${username}`} />}
         {<SecurityNoticeHandler key={`security:${username}`} />}{isGoApi() && <AccountStatusHost key={`moderation:${username}`} />}
         {<CallProvider key={`calls:${username}`} openChatId={currentChat ? String(currentChat.id) : null} />}
+        {isGoApi() && <E2eeRuntime key={`e2ee:${username}`} />}
         {isGoApi() && <StickerManagerHost linkSlug={stickerLinkSlug(location.pathname)} onLinkClose={() => navigate('/', { replace: true })} />}
         {isGoApi() && <><EmojiManagerHost linkSlug={emojiLinkSlug(location.pathname)} onLinkClose={() => navigate('/', { replace: true })} /><PackManager /></>}
         {qrRequestId && (

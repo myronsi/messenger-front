@@ -29,7 +29,7 @@ export const buildInfoPlugin = (): Plugin => ({
   },
 });
 
-const COMPRESSIBLE = /\.(js|mjs|css|html|json|svg|webmanifest|txt)$/;
+const COMPRESSIBLE = /\.(js|mjs|css|html|json|svg|webmanifest|txt|wasm)$/;
 const MIN_COMPRESS_BYTES = 1024;
 
 export const precompressFiles = (dir: string, fileNames: readonly string[]) => {
@@ -156,7 +156,7 @@ export default defineConfig(({ command, mode }) => {
           importScripts: ['/notification-worker.js'],
           // Only the app shell is precached; API, WebSocket and media requests always go to the network.
           globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
-          globIgnores: ["static/**", "favicon.ico"],
+          globIgnores: ["static/**", "favicon.ico", "**/*.wasm"],
           navigateFallback: "/index.html",
           navigateFallbackDenylist: [/^\/api(\/|$)/, /^\/static\//],
           cleanupOutdatedCaches: true,
