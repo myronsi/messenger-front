@@ -42,6 +42,21 @@ describe('crypto runtime', () => {
     expect(locks.isHeld(lockName)).toBe(false);
   });
 
+  it('starts preparing the engine before the first sync, and names the user of the session', async () => {
+    const order: string[] = [];
+    const prepareEngine = vi.fn(() => { order.push('prepare'); });
+    const { runtime, api, storeKeys } = setup(new FakeKeyServer(), fakeLocks(), { prepareEngine });
+    const sync = api.sync;
+    vi.spyOn(api, 'sync').mockImplementation(async (since) => { order.push('sync'); return sync(since); });
+    const saveUser = vi.spyOn(storeKeys, 'saveUser');
+    runtime.start(sessionId);
+    await until(runtime, 'ready');
+
+    expect(order.slice(0, 2)).toEqual(['prepare', 'sync']);
+    expect(saveUser).toHaveBeenCalledWith(sessionId, userId);
+    await runtime.stop();
+  });
+
   it('syncs again on request and keeps syncing while the server says more messages wait', async () => {
     const { runtime, server, api } = setup();
     const sync = vi.spyOn(api, 'sync');

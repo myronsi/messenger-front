@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { fetchVerifiedWasm, isWasmIntegrityFailure, WasmIntegrityError } from './wasmIntegrity';
+import { fetchVerifiedWasm, initVerifiedWasm, isWasmIntegrityFailure, WasmIntegrityError } from './wasmIntegrity';
 
 const wasm = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x2a, 0x17]);
 const integrity = `sha384-${createHash('sha384').update(wasm).digest('base64')}`;
@@ -42,5 +42,37 @@ describe('fetchVerifiedWasm', () => {
     expect(isWasmIntegrityFailure(offlineFailure)).toBe(false);
     expect(isWasmIntegrityFailure(serverFailure)).toBe(false);
     expect((serverFailure as Error).message).toContain('503');
+  });
+});
+
+describe('initVerifiedWasm', () => {
+  it('hands the checked bytes to the loader as a blob URL and revokes it afterwards', async () => {
+    const urls: string[] = [];
+    const revoke = vi.spyOn(URL, 'revokeObjectURL');
+
+    await initVerifiedWasm(async (url) => { urls.push(url); }, '/assets/crypto.wasm', integrity, serve(wasm));
+
+    expect(urls[0]).toMatch(/^blob:/);
+    expect(revoke).toHaveBeenCalledWith(urls[0]);
+  });
+
+  it('uses a data URL where blob URLs do not exist, as in a service worker', async () => {
+    const createObjectURL = URL.createObjectURL;
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: undefined });
+    try {
+      const urls: string[] = [];
+      await initVerifiedWasm(async (url) => { urls.push(url); }, '/assets/crypto.wasm', integrity, serve(wasm));
+      expect(urls).toEqual([`data:application/wasm;base64,${Buffer.from(wasm).toString('base64')}`]);
+    } finally {
+      Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL });
+    }
+  });
+
+  it('never calls the loader with bytes that fail the check', async () => {
+    const tampered = wasm.slice();
+    tampered[0] ^= 0x01;
+    const init = vi.fn(async () => undefined);
+    await expect(initVerifiedWasm(init, '/assets/crypto.wasm', integrity, serve(tampered))).rejects.toBeInstanceOf(WasmIntegrityError);
+    expect(init).not.toHaveBeenCalled();
   });
 });

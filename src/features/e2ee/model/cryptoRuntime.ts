@@ -141,6 +141,7 @@ export const createCryptoRuntime = (deps: RuntimeDeps) => {
   };
 
   const open = async (current: Session) => {
+    deps.prepareEngine?.();
     const { key, since } = await deps.storeKeys.open(current.sessionId);
     try {
       current.since = since;
@@ -157,6 +158,7 @@ export const createCryptoRuntime = (deps: RuntimeDeps) => {
       current.opened = opened;
       current.openedAt = now();
       current.userId = first.user_id;
+      await deps.storeKeys.saveUser(current.sessionId, first.user_id);
       void opened.crashed?.then(() => restartAfterCrash(current, opened));
       await exclusive(current, async () => {
         await applySync(current, opened.engine, first);

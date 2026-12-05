@@ -24,9 +24,10 @@ export interface OpenedEngine {
 
 export interface RuntimeDeps {
   api: Pick<KeyApi, 'send' | 'sync'>;
-  storeKeys: Pick<StoreKeys, 'open' | 'saveSince' | 'forgetOthers'>;
+  storeKeys: Pick<StoreKeys, 'open' | 'saveSince' | 'saveUser' | 'forgetOthers'>;
   lock: (name: string, task: () => Promise<void>, signal: AbortSignal) => Promise<void>;
   openEngine: (start: EngineStart) => Promise<OpenedEngine>;
+  prepareEngine?: () => void;
   onDeviceLost?: (sessionId: string) => void;
   retryDelays?: readonly number[];
   setTimer?: (run: () => void, ms: number) => unknown;
