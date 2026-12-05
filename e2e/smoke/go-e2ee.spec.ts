@@ -53,7 +53,7 @@ const openMenuAction = async (page: Page, message: Locator, action: 'Reply' | 'E
 const typeAndSend = async (page: Page, text: string) => {
   const input = page.getByTestId('message-input-field');
   await input.fill(text);
-  await expect(input).toHaveValue(text);
+  await expect(input, 'the typed text stays in the composer and is not reset to the old text').toHaveValue(text);
   await input.press('Enter');
 };
 
