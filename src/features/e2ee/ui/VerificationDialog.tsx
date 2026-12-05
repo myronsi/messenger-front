@@ -6,9 +6,19 @@ import { Button } from '@/shared/ui/button';
 import { ModalSurface } from '@/shared/ui/ModalSurface';
 import type { VerificationView } from '../model/verification';
 import type { VerificationFlow } from '../model/verificationFlow';
-import { isFinished, localUserId, useVerifications } from '../model/useVerifications';
+import { isFinished, isQrStep, localUserId, useVerifications } from '../model/useVerifications';
+import { QrVerificationStep } from './QrVerificationStep';
 
 const MISMATCH = 'm.mismatched_sas';
+const QR_MISMATCH = 'm.key_mismatch';
+
+type Texts = ReturnType<typeof useLanguage>['translations']['verification'];
+
+const cancelledText = (t: Texts, view: VerificationView) => {
+  if (view.cancelCode === MISMATCH) return t.mismatch;
+  if (view.cancelCode === QR_MISMATCH) return t.qrMismatch;
+  return view.cancelledByUs && view.cancelCode !== 'm.timeout' ? t.cancelled : t.cancelledOther;
+};
 
 const usePeerName = (view: VerificationView) => {
   const id = localUserId(view.userId);
@@ -39,13 +49,14 @@ const VerificationPanel = ({ view, siblings, flow, onClose }: {
 
   const cancel = () => act(async () => { await Promise.all([view, ...siblings].map((item) => flow.cancel(item.id))); });
   const finished = isFinished(view);
+  const qrStep = isQrStep(view);
   const incoming = !view.weStarted && view.stage === 'requested';
   const title = view.own
     ? view.weStarted ? t.ownTitle : t.incomingOwnTitle
     : fill(view.weStarted ? t.userTitle : t.incomingUserTitle);
 
   const text = view.stage === 'done' ? (view.own ? (view.weStarted ? t.doneOwn : t.doneOtherOwn) : fill(t.doneUser))
-    : view.stage === 'cancelled' ? (view.cancelCode === MISMATCH ? t.mismatch : t.cancelled)
+    : view.stage === 'cancelled' ? cancelledText(t, view)
       : view.stage === 'emoji' ? t.compareHint
         : view.stage === 'confirmed' ? t.waitingConfirm
           : view.stage === 'ready' ? t.starting
@@ -60,7 +71,8 @@ const VerificationPanel = ({ view, siblings, flow, onClose }: {
         <ShieldCheck className="h-5 w-5" />
       </div>
       <h3 className="mb-3 text-lg font-semibold leading-snug tracking-tight">{title}</h3>
-      <p role="status" className="mb-4 text-sm text-muted-foreground">{text}</p>
+      {qrStep ? <QrVerificationStep view={view} flow={flow} busy={busy} act={act} />
+        : <p role="status" className="mb-4 text-sm text-muted-foreground">{text}</p>}
       {view.stage === 'emoji' && view.emoji && <ol data-testid="verification-emoji" className="mb-4 grid grid-cols-4 gap-2 sm:grid-cols-7">
         {view.emoji.map((item, index) => <li key={`${index}-${item.description}`} className="flex flex-col items-center gap-1 text-center">
           <span aria-hidden="true" className="text-3xl leading-none">{item.symbol}</span>
@@ -78,7 +90,7 @@ const VerificationPanel = ({ view, siblings, flow, onClose }: {
           <Button variant="outline" disabled={busy} onClick={() => void cancel()}>{t.noMatch}</Button>
           <Button disabled={busy} onClick={() => void act(() => flow.confirm(view.id))}>{t.match}</Button>
         </>}
-        {!finished && !incoming && view.stage !== 'emoji' && <Button variant="outline" disabled={busy} onClick={() => void cancel()}>{t.cancel}</Button>}
+        {!finished && !incoming && view.stage !== 'emoji' && view.stage !== 'qr-confirm' && <Button variant="outline" disabled={busy} onClick={() => void cancel()}>{t.cancel}</Button>}
       </div>
     </div>
   </ModalSurface>;

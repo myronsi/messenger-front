@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
 import { FakeKeyServer } from '../test/fakeKeyServer';
 import { device, otherSession, userId } from '../test/setupDevice';
-import { protectedDevice, stageOf, useVerificationFlows, WAIT } from '../test/verificationHarness';
+import { ownDevices, protectedDevice, stageOf, useVerificationFlows, WAIT } from '../test/verificationHarness';
 import { readProtection } from './setup';
 import { RecoveryKeyOpensNothing, unlockWithRecoveryKey } from './unlockDevice';
 
@@ -10,12 +10,7 @@ describe('verifying a new device of the same user', () => {
   const flowOf = useVerificationFlows();
 
   it('compares emoji, cross-signs the new device and hands over the secrets', async () => {
-    const server = new FakeKeyServer();
-    const old = await protectedDevice(server);
-    const fresh = await device(server, otherSession, userId);
-    const oldFlow = flowOf(old);
-    const newFlow = flowOf(fresh);
-    const pump = () => [old, fresh].forEach((owner) => owner.runtime.requestSync());
+    const { fresh, oldFlow, newFlow, pump } = await ownDevices(flowOf);
     expect(await readProtection({ runtime: fresh.runtime, api: fresh.api })).toBe('other-device');
 
     const id = await newFlow.verifyThisDevice();
@@ -24,6 +19,8 @@ describe('verifying a new device of the same user', () => {
       expect(oldFlow.current().find((view) => view.id === id)).toMatchObject({ own: true, weStarted: false, stage: 'requested', deviceId: otherSession });
     }, WAIT);
     await oldFlow.accept(id);
+    await vi.waitFor(() => { pump(); expect([stageOf(newFlow, id), stageOf(oldFlow, id)]).toEqual(['ready', 'qr-show']); }, WAIT);
+    await newFlow.useEmoji(id);
     await vi.waitFor(() => {
       pump();
       expect([stageOf(newFlow, id), stageOf(oldFlow, id)]).toEqual(['emoji', 'emoji']);
@@ -47,16 +44,13 @@ describe('verifying a new device of the same user', () => {
   }, 60_000);
 
   it('stops on both devices when the emoji do not match', async () => {
-    const server = new FakeKeyServer();
-    const old = await protectedDevice(server);
-    const fresh = await device(server, otherSession, userId);
-    const oldFlow = flowOf(old);
-    const newFlow = flowOf(fresh);
-    const pump = () => [old, fresh].forEach((owner) => owner.runtime.requestSync());
+    const { fresh, oldFlow, newFlow, pump } = await ownDevices(flowOf);
 
     const id = await newFlow.verifyThisDevice();
     await vi.waitFor(() => { pump(); expect(stageOf(oldFlow, id)).toBe('requested'); }, WAIT);
     await oldFlow.accept(id);
+    await vi.waitFor(() => { pump(); expect(stageOf(oldFlow, id)).toBe('qr-show'); }, WAIT);
+    await oldFlow.useEmoji(id);
     await vi.waitFor(() => { pump(); expect(stageOf(oldFlow, id)).toBe('emoji'); }, WAIT);
     await oldFlow.cancel(id);
 

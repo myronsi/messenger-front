@@ -20,6 +20,10 @@ export interface VerificationFlow {
   approveIdentity(localUserId: string): Promise<void>;
   accept(id: string): Promise<void>;
   confirm(id: string): Promise<void>;
+  useEmoji(id: string): Promise<void>;
+  showQrCode(id: string): Promise<void>;
+  scanQrCode(id: string, bytes: Uint8Array): Promise<void>;
+  answerQrScanned(id: string, matched: boolean): Promise<void>;
   cancel(id: string): Promise<void>;
   start(): () => void;
 }
@@ -120,6 +124,10 @@ export const createVerificationFlow = (runtime: Runtime, api: Api): Verification
     },
     accept: (id) => act(requestsOnly((engine) => engine.acceptVerification(id))),
     confirm: (id) => act(requestsOnly((engine) => engine.confirmEmoji(id))),
+    useEmoji: (id) => act(requestsOnly((engine) => engine.startEmoji(id))),
+    showQrCode: (id) => act(requestsOnly(async (engine) => { await engine.showQrCode(id); return []; })),
+    scanQrCode: (id, bytes) => act(requestsOnly((engine) => engine.scanQrCode(id, bytes))),
+    answerQrScanned: (id, matched) => act(requestsOnly((engine) => engine.answerQrScanned(id, matched))),
     cancel: (id) => act(requestsOnly((engine) => engine.cancelVerification(id))),
     start() {
       const kick = () => { void advance().catch(() => undefined); };

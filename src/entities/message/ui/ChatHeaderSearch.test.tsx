@@ -11,19 +11,26 @@ vi.mock('@/shared/hooks/use-mobile', () => ({ useIsMobile: () => mobile.value })
 const mobile = vi.hoisted(() => ({ value: false }));
 vi.mock('@/shared/contexts/LanguageContext', () => ({
   useLanguage: () => ({ translations: { close: 'Close', olderSearchResult: 'Older match', newerSearchResult: 'Newer match', noSearchResults: 'No results', searchResultsList: 'Results list',
-    channelComments: { search: { posts: 'Posts', comments: 'Comments', scope: 'Search in' } } }, language: 'en' }),
+    channelComments: { search: { posts: 'Posts', comments: 'Comments', scope: 'Search in' } },
+    deviceSearch: { onDevice: 'On this device', encryptedHint: 'Encrypted chat', searchOlder: 'Search older messages', resume: 'Continue',
+      loading: 'Loading… {count} loaded', cancel: 'Cancel', done: 'All here', capped: 'Limit reached', failed: 'Failed' } }, language: 'en' }),
 }));
 const results = [
   { id: '9', sender: 'Bob', content: 'old news', timestamp: '2026-11-10T09:30:00Z', type: 'message' },
   { id: '4', sender: 'Ann', content: 'very old', timestamp: '2026-11-09T08:00:00Z', type: 'message' },
 ];
-const served = { results };
+const served: { results: typeof results; onDevice?: boolean } = { results };
+const older = vi.hoisted(() => ({ state: { status: 'idle', loaded: 0 }, start: vi.fn(), cancel: vi.fn(), refetch: vi.fn() }));
+vi.mock('../api/olderHistory', () => ({
+  useOlderHistory: () => older.state, startOlderHistory: older.start, cancelOlderHistory: older.cancel, loadOlderHistoryState: async () => undefined,
+}));
 const commentHits = [{ id: '70', sender: 'Cat', content: 'old comment', timestamp: 't', type: 'message', thread_root_id: '9', parent_id: '60' }];
 vi.mock('../api/messageApi', () => ({
   useSearchChatMessagesQuery: (args: { chatId: string; query: string }, options: { skip: boolean }) => {
     search(args, options);
     const found = args.query === 'zzz' ? [] : (args as { scope?: string }).scope === 'comments' ? commentHits : served.results;
-    return { currentData: options.skip ? undefined : { results: found }, isFetching: false, error: undefined };
+    const onDevice = served.onDevice || (args as { onDevice?: boolean }).onDevice;
+    return { currentData: options.skip ? undefined : { results: found, on_device: onDevice }, isFetching: false, error: undefined, refetch: older.refetch };
   },
 }));
 
@@ -135,5 +142,41 @@ describe('ChatHeaderSearch', () => {
   it('shows no scope switch outside channels', () => {
     render(<ChatHeaderSearch chatId="31" onClose={vi.fn()} onJumpToMessage={vi.fn()} />);
     expect(screen.queryByTestId('chat-search-scope')).not.toBeInTheDocument();
+  });
+
+  it('searches an encrypted chat only on this device and offers to load older messages', () => {
+    const view = render(<ChatHeaderSearch chatId="31" encrypted onClose={vi.fn()} onJumpToMessage={vi.fn()} />);
+    expect(screen.getByTestId('device-search-note')).toHaveTextContent('On this device');
+    expect(screen.getByTestId('device-search-status')).toHaveTextContent('Encrypted chat');
+    type('old');
+    expect(search).toHaveBeenLastCalledWith({ chatId: '31', query: 'old', onDevice: true }, { skip: false });
+    fireEvent.click(screen.getByTestId('device-search-older'));
+    expect(older.start).toHaveBeenCalledWith('31');
+
+    older.refetch.mockClear();
+    older.state = { status: 'running', loaded: 1200 };
+    view.rerender(<ChatHeaderSearch chatId="31" encrypted onClose={vi.fn()} onJumpToMessage={vi.fn()} />);
+    expect(screen.getByTestId('device-search-status')).toHaveTextContent('Loading… 1,200 loaded');
+    expect(older.refetch).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByTestId('device-search-cancel'));
+    expect(older.cancel).toHaveBeenCalledWith('31');
+
+    older.state = { status: 'done', loaded: 5000 };
+    view.rerender(<ChatHeaderSearch chatId="31" encrypted onClose={vi.fn()} onJumpToMessage={vi.fn()} />);
+    expect(screen.getByTestId('device-search-status')).toHaveTextContent('All here');
+    expect(screen.queryByTestId('device-search-older')).not.toBeInTheDocument();
+    older.state = { status: 'idle', loaded: 0 };
+  });
+
+  it('keeps a plain chat on the server search and notes device results only when they come from the device', () => {
+    render(<ChatHeaderSearch chatId="31" onClose={vi.fn()} onJumpToMessage={vi.fn()} />);
+    type('old');
+    expect(search).toHaveBeenLastCalledWith({ chatId: '31', query: 'old' }, { skip: false });
+    expect(screen.queryByTestId('device-search-bar')).not.toBeInTheDocument();
+    served.onDevice = true;
+    type('olde');
+    expect(screen.getByTestId('device-search-note')).toHaveTextContent('On this device');
+    expect(screen.queryByTestId('device-search-older')).not.toBeInTheDocument();
+    served.onDevice = undefined;
   });
 });

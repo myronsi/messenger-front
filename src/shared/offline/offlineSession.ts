@@ -4,9 +4,10 @@ import { contractData } from '@/shared/api/tasks';
 import { subscribeToAccessToken } from '@/shared/auth/session';
 import type { OfflineBackend } from './backend';
 import { isE2eeEnabled } from '@/shared/lib/e2eeFlag';
+import { envelopeText, onDecryptedText, type Envelope } from '@/shared/lib/encryptedText';
 import { deriveOfflineKeys } from './cipher';
 import { deleteIdbDatabase, openIdbBackend } from './idbBackend';
-import { createOfflineDb, type OfflineDb } from './offlineDb';
+import { createOfflineDb, type OfflineDb, type OfflineMessage } from './offlineDb';
 import { openOfflineKeys } from './offlineKeys';
 import { capBytes, getStorageCap } from './storageCap';
 
@@ -23,6 +24,17 @@ const databaseName = async (scope: string) => {
   return `messenger-offline-${[...new Uint8Array(digest, 0, 12)].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
 };
 
+type StoredMessage = OfflineMessage & { sender_id?: unknown; timestamp?: string };
+
+const cachedText = (chatId: string, message: StoredMessage) => {
+  if (!message.encrypted || message.is_deleted || message.sender_id == null) return null;
+  const state = envelopeText({
+    chatId, senderId: String(message.sender_id), messageId: String(message.id), sentAt: message.timestamp,
+    envelope: message.encrypted as Envelope,
+  });
+  return state.kind === 'text' ? state.text : null;
+};
+
 const fetchKeys = async () => {
   const { key } = contractData(await apiClient.POST('/me/storage-key', {}));
   return deriveOfflineKeys(key);
@@ -32,7 +44,7 @@ const openFor = (scope: string): Opened => {
   const backend = databaseName(scope).then(openIdbBackend);
   const db = backend.then(async (store) => {
     const { keys, fresh, replaced } = await openOfflineKeys(store, isE2eeEnabled() ? 'device' : 'server', fetchKeys);
-    const opened = createOfflineDb(store, keys);
+    const opened = createOfflineDb(store, keys, undefined, cachedText);
     if (replaced) {
       await opened.clearData();
       await opened.clearSealed();
@@ -85,6 +97,10 @@ export const clearOfflineData = async () => {
   await db?.clearSealed();
   if (db && initCursor) await initCursor(db).catch(() => undefined);
 };
+
+onDecryptedText((read, text) => {
+  withOfflineDb((db) => db.indexText(read.chatId, read.messageId, read.envelope.ciphertext, text));
+});
 
 subscribeToAccessToken(() => {
   const scope = sessionScope();

@@ -55,7 +55,13 @@ export const sealJson = (keys: OfflineKeys, value: unknown) => sealBytes(keys, e
 export const openJson = async <T>(keys: OfflineKeys, sealed: Sealed): Promise<T> =>
   JSON.parse(decoder.decode(await openBytes(keys, sealed))) as T;
 
-export const searchToken = async (keys: OfflineKeys, word: string) => {
-  const mac = await crypto.subtle.sign('HMAC', keys.search, encoder.encode(word));
-  return [...new Uint8Array(mac, 0, 12)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+const macHex = async (keys: OfflineKeys, input: string, bytes: number) => {
+  const mac = await crypto.subtle.sign('HMAC', keys.search, encoder.encode(input));
+  return [...new Uint8Array(mac, 0, bytes)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 };
+
+export const searchToken = (keys: OfflineKeys, word: string) => macHex(keys, word, 12);
+
+export const pieceToken = (keys: OfflineKeys, piece: string) => macHex(keys, `g:${piece}`, 8);
+
+export const markerToken = (keys: OfflineKeys, name: string) => macHex(keys, `k:${name}`, 8);

@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VerificationView } from '../model/verification';
 import { VerificationDialog } from './VerificationDialog';
 
-const flow = { accept: vi.fn(), confirm: vi.fn(), cancel: vi.fn() };
+const flow = {
+  accept: vi.fn(), confirm: vi.fn(), cancel: vi.fn(), useEmoji: vi.fn(), showQrCode: vi.fn(), scanQrCode: vi.fn(), answerQrScanned: vi.fn(),
+};
 let views: VerificationView[] = [];
 const listeners = new Set<() => void>();
 const setViews = (next: VerificationView[]) => {
@@ -15,6 +17,13 @@ vi.mock('@/shared/contexts/LanguageContext', async () => {
   const { en: translations } = await import('@/shared/lang/en');
   return { useLanguage: () => ({ language: 'en', translations, setLanguage: () => {} }) };
 });
+vi.mock('@/shared/hooks/useCanScanQr', () => ({ useCanScanQr: () => true }));
+vi.mock('./QrCodeScanner', () => ({
+  QrCodeScanner: ({ onCode, onProblem }: { onCode: (bytes: Uint8ClampedArray) => Promise<boolean>; onProblem: (problem: string) => void }) => <>
+    <button onClick={() => void onCode(new Uint8ClampedArray([7, 7]))}>Fake scan</button>
+    <button onClick={() => onProblem('denied')}>Fake deny</button>
+  </>,
+}));
 vi.mock('@/entities/user', () => ({ useGetUserByIdQuery: () => ({ data: { display_name: 'Ben', username: 'ben' } }) }));
 vi.mock('../model/useVerifications', async (importOriginal) => {
   const { useSyncExternalStore } = await import('react');
@@ -28,7 +37,7 @@ vi.mock('../model/useVerifications', async (importOriginal) => {
 const EMOJI = ['🐶', '🐱', '🦁', '🐎', '🦄', '🐷', '🐘'].map((symbol, index) => ({ symbol, description: `Animal ${index}` }));
 
 const view = (patch: Partial<VerificationView>): VerificationView => ({
-  id: '@u:messenger|flow', userId: '@u:messenger', deviceId: 'c3a6e4d8-2a9d', own: true, weStarted: false, stage: 'requested', emoji: null, cancelCode: null, ...patch,
+  id: '@u:messenger|flow', userId: '@u:messenger', deviceId: 'c3a6e4d8-2a9d', own: true, weStarted: false, stage: 'requested', emoji: null, qrCode: null, canShowQr: true, canScanQr: true, cancelCode: null, cancelledByUs: false, ...patch,
 });
 
 describe('VerificationDialog', () => {
@@ -77,5 +86,56 @@ describe('VerificationDialog', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Waiting for Ben to accept');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(flow.cancel.mock.calls.map(([id]) => id).sort()).toEqual(['@ben:messenger|a', '@ben:messenger|b']));
+  });
+
+  it('shows the code on the trusted device and offers emoji instead', async () => {
+    setViews([view({ stage: 'qr-show', qrCode: '1'.repeat(25) })]);
+    render(<VerificationDialog />);
+    expect(screen.getByRole('img', { name: 'Verification code. Scan it with your new device' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Scan this code with your new device.');
+    fireEvent.click(screen.getByRole('button', { name: 'Use emoji instead' }));
+    await waitFor(() => expect(flow.useEmoji).toHaveBeenCalledWith('@u:messenger|flow'));
+  });
+
+  it('scans on the new device, refuses a foreign code and shows the check mark after a good one', async () => {
+    flow.scanQrCode.mockRejectedValueOnce(new Error('flow mismatch'));
+    setViews([view({ weStarted: true, stage: 'ready' })]);
+    render(<VerificationDialog />);
+    fireEvent.click(screen.getByRole('button', { name: 'Fake scan' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('This code is not from your other device.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fake scan' }));
+    await waitFor(() => expect(flow.scanQrCode).toHaveBeenCalledTimes(2));
+    expect(flow.scanQrCode).toHaveBeenLastCalledWith('@u:messenger|flow', new Uint8Array([7, 7]));
+    act(() => setViews([view({ weStarted: true, stage: 'qr-scanned' })]));
+    expect(screen.getByTestId('verification-check')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Now confirm on your other device.');
+  });
+
+  it('asks about the check mark and answers yes or no', async () => {
+    setViews([view({ stage: 'qr-confirm' })]);
+    render(<VerificationDialog />);
+    expect(screen.getByRole('status')).toHaveTextContent('Did the other device show a check mark?');
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'No' }));
+    await waitFor(() => expect(flow.answerQrScanned).toHaveBeenCalledWith('@u:messenger|flow', false));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
+    await waitFor(() => expect(flow.answerQrScanned).toHaveBeenLastCalledWith('@u:messenger|flow', true));
+
+    act(() => setViews([view({ stage: 'cancelled', cancelCode: 'm.key_mismatch', cancelledByUs: true })]));
+    expect(screen.getByRole('status')).toHaveTextContent('Verification stopped. Nothing was shared.');
+  });
+
+  it('offers to show a code when the camera is denied, and says when the other device cancelled', async () => {
+    setViews([view({ weStarted: true, stage: 'ready' })]);
+    render(<VerificationDialog />);
+    fireEvent.click(screen.getByRole('button', { name: 'Fake deny' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Camera access was denied.');
+    fireEvent.click(screen.getByRole('button', { name: 'Show a code instead' }));
+    await waitFor(() => expect(flow.showQrCode).toHaveBeenCalledWith('@u:messenger|flow'));
+    expect(screen.getByRole('button', { name: 'Use emoji instead' })).toBeInTheDocument();
+
+    act(() => setViews([view({ weStarted: true, stage: 'cancelled', cancelCode: 'm.user' })]));
+    expect(screen.getByRole('status')).toHaveTextContent('Cancelled on the other device.');
   });
 });
