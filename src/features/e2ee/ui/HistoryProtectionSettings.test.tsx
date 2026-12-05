@@ -127,6 +127,7 @@ describe('HistoryProtectionSettings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Turn on' })).toBeDisabled());
+    await waitFor(() => expect(replaceKey).toHaveBeenCalled());
     await act(async () => { finish(); });
     expect(await screen.findByText('History protection is on.')).toBeInTheDocument();
     expect(replaceKey).toHaveBeenCalledTimes(1);
