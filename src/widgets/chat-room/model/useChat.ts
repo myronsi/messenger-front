@@ -14,6 +14,7 @@ import {
 } from '@/features/chat-core';
 import type { ComposerDraftHandle } from '@/features/message-composer';
 import { useShortcodeEncoder } from '@/entities/emoji';
+import { useDirectEncryption } from './useDirectEncryption';
 
 const renderMessageContent = (message: Message) => (
   message.type === 'message' && typeof message.content === 'string' ? unescapeCurlyBraces(message.content) : undefined
@@ -65,6 +66,7 @@ export const useChat = (
     currentUserIdRef, onBackRef, translationsRef, setModal,
   });
 
+  const { encrypted, encryptPayload } = useDirectEncryption(chatId, username);
   const {
     markMessageFailed,
     markLatestPendingMessageFailed,
@@ -81,7 +83,7 @@ export const useChat = (
     resendPending,
   } = useMessageSender({
     chatId, username, currentUserId, currentUserIdRef, translations, translationsRef, transport,
-    setMessages, getMessageInput, setMessageInput, editingMessage, setEditingMessage, replyTo, setReplyTo,
+    setMessages, getMessageInput, setMessageInput, editingMessage, setEditingMessage, replyTo, setReplyTo, encryptPayload,
   });
 
   useUnsentMessageStorage({ chatId, messages, setMessages, resend: resendPending, notConfirmed: translations.messageDeliveryNotConfirmed });
@@ -164,5 +166,6 @@ export const useChat = (
     getMessageTime,
     renderMessageContent,
     wsRef,
+    encrypted,
   };
 };

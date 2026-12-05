@@ -93,7 +93,7 @@ export interface ChatLastMessage extends RichFields {
   delivery_error?: string | null;
   forwarded_from?: ForwardedFrom | null;
   system_event?: SystemEventInfo;
-  sticker?: MessageSticker;
+  sticker?: MessageSticker; encrypted?: components['schemas']['E2EEEnvelope']; chat_id?: EntityId;
 }
 
 export interface UserMessageMeta {
@@ -148,7 +148,7 @@ export interface Message extends RichFields, CommentFields {
   reactions?: ReactionInfo[]; reaction_counts?: components['schemas']['ReactionCount'][] | null; view_count?: number | null;
   read_by: ReadReceiptInfo[];
   mentions?: EntityId[];
-  mentions_all?: boolean;
+  mentions_all?: boolean; encrypted?: components['schemas']['E2EEEnvelope']; chat_id?: EntityId;
   import?: MessageImportInfo | null; signature?: string | null; posted_as_channel?: boolean;
 }
 

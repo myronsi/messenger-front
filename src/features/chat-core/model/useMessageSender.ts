@@ -17,6 +17,7 @@ import { createOptimisticMessage } from './optimisticMessage';
 import { createUploadQueue } from './uploadQueue';
 import { createStickerSender, richNotSentText } from './stickerSender';
 import type { ChatTransport, OutgoingPayload, SetMessages } from './types';
+import { withEncryption, type EncryptPayload } from './encryptedSend';
 
 const BASE_URL = getApiBaseUrl();
 const SOCKET_CONNECT_WAIT_ATTEMPTS = 30;
@@ -37,12 +38,12 @@ interface MessageSenderOptions {
   setEditingMessage: (message: Message | null) => void;
   replyTo: Message | null;
   setReplyTo: (message: Message | null) => void;
+  encryptPayload?: EncryptPayload;
 }
 
-// Sending, optimistic rendering, delivery failures and uploads shared by one-to-one and group chats.
 export const useMessageSender = ({
   chatId, username, currentUserId, currentUserIdRef, translations, translationsRef, transport, setMessages,
-  getMessageInput, setMessageInput, editingMessage, setEditingMessage, replyTo, setReplyTo,
+  getMessageInput, setMessageInput, editingMessage, setEditingMessage, replyTo, setReplyTo, encryptPayload,
 }: MessageSenderOptions) => {
   const { wsRef, messageQueueRef, pendingMessageIdsRef, requestReconnect } = transport;
 
@@ -143,8 +144,7 @@ export const useMessageSender = ({
     }
   };
 
-  // Sends now when the socket is open, otherwise queues the payload for the next successful connection.
-  const sendOrQueue = (payload: OutgoingPayload) => {
+  const deliver = (payload: OutgoingPayload) => {
     const enqueue = () => { messageQueueRef.current.push(payload); };
     const sendNow = () => {
       try {
@@ -177,6 +177,7 @@ export const useMessageSender = ({
     }
   };
 
+  const sendOrQueue = withEncryption(deliver, encryptPayload, (id) => markMessageFailed(id, translationsRef.current.messageNotEncrypted));
   const handleSendMessage = () => {
     const contentToSend = getMessageInput().trim();
     if (editingMessage && editableText(editingMessage).trim() === contentToSend) {
@@ -283,8 +284,7 @@ export const useMessageSender = ({
   };
 
   return {
-    resendUnconfirmed,
-    resendPending,
+    resendUnconfirmed, resendPending,
     markMessageFailed,
     markLatestPendingMessageFailed,
     createOptimisticUploadMessage,

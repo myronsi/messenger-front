@@ -2,6 +2,7 @@ import { BackupDecryptionKey, DeviceLists, UserId } from '@matrix-org/matrix-sdk
 import type { OlmMachine } from '@matrix-org/matrix-sdk-crypto-wasm';
 import { canonicalJson } from './canonicalJson';
 import { signingKeysRequest, toKeyRequest, type KeyRequest, type OutgoingKeyRequest } from './keyRequests';
+import { createRoomCrypto, type RoomCrypto } from './roomCrypto';
 import type { E2eeSync } from './syncTypes';
 
 export interface CrossSigningSeeds {
@@ -31,7 +32,7 @@ export interface EngineStatus {
   backupVersion: string | null;
 }
 
-export interface CryptoEngine {
+export interface CryptoEngine extends RoomCrypto {
   identity(): Promise<{ curve25519: string; ed25519: string }>;
   outgoing(): Promise<KeyRequest[]>;
   markSent(id: string, type: number, response: string): Promise<void>;
@@ -82,13 +83,15 @@ export const createCryptoEngine = (machine: OlmMachine): CryptoEngine => {
     return exportCrossSigning();
   };
   return {
+    ...createRoomCrypto(machine),
     async identity() {
       const keys = machine.identityKeys;
       return { curve25519: keys.curve25519.toBase64(), ed25519: keys.ed25519.toBase64() };
     },
     async outgoing() {
       const requests = (await machine.outgoingRequests()) as OutgoingKeyRequest[];
-      return requests.map(toKeyRequest).filter(known);
+      const backup = await machine.isBackupEnabled() ? await machine.backupRoomKeys() : undefined;
+      return [...requests, ...(backup ? [backup] : [])].map(toKeyRequest).filter(known);
     },
     async markSent(id, type, response) {
       await machine.markRequestAsSent(id, type, response);

@@ -1,4 +1,5 @@
 export { default as E2eeRuntime } from './ui/E2eeRuntime';
-export { isE2eeEnabled } from './model/flag';
+export { isE2eeEnabled } from '@/shared/lib/e2eeFlag';
 export { HistoryProtectionSettings } from './ui/HistoryProtectionSettings';
 export { clearSetupMarker } from './model/setupMarker';
+export { useChatEncryption } from './model/useChatEncryption';

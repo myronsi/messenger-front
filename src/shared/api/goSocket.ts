@@ -10,15 +10,20 @@ interface OutgoingEvent {
   type: string;
   client_temp_id?: EntityId; message_id?: EntityId; reply_to?: EntityId | null;
   content?: string; reaction?: string; emoji?: string;
+  encrypted?: unknown; mentions?: EntityId[];
 }
+const textBody = (raw: OutgoingEvent) => (raw.encrypted
+  ? { encrypted: raw.encrypted, ...(raw.mentions?.length ? { mentions: raw.mentions.map(String) } : {}) }
+  : { content: raw.content });
+
 export const goClientEvent = (raw: OutgoingEvent, chatId: EntityId): ClientEvent => {
   const generatedId = raw.type === 'message' ? crypto.randomUUID() : `op:${crypto.randomUUID()}`;
   const envelope = { type: raw.type, chat_id: String(chatId), client_temp_id: String(raw.client_temp_id ?? generatedId) };
   const messageId = raw.message_id === undefined ? undefined : String(raw.message_id);
   let data: Record<string, unknown>;
   switch (raw.type) {
-    case 'message': data = { type: 'text', content: raw.content, reply_to: raw.reply_to ? String(raw.reply_to) : null }; break;
-    case 'edit': data = { message_id: messageId, content: raw.content }; break;
+    case 'message': data = { type: 'text', ...textBody(raw), reply_to: raw.reply_to ? String(raw.reply_to) : null }; break;
+    case 'edit': data = { message_id: messageId, ...textBody(raw) }; break;
     case 'delete': data = { message_id: messageId, scope: 'everyone' }; break;
     case 'reaction_add': case 'reaction_remove': data = { message_id: messageId, emoji: raw.reaction || raw.emoji }; break;
     case 'resend': data = { message_id: messageId }; break;
@@ -56,7 +61,10 @@ export const goServerEvent = (event: ServerEvent, chatId: EntityId): unknown => 
         data: { message_id: message.id, chat_id: event.chat_id, reply_to: message.reply_to,
           client_temp_id: message.client_temp_id, ...(typeof message.content === 'string' ? { content: message.content } : message.content) } };
     }
-    case 'edit': return { type: 'edit', message_id: event.data.message.id, new_content: event.data.message.content, timestamp: event.data.message.edited_at };
+    case 'edit': return {
+      type: 'edit', message_id: event.data.message.id, new_content: event.data.message.content,
+      encrypted: messageModel(event.data.message).encrypted, timestamp: event.data.message.edited_at,
+    };
     case 'delete': {
       const data: { message_id: string; removed_by_moderation?: boolean; moderation_reason?: { code: string; text: string } } = event.data;
       return data.removed_by_moderation

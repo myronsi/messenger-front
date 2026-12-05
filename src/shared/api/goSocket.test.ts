@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ServerEvent } from '@myronsi/messenger-api';
-import { goServerEvent } from './goSocket';
+import { goClientEvent, goServerEvent } from './goSocket';
 
 const error = (clientTempId?: string) => ({
   type: 'error', event_id: '1', chat_id: '5', data: { code: 'validation_failed', message: 'data does not match the typing event' },
@@ -52,5 +52,17 @@ describe('goServerEvent post stats', () => {
     const event = { type: 'post_stats', event_id: '1', chat_id: '5', data: { items } } as ServerEvent;
     expect(goServerEvent(event, '5')).toEqual({ type: 'post_stats', items });
     expect(goServerEvent(event, '6')).toBeNull();
+  });
+});
+
+describe('goClientEvent encrypted text', () => {
+  const envelope = { algorithm: 'm.megolm.v1.aes-sha2', ciphertext: 'c', session_id: 's', sender_key: 'k', device_id: 'd' };
+
+  it('sends the envelope and mentions instead of content', () => {
+    expect(goClientEvent({ type: 'message', client_temp_id: -1, reply_to: 7, encrypted: envelope, mentions: [42] }, 'chat-1')).toEqual({
+      type: 'message', chat_id: 'chat-1', client_temp_id: '-1', data: { type: 'text', encrypted: envelope, mentions: ['42'], reply_to: '7' },
+    });
+    expect(goClientEvent({ type: 'edit', message_id: 9, encrypted: envelope }, 'chat-1')).toMatchObject({ data: { message_id: '9', encrypted: envelope } });
+    expect(JSON.stringify(goClientEvent({ type: 'edit', message_id: 9, encrypted: envelope }, 'chat-1'))).not.toContain('content');
   });
 });

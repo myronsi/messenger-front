@@ -3,12 +3,13 @@ import { sessionScope } from '@/shared/api/indexedStore';
 import { contractData } from '@/shared/api/tasks';
 import { subscribeToAccessToken } from '@/shared/auth/session';
 import type { OfflineBackend } from './backend';
-import { deriveOfflineKeys, type OfflineKeys } from './cipher';
+import { isE2eeEnabled } from '@/shared/lib/e2eeFlag';
+import { deriveOfflineKeys } from './cipher';
 import { deleteIdbDatabase, openIdbBackend } from './idbBackend';
 import { createOfflineDb, type OfflineDb } from './offlineDb';
+import { openOfflineKeys } from './offlineKeys';
 import { capBytes, getStorageCap } from './storageCap';
 
-const KEYS = 'keys';
 const ENFORCE_DELAY_MS = 5000;
 
 type Opened = { scope: string; backend: Promise<OfflineBackend>; db: Promise<OfflineDb | null> };
@@ -30,13 +31,12 @@ const fetchKeys = async () => {
 const openFor = (scope: string): Opened => {
   const backend = databaseName(scope).then(openIdbBackend);
   const db = backend.then(async (store) => {
-    let keys = await store.getMeta<OfflineKeys>(KEYS);
-    const fresh = !keys;
-    if (!keys) {
-      keys = await fetchKeys();
-      await store.setMeta(KEYS, keys);
-    }
+    const { keys, fresh, replaced } = await openOfflineKeys(store, isE2eeEnabled() ? 'device' : 'server', fetchKeys);
     const opened = createOfflineDb(store, keys);
+    if (replaced) {
+      await opened.clearData();
+      await opened.clearSealed();
+    }
     if (fresh && initCursor) await initCursor(opened).catch(() => undefined);
     void navigator.storage?.persist?.().catch(() => false);
     return opened;

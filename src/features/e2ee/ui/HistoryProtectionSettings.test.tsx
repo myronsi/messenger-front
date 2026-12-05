@@ -19,7 +19,7 @@ vi.mock('@/shared/contexts/LanguageContext', async () => {
   const { en: translations } = await import('@/shared/lang/en');
   return { useLanguage: () => ({ language: 'en', translations, setLanguage: () => {} }) };
 });
-vi.mock('../model/flag', () => ({ isE2eeEnabled: () => true }));
+vi.mock('@/shared/lib/e2eeFlag', () => ({ isE2eeEnabled: () => true }));
 vi.mock('../model/runtimeLoader', () => ({
   loadE2eeSession: async () => ({ runtime: { subscribe: () => () => undefined, getState: () => runtimeState, sessionKey: () => sessionKey } }),
 }));

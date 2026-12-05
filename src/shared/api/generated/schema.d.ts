@@ -2026,6 +2026,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/chats/{chat_id}/encryption": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch a direct chat to end-to-end encryption
+         * @description Either member may switch a direct chat once both members are ready: both uploaded cross-signing keys and
+         *     both have a key backup version. The switch is one-way. It sets `encrypted_since`, writes a system line
+         *     `encryption_enabled` and sends `chat_list_update` to both members. From then on the chat takes only
+         *     encrypted text (`SendMessageRequest.encrypted`); other sends answer `409 chat_encrypted`. Switching a chat
+         *     that is already encrypted answers `200` with the chat unchanged. Answers `501` while the server has no
+         *     `E2EE_SERVER_NAME`.
+         */
+        post: operations["encryptChat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/chats/{chat_id}/messages": {
         parameters: {
             query?: never;
@@ -4916,8 +4948,10 @@ export interface paths {
          *     approval signs the device in exactly like a successful `POST /auth/login`: it sets the refresh cookie and
          *     returns `status: approved` with the token fields. Later polls, unknown requests, a wrong `poll_token` and
          *     expired requests all answer `expired`. Like a login, the approved poll can answer `409`
-         *     `session_limit_reached`; stop polling then and resolve it. It does so once per request; later polls answer
-         *     `expired`. Its `expires_in` never runs past the QR request's own expiry.
+         *     `session_limit_reached`; stop polling then and resolve it. Later polls with the same `poll_token` repeat that
+         *     `409` with the same `pending_login` and the remaining `expires_in`, so a device that missed it can poll again;
+         *     once the `pending_login` is used or gone they answer `expired`. Its `expires_in` never runs past the QR
+         *     request's own expiry.
          */
         post: operations["pollQrLogin"];
         delete?: never;
@@ -5609,7 +5643,9 @@ export interface paths {
          * @description Matrix `POST /keys/upload` shape (see `docs/e2ee-keys.md`). The crypto device is the caller's session: `device_id`
          *     is the session ID and `user_id` is `@<user id>:<server name>`. `device_keys` must be signed by the device's own
          *     ed25519 key and cannot change once stored. One-time and fallback keys use the algorithm `signed_curve25519`
-         *     only. Stores at most 100 one-time keys and one fallback key per device.
+         *     only. Stores at most 100 one-time keys and one fallback key per device. One-time keys over that cap are ignored,
+         *     not refused: the device and fallback keys of the same request are still stored, and the answer is `200` with
+         *     the real `one_time_key_counts`. An ignored key is never handed out by `keys/claim`.
          */
         post: operations["uploadE2EEKeys"];
         delete?: never;
@@ -6182,7 +6218,7 @@ export interface components {
          *     codes must be treated like `internal_error`.
          * @enum {string}
          */
-        ErrorCode: "invalid_request" | "validation_failed" | "unauthenticated" | "invalid_credentials" | "two_factor_required" | "invalid_two_factor_code" | "token_expired" | "forbidden" | "not_found" | "conflict" | "already_exists" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "client_outdated" | "device_proof_stale" | "invalid_client_version" | "blocked_by_user" | "approval_required" | "user_verification_required" | "session_too_new" | "calls_unavailable" | "calls_not_allowed" | "call_identity_required" | "call_full" | "call_ended" | "already_in_call" | "stale_epoch" | "limit_reached" | "reauth_required" | "session_limit_reached" | "account_restricted" | "poll_closed" | "quiz_answered" | "internal_error";
+        ErrorCode: "invalid_request" | "validation_failed" | "unauthenticated" | "invalid_credentials" | "two_factor_required" | "invalid_two_factor_code" | "token_expired" | "forbidden" | "not_found" | "conflict" | "already_exists" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "client_outdated" | "device_proof_stale" | "invalid_client_version" | "blocked_by_user" | "approval_required" | "user_verification_required" | "session_too_new" | "calls_unavailable" | "calls_not_allowed" | "call_identity_required" | "call_full" | "call_ended" | "already_in_call" | "stale_epoch" | "limit_reached" | "reauth_required" | "chat_encrypted" | "chat_not_encrypted" | "e2ee_not_ready" | "session_limit_reached" | "account_restricted" | "poll_closed" | "quiz_answered" | "internal_error";
         /** @description RFC 9457 problem details. `426 Upgrade Required` (`client_outdated`) uses the same format. */
         Problem: {
             /**
@@ -7264,6 +7300,25 @@ export interface components {
             sender_name: string;
         };
         /**
+         * @description In a chat with end-to-end encryption (`Chat.encrypted_since` set) a text message is sent as this envelope
+         *     instead of `content`: a Megolm event of the Matrix room `!<chat id>:<E2EE_SERVER_NAME>`. The server stores
+         *     and delivers it without reading it.
+         */
+        E2EEEnvelope: {
+            /** @enum {string} */
+            algorithm: "m.megolm.v1.aes-sha2";
+            /** @description Unpadded base64 */
+            ciphertext: string;
+            session_id: string;
+            /** @description The sending device's Curve25519 key */
+            sender_key: string;
+            /**
+             * Format: uuid
+             * @description The sending device, which is the sender's session. Must be the session that sends.
+             */
+            device_id: string;
+        };
+        /**
          * @description What a reply shows of the message it answers, so a client can draw the quote without loading that
          *     message. Set on messages of history pages and `message` events when the recipient can see the answered
          *     message; absent when it is gone or hidden for them, and on chat-list previews and search results.
@@ -7276,6 +7331,8 @@ export interface components {
             content: string | null;
             attachment: components["schemas"]["Attachment"] | null;
             is_deleted: boolean;
+            /** @description The envelope of an encrypted message, which the client decrypts for the quote; absent otherwise. */
+            encrypted?: components["schemas"]["E2EEEnvelope"];
             /** @description `true` when moderation removed the answered message. Absent otherwise. */
             removed_by_moderation?: boolean;
         };
@@ -7322,9 +7379,14 @@ export interface components {
             sender: components["schemas"]["User"] | null;
             /**
              * @description Text, the caption of a file, the emoji of a sticker, or the plain-text summary of a poll, contact or
-             *     location (see `MessageType`); `null` when deleted.
+             *     location (see `MessageType`); `null` when deleted and for encrypted messages.
              */
             content: string | null;
+            /**
+             * @description The envelope of an encrypted message (a `text` message in a chat with `encrypted_since`); absent for
+             *     other messages and when deleted. Chat-list previews and events carry it too: the client decrypts.
+             */
+            encrypted?: components["schemas"]["E2EEEnvelope"];
             attachment: components["schemas"]["Attachment"] | null;
             reply_to: components["schemas"]["Id"] | null;
             reply_preview?: components["schemas"]["ReplyPreview"];
@@ -7504,7 +7566,7 @@ export interface components {
             height: number | null;
         };
         /** @enum {string} */
-        SystemEventKind: "group_created" | "member_added" | "member_joined" | "member_removed" | "member_left" | "call" | "message_pinned" | "message_unpinned" | "history_imported" | "history_import_ended" | "imported_note" | "group_renamed" | "group_avatar_changed" | "owner_transferred" | "chat_wallpaper_set";
+        SystemEventKind: "group_created" | "member_added" | "member_joined" | "member_removed" | "member_left" | "call" | "message_pinned" | "message_unpinned" | "history_imported" | "history_import_ended" | "imported_note" | "group_renamed" | "group_avatar_changed" | "owner_transferred" | "chat_wallpaper_set" | "encryption_enabled";
         /**
          * @description What a `system` message records; set on system messages only, whose `content` is then `null`. The names
          *     are the display names at the time of the event. `target` fields are set for `member_added`,
@@ -7587,6 +7649,19 @@ export interface components {
         };
         SendMessageRequest: {
             client_temp_id: components["schemas"]["ClientTempId"];
+            /**
+             * @description The only way to send to an encrypted chat, and refused (`409 chat_not_encrypted`) in other chats. Only
+             *     with `type: text` and without `content`, attachments, sticker, drawings, poll, contact or location;
+             *     `reply_to` works as usual. In an encrypted chat a request without it answers `409 chat_encrypted`.
+             */
+            encrypted?: components["schemas"]["E2EEEnvelope"];
+            /**
+             * @description With `encrypted` only: the user ids the text mentions, which the server cannot read. Each must be a
+             *     member of the chat.
+             */
+            mentions?: components["schemas"]["Id"][];
+            /** @description With `encrypted` only, in groups only, and only for owners and admins, as `@all` in text. */
+            mentions_all?: boolean;
             /** @enum {string} */
             type: "text" | "file" | "voice" | "sticker" | "poll" | "contact" | "location";
             content?: string | null;
@@ -7625,9 +7700,19 @@ export interface components {
              */
             drawings?: components["schemas"]["AttachmentDrawing"][];
         } & (unknown & unknown & unknown);
+        /** @description Either `content` or, for an encrypted message, `encrypted`. */
         EditMessageRequest: {
             /** @description New text, or the new caption of a file. Empty removes a file's caption; a text message rejects it. */
-            content: string;
+            content?: string;
+            /**
+             * @description The new envelope of your own encrypted message. It replaces the stored envelope, as `content` replaces
+             *     text. Plain `content` for a message in an encrypted chat answers `409 chat_encrypted`.
+             */
+            encrypted?: components["schemas"]["E2EEEnvelope"];
+            /** @description With `encrypted` only; replaces the message's mentions. */
+            mentions?: components["schemas"]["Id"][];
+            /** @description With `encrypted` only. */
+            mentions_all?: boolean;
         };
         ForwardMessageRequest: {
             chat_ids: components["schemas"]["Id"][];
@@ -7675,6 +7760,12 @@ export interface components {
         Chat: {
             id: components["schemas"]["Id"];
             type: components["schemas"]["ChatType"];
+            /**
+             * Format: date-time
+             * @description When the chat switched to end-to-end encryption (`POST /chats/{chat_id}/encryption`); `null` or absent
+             *     for a chat without it. Messages after this time are envelopes.
+             */
+            encrypted_since?: string | null;
             /** @description Display name of the peer or the group */
             name: string;
             avatar_url: string | null;
@@ -11797,6 +11888,58 @@ export interface operations {
             426: components["responses"]["ClientOutdated"];
         };
     };
+    encryptChat: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The chat, now encrypted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Chat"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /**
+             * @description `e2ee_not_ready` when a member has not finished setup; `conflict` for a group or channel, which cannot
+             *     be switched in this version.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["ClientOutdated"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description The server has no `E2EE_SERVER_NAME` */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     listMessages: {
         parameters: {
             query?: {
@@ -11880,6 +12023,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
             426: components["responses"]["ClientOutdated"];
             429: components["responses"]["TooManyRequests"];
@@ -12167,6 +12311,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
             426: components["responses"]["ClientOutdated"];
         };
@@ -12206,6 +12351,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
             426: components["responses"]["ClientOutdated"];
             429: components["responses"]["TooManyRequests"];
@@ -12803,6 +12949,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
             426: components["responses"]["ClientOutdated"];
             429: components["responses"]["TooManyRequests"];

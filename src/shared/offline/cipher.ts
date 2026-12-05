@@ -22,13 +22,24 @@ const derive = (base: CryptoKey, info: string, algorithm: HmacImportParams | Aes
     base, algorithm, false, usages,
   );
 
-export const deriveOfflineKeys = async (serverKey: string): Promise<OfflineKeys> => {
-  const base = await crypto.subtle.importKey('raw', base64UrlBytes(serverKey), 'HKDF', false, ['deriveKey']);
+const deriveFromBytes = async (raw: Uint8Array<ArrayBuffer>): Promise<OfflineKeys> => {
+  const base = await crypto.subtle.importKey('raw', raw, 'HKDF', false, ['deriveKey']);
   const [data, search] = await Promise.all([
     derive(base, 'messenger-offline-data', { name: 'AES-GCM', length: 256 }, ['encrypt', 'decrypt']),
     derive(base, 'messenger-offline-search', { name: 'HMAC', hash: 'SHA-256', length: 256 }, ['sign']),
   ]);
   return { data, search };
+};
+
+export const deriveOfflineKeys = (serverKey: string) => deriveFromBytes(base64UrlBytes(serverKey));
+
+export const createDeviceOfflineKeys = async () => {
+  const raw = crypto.getRandomValues(new Uint8Array(32));
+  try {
+    return await deriveFromBytes(raw);
+  } finally {
+    raw.fill(0);
+  }
 };
 
 export const sealBytes = async (keys: OfflineKeys, bytes: BufferSource): Promise<Sealed> => {

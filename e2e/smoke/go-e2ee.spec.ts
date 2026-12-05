@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import {
-  closeProfile, confirmRecoveryReceipt, createEnglishContext, createSmokeUser, openPreviewChat, openProfile, openSecuritySetting, pageAccessToken,
-  registerUser, sendMessage, waitForLoginPage, waitForMessenger, type SmokeUser,
+  acceptChatRequestIfPresent, closeProfile, confirmRecoveryReceipt, createEnglishContext, createSmokeUser, openChatFromList, openPreviewChat, openProfile,
+  openSecuritySetting, pageAccessToken, registerUser, sendMessage, waitForLoginPage, waitForMessenger, type SmokeUser,
 } from './helpers';
 
 const serverName = process.env.E2E_E2EE_SERVER_NAME ?? 'messenger-dev';
@@ -93,6 +93,52 @@ test.describe('E2EE milestone 1 on a backend with E2EE on', () => {
         expect(seen.user_signing_keys[ownerId]).toBeUndefined();
         expect(own.user_signing_keys[ownerId]).toBeDefined();
       }
+    } finally {
+      await anna.context.close();
+      await ben.context.close();
+    }
+  });
+
+  test('a direct chat switches to encryption, and both users read, edit and reload its text', async ({ browser }) => {
+    test.setTimeout(180_000);
+    const anna = await signedUp(browser, 'e2ee_anna');
+    const ben = await signedUp(browser, 'e2ee_ben');
+    try {
+      await turnOnHistoryProtection(anna.page, anna.user);
+      await turnOnHistoryProtection(ben.page, ben.user);
+      await openPreviewChat(anna.page, ben.user.username);
+      await sendMessage(anna.page, 'hello before the switch');
+      await expect(anna.page.getByTestId('system-message').filter({ hasText: 'Messages below are end-to-end encrypted' })).toBeVisible({ timeout: 30_000 });
+
+      const secret = `secret ${Date.now().toString(36)}`;
+      await sendMessage(anna.page, secret);
+      if (!await acceptChatRequestIfPresent(ben.page, anna.user.username)) await openChatFromList(ben.page, anna.user.username);
+      await expect(ben.page.locator('[data-message-id]').filter({ hasText: secret })).toBeVisible({ timeout: 30_000 });
+
+      const chats = await callApi<{ items: { id: string; encrypted_since?: string | null }[] }>(ben.page, '/chats');
+      const chat = chats.items.find((item) => item.encrypted_since);
+      expect(chat).toBeDefined();
+      const history = await callApi<{ items: { content: string | null; encrypted?: { ciphertext: string } }[] }>(ben.page, `/chats/${chat!.id}/messages`);
+      expect(JSON.stringify(history)).not.toContain(secret);
+      expect(history.items.some((item) => item.encrypted?.ciphertext && item.content === null)).toBe(true);
+
+      await sendMessage(ben.page, `${secret} back`);
+      await expect(anna.page.locator('[data-message-id]').filter({ hasText: `${secret} back` })).toBeVisible({ timeout: 30_000 });
+      await ben.page.reload();
+      await waitForMessenger(ben.page);
+      await openChatFromList(ben.page, anna.user.username);
+      await expect(ben.page.locator('[data-message-id]').filter({ hasText: secret }).first()).toBeVisible({ timeout: 30_000 });
+
+      const own = anna.page.locator('[data-message-id]').filter({ hasText: secret }).first();
+      await own.click({ button: 'right' });
+      await anna.page.getByRole('button', { name: 'Edit', exact: true }).click();
+      await anna.page.getByTestId('message-input-field').fill(`${secret} edited`);
+      await anna.page.getByTestId('message-input-field').press('Enter');
+      await expect(ben.page.locator('[data-message-id]').filter({ hasText: `${secret} edited` })).toBeVisible({ timeout: 30_000 });
+
+      await anna.page.locator('[data-message-id]').filter({ hasText: 'hello before the switch' }).click({ button: 'right' });
+      await expect(anna.page.getByRole('button', { name: 'Reply', exact: true })).toBeVisible();
+      await expect(anna.page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
     } finally {
       await anna.context.close();
       await ben.context.close();

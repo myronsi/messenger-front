@@ -59,4 +59,12 @@ export const chat = {
   attachDisabledWhileEditing: "Während du eine Nachricht bearbeitest, können keine Dateien angehängt werden",
   voiceVideoBlocked: "Diese Person nimmt von dir keine Sprachnachrichten oder Videos an",
   dropFileToAttach: "Datei hier ablegen, um sie anzuhängen",
+  messageNotEncrypted: "Die Nachricht konnte nicht verschlüsselt werden. Versuch es erneut.",
+  messageEncryptionChanged: "Die Verschlüsselung dieses Chats hat sich beim Senden geändert. Versuch es erneut.",
+  encryptionEnabled: "Nachrichten ab hier sind Ende-zu-Ende-verschlüsselt",
+  encryptedMessage: "Verschlüsselte Nachricht",
+  encryptedWaiting: "Warte auf den Schlüssel für diese Nachricht",
+  encryptedUnverified: "Von einem Gerät gesendet, das sein Besitzer nicht bestätigt hat",
+  encryptedFailed: "Diese Nachricht kann nicht entschlüsselt werden",
+  encryptedUnconfirmed: "Der Absender kann auf diesem Gerät nicht bestätigt werden",
 };

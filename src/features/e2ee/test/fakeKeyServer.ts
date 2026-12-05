@@ -32,6 +32,7 @@ export class FakeKeyServer {
   private readonly inbox = new Map<string, ToDeviceEvent[]>();
   private readonly changes: string[] = [];
   private readonly confirmed = new Map<string, number>();
+  private readonly backedUp = new Map<string, Map<string, Json>>();
   private nextVersion = 1;
 
   senderFor(userId: string, deviceId: string): KeySender {
@@ -97,6 +98,26 @@ export class FakeKeyServer {
     return version;
   }
 
+  backupKeys(userId: string, version: string) {
+    const rooms: Record<string, { sessions: Record<string, Json> }> = {};
+    for (const [id, data] of this.backedUp.get(`${userId}|${version}`) ?? []) {
+      const [roomId, sessionId] = id.split('|');
+      rooms[roomId] = rooms[roomId] ?? { sessions: {} };
+      rooms[roomId].sessions[sessionId] = data;
+    }
+    return { rooms };
+  }
+
+  private storeBackupKeys(userId: string, version: string, body: Json): Json {
+    if (this.backups.get(userId)?.version !== version) throw problem(409, 'conflict');
+    const stored = this.backedUp.get(`${userId}|${version}`) ?? new Map<string, Json>();
+    for (const [roomId, room] of Object.entries((body.rooms as Record<string, { sessions: Record<string, Json> }>) ?? {})) {
+      for (const [sessionId, data] of Object.entries(room.sessions)) stored.set(`${roomId}|${sessionId}`, data);
+    }
+    this.backedUp.set(`${userId}|${version}`, stored);
+    return { count: stored.size, etag: String(stored.size) };
+  }
+
   private handle(userId: string, deviceId: string, call: KeyCall): Json {
     this.calls.push(call);
     const body = JSON.parse(call.body) as Json;
@@ -107,7 +128,7 @@ export class FakeKeyServer {
       case 'signing-keys-upload': return this.uploadSigningKeys(userId, deviceId, body);
       case 'signatures-upload': return this.uploadSignatures(body);
       case 'to-device': return this.toDevice(userId, call.eventType, body);
-      case 'backup-keys': return { count: 0, etag: '0' };
+      case 'backup-keys': return this.storeBackupKeys(userId, call.version, body);
     }
   }
 

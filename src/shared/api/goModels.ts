@@ -93,6 +93,7 @@ export const replyPreviewModel = (preview: Schema['ReplyPreview']) => ({
   is_deleted: preview.is_deleted,
   removed_by_moderation: preview.removed_by_moderation,
   read_by: [],
+  encrypted: preview.encrypted,
 });
 
 export const messageModel = (message: Schema['Message']) => ({
@@ -107,7 +108,7 @@ export const messageModel = (message: Schema['Message']) => ({
   sticker: isSticker(message) && message.sticker ? stickerModel(message.sticker) : undefined,
   ...richModel(message),
   is_system: message.type === 'system',
-  reply_preview: message.reply_preview ? replyPreviewModel(message.reply_preview) : undefined,
+  reply_preview: message.reply_preview ? { ...replyPreviewModel(message.reply_preview), chat_id: message.chat_id } : undefined,
   reactions: message.reactions.map(({ emoji, user_id }) => ({ reaction: emoji, user_id })),
 });
 

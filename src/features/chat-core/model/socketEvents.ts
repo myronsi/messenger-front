@@ -31,12 +31,16 @@ export interface NewMessageEvent extends Omit<RichFields, 'outgoing'> {
   reaction_counts?: ReactionCountInfo[] | null;
   view_count?: number | null;
   read_by?: ReadReceiptInfo[];
+  encrypted?: Message['encrypted'];
+  mentions?: Message['mentions'];
+  mentions_all?: boolean;
 }
 
 export interface EditEvent {
   type: 'edit';
   message_id: EntityId;
   new_content: string | FileMessageContent;
+  encrypted?: Message['encrypted'];
   timestamp?: string;
 }
 

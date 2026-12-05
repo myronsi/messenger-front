@@ -1,0 +1,127 @@
+import {
+  CollectStrategy, DecryptionErrorCode, DecryptionSettings, EncryptionSettings, RoomId, ShieldStateCode, TrustRequirement, UserId,
+} from '@matrix-org/matrix-sdk-crypto-wasm';
+import type { OlmMachine } from '@matrix-org/matrix-sdk-crypto-wasm';
+import { toKeyRequest, type KeyRequest, type OutgoingKeyRequest } from './keyRequests';
+
+export const ROOM_MESSAGE = 'm.room.message';
+
+export interface EncryptedEvent {
+  sender: string;
+  eventId: string;
+  sentAt: number;
+  content: Record<string, unknown>;
+}
+
+export type DecryptResult =
+  | { kind: 'decrypted'; content: Record<string, unknown>; senderDevice: string | null; confirmed: boolean }
+  | { kind: 'waiting' }
+  | { kind: 'unverified' }
+  | { kind: 'failed' };
+
+export interface BackupSession {
+  first_message_index: number;
+  forwarded_count: number;
+  is_verified: boolean;
+  session_data: Record<string, unknown>;
+}
+
+export type BackupRooms = Record<string, { sessions: Record<string, BackupSession> }>;
+
+export interface RoomCrypto {
+  missingSessions(userIds: string[]): Promise<KeyRequest | null>;
+  shareRoomKey(roomId: string, userIds: string[]): Promise<KeyRequest[]>;
+  encrypt(roomId: string, content: string): Promise<string>;
+  decrypt(roomId: string, event: EncryptedEvent): Promise<DecryptResult>;
+  importBackup(rooms: BackupRooms): Promise<number>;
+}
+
+const WAITING = new Set([DecryptionErrorCode.MissingRoomKey, DecryptionErrorCode.UnknownMessageIndex]);
+const UNVERIFIED = new Set([DecryptionErrorCode.UnsignedSenderDevice, DecryptionErrorCode.SenderIdentityVerificationViolation]);
+
+const errorCode = (error: unknown) => {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === 'number' ? code as DecryptionErrorCode : null;
+};
+
+const userIds = (ids: string[]) => ids.map((id) => new UserId(id));
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const sessionText = (data: Record<string, unknown>) => {
+  const { ephemeral, mac, ciphertext } = data;
+  return typeof ephemeral === 'string' && typeof mac === 'string' && typeof ciphertext === 'string' ? { ephemeral, mac, ciphertext } : null;
+};
+
+export const createRoomCrypto = (machine: OlmMachine): RoomCrypto => ({
+  async missingSessions(ids) {
+    const request = await machine.getMissingSessions(userIds(ids));
+    return request ? toKeyRequest(request) : null;
+  },
+  async shareRoomKey(roomId, ids) {
+    const settings = new EncryptionSettings();
+    settings.sharingStrategy = CollectStrategy.identityBasedStrategy();
+    const requests = await machine.shareRoomKey(new RoomId(roomId), userIds(ids), settings);
+    return requests.map((request) => toKeyRequest(request as OutgoingKeyRequest)).filter((request): request is KeyRequest => request !== null);
+  },
+  async encrypt(roomId, content) {
+    return machine.encryptRoomEvent(new RoomId(roomId), ROOM_MESSAGE, content);
+  },
+  async decrypt(roomId, { sender, eventId, sentAt, content }) {
+    const event = JSON.stringify({ type: 'm.room.encrypted', sender, event_id: eventId, origin_server_ts: sentAt, room_id: roomId, content });
+    const attempt = async (requirement: TrustRequirement): Promise<DecryptResult> => {
+      const decrypted = await machine.decryptRoomEvent(event, new RoomId(roomId), new DecryptionSettings(requirement));
+      try {
+        const parsed = JSON.parse(decrypted.event) as { type?: unknown; content?: unknown };
+        if (decrypted.sender.toString() !== sender || parsed.type !== ROOM_MESSAGE || !isObject(parsed.content)) return { kind: 'failed' };
+        const shield = decrypted.shieldState(false);
+        if (requirement === TrustRequirement.Untrusted && shield.code !== ShieldStateCode.AuthenticityNotGuaranteed) return { kind: 'waiting' };
+        return {
+          kind: 'decrypted', content: parsed.content, senderDevice: decrypted.senderDevice?.toString() ?? null,
+          confirmed: requirement === TrustRequirement.CrossSigned,
+        };
+      } finally {
+        decrypted.free();
+      }
+    };
+    try {
+      return await attempt(TrustRequirement.CrossSigned);
+    } catch (error) {
+      const code = errorCode(error);
+      if (code === DecryptionErrorCode.UnknownSenderDevice) return attempt(TrustRequirement.Untrusted).catch(() => ({ kind: 'waiting' }));
+      if (code !== null && WAITING.has(code)) return { kind: 'waiting' };
+      if (code !== null && UNVERIFIED.has(code)) return { kind: 'unverified' };
+      return { kind: 'failed' };
+    }
+  },
+  async importBackup(rooms) {
+    const keys = await machine.getBackupKeys();
+    const key = keys.decryptionKey;
+    const version = keys.backupVersion;
+    if (!key || !version) {
+      key?.free();
+      return 0;
+    }
+    const sessions = new Map<RoomId, Map<string, unknown>>();
+    try {
+      for (const [roomId, room] of Object.entries(rooms)) {
+        const inRoom = new Map<string, unknown>();
+        for (const [sessionId, backed] of Object.entries(room.sessions)) {
+          const data = sessionText(backed.session_data);
+          if (!data) continue;
+          try {
+            inRoom.set(sessionId, JSON.parse(key.decryptV1(data.ephemeral, data.mac, data.ciphertext)));
+          } catch {
+            continue;
+          }
+        }
+        if (inRoom.size) sessions.set(new RoomId(roomId), inRoom);
+      }
+    } finally {
+      key.free();
+    }
+    if (!sessions.size) return 0;
+    const result = await machine.importBackedUpRoomKeys(sessions, () => undefined, version);
+    return result.importedCount;
+  },
+});

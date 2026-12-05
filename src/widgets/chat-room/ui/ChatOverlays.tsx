@@ -12,6 +12,7 @@ type ModalState = React.ComponentProps<typeof Modal>['modal'];
 interface ChatOverlaysProps {
   contextMenu: ContextMenuState | null;
   reactionMenu: ReactionMenuState | null;
+  encrypted?: boolean;
   contextMenuRef: MutableRefObject<HTMLDivElement | null>;
   reactionMenuRef: MutableRefObject<HTMLDivElement | null>;
   messageInputRef: MutableRefObject<HTMLTextAreaElement | null>;
@@ -44,7 +45,7 @@ const mayDeleteForBoth = (userId: EntityId | null) => (message: Message) =>
   !message.system_event && (isGoApi() || !!message.is_own || (userId !== null && message.sender_id === userId));
 
 const ChatOverlays: React.FC<ChatOverlaysProps> = ({
-  contextMenu, reactionMenu, contextMenuRef, reactionMenuRef, messageInputRef, messages,
+  contextMenu, reactionMenu, encrypted = false, contextMenuRef, reactionMenuRef, messageInputRef, messages,
   token, chatId, userId, isClosing, wsRef, setContextMenu, setReactionMenu,
   setEditingMessage, setMessageInput, setReplyTo, onReply, setModal, closeMenus, onForward,
   forwardMessage, username, peerName, savedChat = false, modal, selection, onClearSelection, onSelectAll,
@@ -72,11 +73,12 @@ const ChatOverlays: React.FC<ChatOverlaysProps> = ({
         setReactionMenu={setReactionMenu}
         messageInputRef={messageInputRef}
         onForward={onForward}
+        encryptedChat={encrypted}
         canDeleteMessage={mayDeleteForBoth(userId)}
         isDirect
       />
     )}
-    {reactionMenu && userId !== null && (
+    {!encrypted && reactionMenu && userId !== null && (
       <ReactionMenu
         key={`reaction-${reactionMenu.message.id}`}
         ref={reactionMenuRef}
@@ -102,7 +104,7 @@ const ChatOverlays: React.FC<ChatOverlaysProps> = ({
       selection={selection}
       username={username}
       canDeleteForEveryone={mayDeleteForBoth(userId)}
-      isDirect
+      isDirect encrypted={encrypted}
       peerName={peerName}
       savedChat={savedChat}
       onClear={onClearSelection}
