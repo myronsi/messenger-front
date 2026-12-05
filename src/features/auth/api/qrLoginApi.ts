@@ -38,7 +38,7 @@ export const denyQrLogin = async (requestId: string) => {
   unwrap(await apiClient.POST('/auth/qr-login/{requestId}/deny', { params: path(requestId) }));
 };
 
-export const finishQrSignIn = async (result: QrLoginApproved) => {
+export const finishQrSignIn = async (result: Pick<QrLoginApproved, 'access_token'>) => {
   setAccessToken(result.access_token);
   const me = await apiClient.GET('/me');
   if (!me.data) throw new Error('Signed in. Please reload to open your account.');

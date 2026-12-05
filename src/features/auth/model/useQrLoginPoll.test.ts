@@ -54,6 +54,23 @@ describe('useQrLoginPoll', () => {
     expect(poll).toHaveBeenCalledTimes(3);
   });
 
+  it('hands a session-limit answer to the dialog and stops polling', async () => {
+    create.mockImplementationOnce(async () => request('a'));
+    const sessions = [{ id: 's1', device: null, created_at: '2026-12-01T00:00:00Z', last_used_at: '2026-12-01T00:00:00Z', is_current: false, location: null }];
+    poll.mockRejectedValueOnce({ status: 409, problem: { status: 409, code: 'session_limit_reached', pending_login: 'p1', expires_in: 300, sessions } });
+    const onApproved = vi.fn();
+    const onSessionLimit = vi.fn();
+    const { result } = renderHook(() => useQrLoginPoll(onApproved, onSessionLimit));
+    await advance(0);
+    await advance(2000);
+    expect(onSessionLimit).toHaveBeenCalledWith(expect.objectContaining({ pendingLogin: 'p1', sessions }));
+    expect(result.current.status).toBe('approved');
+    expect(result.current.connectionError).toBe(false);
+    await advance(10_000);
+    expect(poll).toHaveBeenCalledTimes(1);
+    expect(onApproved).not.toHaveBeenCalled();
+  });
+
   it('stops polling when unmounted', async () => {
     create.mockImplementationOnce(async () => request('a'));
     poll.mockResolvedValue({ status: 'pending' });

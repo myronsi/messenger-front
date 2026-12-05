@@ -12,6 +12,8 @@ import { useLoginMutation, useLoginTwoFactorMutation } from './api/authApi';
 import { setAccessToken } from '@/shared/auth/session';
 import { problemCode } from '@/shared/api/problem';
 import { isTwoFactorCancelled, useTwoFactorConfirm } from '@/shared/ui/useTwoFactorConfirm';
+import { readSessionLimit } from '@/shared/api/sessionLimit';
+import { isSessionLimitCancelled, useSessionLimit } from './model/useSessionLimit';
 
 const isWrongLoginCode = (error: unknown) => ['invalid_credentials', 'invalid_two_factor_code'].includes(problemCode(error) ?? '');
 
@@ -28,6 +30,8 @@ const LoginComponent: React.FC<LoginComponentProps> = ({ onLoginSuccess, onRegis
   const [qrMode, setQrMode] = useState(false);
   const twoFactor = useTwoFactorConfirm();
   const { ask } = twoFactor;
+  const sessionLimit = useSessionLimit();
+  const askSessionLimit = sessionLimit.ask;
   const { translations } = useLanguage();
   const t = translations.signInScreen;
 
@@ -58,12 +62,24 @@ const LoginComponent: React.FC<LoginComponentProps> = ({ onLoginSuccess, onRegis
       setMessage('');
     } catch (caught) {
       if (isTwoFactorCancelled(caught)) return;
+      const limit = readSessionLimit(caught);
+      if (limit) {
+        setMessage('');
+        try {
+          const resolved = await askSessionLimit(limit);
+          setAccessToken(resolved.access_token);
+          onLoginSuccess(username);
+        } catch (failed) {
+          if (!isSessionLimitCancelled(failed)) setMessage(translations.loginFailed);
+        }
+        return;
+      }
       const error = asApiError(caught);
       const errorMessage = error?.data?.detail || error?.message || translations.loginFailed;
       setMessage(errorMessage);
       console.error('Login error:', error);
     }
-  }, [username, password, translations, onLoginSuccess, login, loginTwoFactor, ask]);
+  }, [username, password, translations, onLoginSuccess, login, loginTwoFactor, ask, askSessionLimit]);
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -119,6 +135,7 @@ const LoginComponent: React.FC<LoginComponentProps> = ({ onLoginSuccess, onRegis
       </div>
 
       {twoFactor.dialog}
+      {sessionLimit.dialog}
     </div>
   );
 };

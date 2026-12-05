@@ -77,3 +77,24 @@ describe('PasskeySignIn autofill', () => {
     expect(onSignedIn).toHaveBeenCalledWith('anna.k');
   });
 });
+
+describe('PasskeySignIn session limit', () => {
+  beforeEach(() => signIn.mockReset());
+
+  it('opens the session-limit dialog and shows no passkey error when it is cancelled', async () => {
+    const { SessionLimitReached } = await import('@/shared/api/sessionLimit');
+    const sessions = [{ id: 's1', device: null, created_at: '2026-12-01T00:00:00Z', last_used_at: '2026-12-01T00:00:00Z', is_current: false, location: null }];
+    signIn.mockImplementationOnce(pending).mockRejectedValueOnce(new SessionLimitReached({ pendingLogin: 'p1', expiresAt: Date.now() + 300_000, sessions }));
+    const onSignedIn = vi.fn();
+    render(<PasskeySignIn username="anna" onSignedIn={onSignedIn} />);
+    await flush();
+
+    act(() => { screen.getByRole('button', { name: 'Sign in with a passkey' }).click(); });
+
+    expect(await screen.findByRole('heading', { name: 'Sign out one session to continue' })).toBeInTheDocument();
+    act(() => { screen.getByRole('button', { name: 'Cancel' }).click(); });
+    await flush();
+    expect(screen.queryByText(failedText)).not.toBeInTheDocument();
+    expect(onSignedIn).not.toHaveBeenCalled();
+  });
+});
