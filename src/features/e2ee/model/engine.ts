@@ -62,6 +62,13 @@ const backupPublicKey = (privateKey: string) => {
 
 const known = (request: KeyRequest | null): request is KeyRequest => request !== null;
 
+const PUBLIC_KEY_MISMATCH = "doesn't match the public key that was uploaded to the server";
+
+const onlyMismatch = (error: unknown) => {
+  if ((error instanceof Error ? error.message : String(error)).includes(PUBLIC_KEY_MISMATCH)) return null;
+  throw error;
+};
+
 export const createCryptoEngine = (machine: OlmMachine): CryptoEngine => {
   let pendingBackup: BackupDecryptionKey | null = null;
   const exportCrossSigning = async (): Promise<CrossSigningSeeds | null> => {
@@ -123,7 +130,7 @@ export const createCryptoEngine = (machine: OlmMachine): CryptoEngine => {
       const imported: KeptSecrets = {};
       if (secrets.crossSigning && !await keptCrossSigning(userId)) {
         const { master, selfSigning, userSigning } = secrets.crossSigning;
-        const status = await machine.importCrossSigningKeys(master, selfSigning, userSigning).catch(() => null);
+        const status = await machine.importCrossSigningKeys(master, selfSigning, userSigning).catch(onlyMismatch);
         if (status?.hasMaster && status.hasSelfSigning && status.hasUserSigning && await keptCrossSigning(userId)) imported.crossSigning = secrets.crossSigning;
       }
       if (secrets.backup && server && backupPublicKey(secrets.backup.privateKey) === server.publicKey) {
