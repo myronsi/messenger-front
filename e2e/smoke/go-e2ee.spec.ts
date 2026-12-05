@@ -1,7 +1,7 @@
-import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { callApi, callApiStatus, bubble, encryptionLine, notDecrypted, reopenChat, signedUp, turnOnHistoryProtection, typeAndSend, type HistoryItem } from './e2ee';
 import {
-  acceptChatRequestIfPresent, closeProfile, confirmRecoveryReceipt, createEnglishContext, createSmokeUser, openChatFromList, openPreviewChat, openProfile,
-  openSecuritySetting, pageAccessToken, registerUser, sendMessage, waitForLoginPage, waitForMessenger, type SmokeUser,
+  acceptChatRequestIfPresent, createEnglishContext, openChatFromList, openPreviewChat, sendMessage, waitForLoginPage, waitForMessenger, type SmokeUser,
 } from './helpers';
 
 const serverName = process.env.E2E_E2EE_SERVER_NAME ?? 'messenger-dev';
@@ -15,51 +15,9 @@ type KeysQuery = {
   user_signing_keys: Record<string, SignedKeys>;
 };
 
-const callApi = async <T,>(page: Page, path: string, method = 'GET', body?: unknown) => {
-  const token = await pageAccessToken(page);
-  const result = await page.evaluate(async ({ url, token, method, body }) => {
-    const response = await fetch(url, {
-      method,
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    return { status: response.status, body: await response.json().catch(() => null) as unknown };
-  }, { url: `${process.env.E2E_API_URL}${path}`, token, method, body });
-  expect(result.status, `${method} ${path}`).toBe(200);
-  return result.body as T;
-};
-
-const callApiStatus = async (page: Page, path: string, method: string, body: unknown) => {
-  const token = await pageAccessToken(page);
-  return page.evaluate(async ({ url, token, method, body }) => {
-    const response = await fetch(url, {
-      method,
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    return { status: response.status, body: await response.json().catch(() => null) as { code?: string } | null };
-  }, { url: `${process.env.E2E_API_URL}${path}`, token, method, body });
-};
-
-const encryptionLine = (page: Page) => page.getByTestId('system-message').filter({ hasText: 'Messages below are end-to-end encrypted' });
-const bubble = (page: Page, text: string) => page.locator('[data-message-id]').filter({ hasText: text });
-const notDecrypted = /Encrypted message|Waiting for the key for this message|This message can't be decrypted|Sent from a device its owner hasn't verified/;
-
 const openMenuAction = async (page: Page, message: Locator, action: 'Reply' | 'Edit' | 'Delete') => {
   await message.click({ button: 'right' });
   await page.getByRole('button', { name: action, exact: true }).click();
-};
-
-const COMPOSER_SETTLE_MS = 1_000;
-
-const typeAndSend = async (page: Page, text: string) => {
-  const input = page.getByTestId('message-input-field');
-  await page.waitForTimeout(COMPOSER_SETTLE_MS);
-  await expect(async () => {
-    await input.fill(text);
-    await expect(input).toHaveValue(text, { timeout: 1_000 });
-  }).toPass({ timeout: 15_000 });
-  await input.press('Enter');
 };
 
 const replyTo = async (page: Page, message: Locator, text: string) => {
@@ -75,36 +33,9 @@ const editMessage = async (page: Page, message: Locator, text: string) => {
   await typeAndSend(page, text);
 };
 
-const reopenChat = async (page: Page, chatName: string) => {
-  await page.reload();
-  await waitForMessenger(page);
-  await openChatFromList(page, chatName);
-};
-
-type HistoryItem = { id: string; type: string; content: string | null; is_deleted: boolean; encrypted?: { ciphertext: string } | null };
-
 const matrixId = async (page: Page) => `@${(await callApi<{ id: string | number }>(page, '/me')).id}:${serverName}`;
 
 const queryKeys = (page: Page, userId: string) => callApi<KeysQuery>(page, '/e2ee/keys/query', 'POST', { device_keys: { [userId]: [] } });
-
-const turnOnHistoryProtection = async (page: Page, user: SmokeUser) => {
-  await openProfile(page);
-  await openSecuritySetting(page, 'Recovery', 'History protection');
-  await page.getByRole('button', { name: 'Turn on history protection', exact: true }).click({ timeout: 30_000 });
-  await confirmRecoveryReceipt(page);
-  await page.getByLabel('Current password', { exact: true }).fill(user.password);
-  await page.getByRole('button', { name: 'Turn on', exact: true }).click();
-  await expect(page.getByText('History protection is on.', { exact: true })).toBeVisible({ timeout: 30_000 });
-  await closeProfile(page);
-};
-
-const signedUp = async (browser: Browser, label: string) => {
-  const context = await createEnglishContext(browser);
-  const page = await context.newPage();
-  const user = createSmokeUser(label);
-  await registerUser(page, user);
-  return { context, page, user };
-};
 
 const keyId = (key: SignedKeys) => Object.keys(key.keys)[0];
 
