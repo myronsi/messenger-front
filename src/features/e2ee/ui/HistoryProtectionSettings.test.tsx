@@ -9,6 +9,7 @@ const protectHistory = vi.fn();
 const replaceKey = vi.fn();
 const reauth = vi.fn();
 const runtimeState = { status: 'ready', userId: '@u:messenger' };
+const sessionKey = {};
 
 vi.mock('@/shared/contexts/LanguageContext', async () => {
   const { en: translations } = await import('@/shared/lang/en');
@@ -16,7 +17,7 @@ vi.mock('@/shared/contexts/LanguageContext', async () => {
 });
 vi.mock('../model/flag', () => ({ isE2eeEnabled: () => true }));
 vi.mock('../model/runtimeLoader', () => ({
-  loadE2eeSession: async () => ({ runtime: { subscribe: () => () => undefined, getState: () => runtimeState } }),
+  loadE2eeSession: async () => ({ runtime: { subscribe: () => () => undefined, getState: () => runtimeState, sessionKey: () => sessionKey } }),
 }));
 vi.mock('../model/setup', async (importOriginal) => ({
   ...await importOriginal<typeof import('../model/setup')>(),
@@ -127,6 +128,24 @@ describe('HistoryProtectionSettings', () => {
 
     expect(await screen.findByText(/24 hours after an account recovery/)).toBeInTheDocument();
     expect(protectHistory).not.toHaveBeenCalled();
+  });
+
+  it('cancels a pending re-auth when the settings close, so the setup does not hang', async () => {
+    reauth.mockImplementation(() => new Promise<void>(() => undefined));
+    let pending: Promise<void> | undefined;
+    protectHistory.mockImplementationOnce((deps: { reauth: () => Promise<void> }) => {
+      pending = deps.reauth();
+      return pending;
+    });
+    const { unmount } = render(<HistoryProtectionSettings username="anna" />);
+    await throughReceipt();
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'pass-word' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
+    await waitFor(() => expect(reauth).toHaveBeenCalled());
+
+    unmount();
+
+    await expect(pending).rejects.toThrow('closed during the setup');
   });
 
   it('explains the 24-hour wait after an account recovery', async () => {

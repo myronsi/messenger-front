@@ -11,7 +11,7 @@ import { isTwoFactorCancelled, useTwoFactorConfirm } from '@/shared/ui/useTwoFac
 import { reauthWithRecoveryKey, replaceWithDeviceRecoveryKey } from '../model/accountApi';
 import { keyApi } from '../model/keyApi';
 import { randomKeyId } from '../model/secretStorage';
-import { protectHistory, ReauthAfterRecovery, readProtection, type ProtectionStatus, type SetupStep } from '../model/setup';
+import { isSetupRunning, protectHistory, ReauthAfterRecovery, readProtection, type ProtectionStatus, type SetupStep } from '../model/setup';
 import { useE2eeSession } from '../model/useE2eeSession';
 
 type Key = Uint8Array<ArrayBuffer>;
@@ -23,6 +23,16 @@ type Phase =
 
 const isWrongPassword = (error: unknown) => ['invalid_credentials', 'invalid_password'].includes(problemCode(error) ?? '');
 const isAfterRecovery = (error: unknown) => problemStatus(error) === 409 && problemCode(error) === 'conflict';
+
+class SetupLeft extends Error {
+  constructor() { super('History protection settings were closed during the setup.'); }
+}
+
+const untilLeft = <T,>(task: Promise<T>, signal: AbortSignal | undefined) => new Promise<T>((resolve, reject) => {
+  if (!signal || signal.aborted) return reject(new SetupLeft());
+  signal.addEventListener('abort', () => reject(new SetupLeft()), { once: true });
+  task.then(resolve, reject);
+});
 
 export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDismissSafetyChange }: {
   username: string; onRecoveryKeyChanged?: () => void; onDismissSafetyChange?: (blocked: boolean) => void;
@@ -36,6 +46,7 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
   const pendingKeyId = useRef(randomKeyId());
   const busy = useRef(false);
   const [running, setRunning] = useState(false);
+  const mounted = useRef<AbortController | null>(null);
   const ready = state.status === 'ready' && session !== null;
 
   useEffect(() => {
@@ -48,6 +59,11 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
   const blocked = phase.kind !== 'status';
   useEffect(() => { onDismissSafetyChange?.(blocked); }, [blocked, onDismissSafetyChange]);
   useEffect(() => () => onDismissSafetyChange?.(false), [onDismissSafetyChange]);
+  useEffect(() => {
+    const controller = new AbortController();
+    mounted.current = controller;
+    return () => controller.abort();
+  }, []);
 
   const finish = (key: Key, notice?: string) => {
     key.fill(0);
@@ -69,6 +85,10 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
 
   const runOnce = async (key: Key, registered: boolean) => {
     if (!session) return;
+    if (isSetupRunning(session.runtime)) {
+      setPhase({ kind: 'password', key, registered, error: t.failed });
+      return;
+    }
     const verifier = await deriveRecoveryVerifier(key);
     try {
       if (!registered) {
@@ -86,7 +106,7 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
       await protectHistory({
         runtime: session.runtime,
         api: keyApi,
-        reauth: () => twoFactor.confirm((code) => reauthWithRecoveryKey(verifier, code)),
+        reauth: () => untilLeft(twoFactor.confirm((code) => reauthWithRecoveryKey(verifier, code)), mounted.current?.signal),
       }, key, (step) => setPhase({ kind: 'working', key, step }), pendingKeyId.current);
       setStatus('on');
       finish(key, t.done);

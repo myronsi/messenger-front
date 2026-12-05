@@ -208,6 +208,7 @@ export const createCryptoRuntime = (deps: RuntimeDeps) => {
 
   return {
     getState: () => state,
+    sessionKey: (): object | null => session,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };

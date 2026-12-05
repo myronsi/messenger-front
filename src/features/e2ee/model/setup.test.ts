@@ -6,7 +6,7 @@ import { fakeLocks, memoryEngines, memoryStoreKeys, serverApi, timers } from '..
 import { createCryptoRuntime, type CryptoRuntime } from './cryptoRuntime';
 import type { KeyApi } from './keyApi';
 import { checkSecretStorageKey, decryptSecret, type EncryptedSecret } from './secretStorage';
-import { DEFAULT_KEY_TYPE, protectHistory, ReauthAfterRecovery, readProtection, SECRET_NAMES, type SetupStep } from './setup';
+import { DEFAULT_KEY_TYPE, isSetupRunning, protectHistory, ReauthAfterRecovery, readProtection, SECRET_NAMES, type SetupStep } from './setup';
 
 const userId = '@0b6a2a9e-3f7e-4c41-9d0b-5d7f3f1e2a10:messenger';
 const sessionId = 'a1f4c2d6-0e7b-4b8a-9c3d-6e5f4a3b2c10';
@@ -150,6 +150,14 @@ describe('history protection setup', () => {
     await expect(second.runtime.use(async () => 'free')).resolves.toBe('free');
     await second.runtime.stop();
     expect(second.runtime.getState().status).toBe('stopped');
+
+    second.runtime.start(sessionId);
+    await vi.waitFor(() => expect(second.runtime.getState().status).toBe('ready'));
+    expect(isSetupRunning(second.runtime)).toBe(false);
+    const next = protectHistory({ runtime: second.runtime, api: second.api, reauth: async () => { server.reauth(sessionId); } }, createRecoveryKey());
+    expect(next).not.toBe(setup);
+    await next;
+    await expect(readProtection(second)).resolves.toBe('on');
   });
 
   it('tells the 24-hour wait after an account recovery apart from other re-auth failures', async () => {

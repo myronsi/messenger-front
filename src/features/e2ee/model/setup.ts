@@ -1,6 +1,6 @@
 import { problemCode, problemStatus } from '@/shared/api/problem';
 import { deriveSecretStorageKey } from '@/shared/auth/deviceRecoveryKey';
-import type { CryptoRuntime } from './cryptoRuntime';
+import { RuntimeNotReady, type CryptoRuntime } from './cryptoRuntime';
 import { sendKeyRequests } from './sendKeyRequests';
 import { isReauthRequired, type E2eeObject, type KeyApi } from './keyApi';
 import { createKeyDescription, encryptSecret, randomKeyId } from './secretStorage';
@@ -18,7 +18,7 @@ export type SetupStep = 'cross-signing' | 'backup' | 'secret-storage' | 'done';
 export type ProtectionStatus = 'off' | 'on' | 'other-device';
 
 export interface SetupDeps {
-  runtime: Pick<CryptoRuntime, 'use'>;
+  runtime: Pick<CryptoRuntime, 'use' | 'sessionKey'>;
   api: Pick<KeyApi, 'send' | 'putAccountData' | 'createBackup' | 'getAccountData'>;
   reauth: () => Promise<void>;
 }
@@ -46,13 +46,22 @@ const storageKeyId = async (api: SetupDeps['api'], pendingKeyId: string) => {
 
 const running = new WeakMap<object, Promise<void>>();
 
+export const isSetupRunning = (runtime: Pick<CryptoRuntime, 'sessionKey'>) => {
+  const key = runtime.sessionKey();
+  return key !== null && running.has(key);
+};
+
 export const protectHistory = (
   deps: SetupDeps, recoveryKey: Uint8Array<ArrayBuffer>, onStep: (step: SetupStep) => void = () => undefined, pendingKeyId = randomKeyId(),
 ) => {
-  const active = running.get(deps.runtime);
+  const key = deps.runtime.sessionKey();
+  if (!key) return Promise.reject(new RuntimeNotReady());
+  const active = running.get(key);
   if (active) return active;
-  const run = runSetup(deps, recoveryKey, onStep, pendingKeyId).finally(() => running.delete(deps.runtime));
-  running.set(deps.runtime, run);
+  const run = runSetup(deps, recoveryKey, onStep, pendingKeyId).finally(() => {
+    if (running.get(key) === run) running.delete(key);
+  });
+  running.set(key, run);
   return run;
 };
 
