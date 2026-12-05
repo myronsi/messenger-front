@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { problemStatus } from '@/shared/api/problem';
-import { resolveSessionLimit, type SessionLimit } from '@/shared/api/sessionLimit';
+import { readSessionLimit, resolveSessionLimit, type SessionLimit } from '@/shared/api/sessionLimit';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { localeOf } from '@/shared/lang/languages';
 import { deviceLabel } from '@/shared/lib/deviceLabel';
@@ -19,24 +19,30 @@ export const SessionLimitDialog = ({ limit, onResolved, onCancel, now = Date.now
 }) => {
   const { language, translations } = useLanguage();
   const t = translations.sessionLimit;
+  const [current, setCurrent] = useState(limit);
   const [chosen, setChosen] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [expired, setExpired] = useState(false);
-  useEffect(() => { setChosen(''); setError(''); setExpired(false); setBusy(false); }, [limit]);
+  useEffect(() => { setCurrent(limit); setChosen(''); setError(''); setExpired(false); setBusy(false); }, [limit]);
   const locale = localeOf(language, undefined);
 
   const submit = async () => {
-    if (!limit || !chosen) return;
-    if (now() >= limit.expiresAt) {
+    if (!current || !chosen) return;
+    if (now() >= current.expiresAt) {
       setExpired(true);
       return;
     }
     setBusy(true); setError('');
     try {
-      onResolved(await resolveSessionLimit(limit.pendingLogin, chosen));
+      onResolved(await resolveSessionLimit(current.pendingLogin, chosen));
     } catch (caught) {
-      if (isExpired(caught)) setExpired(true);
+      const next = readSessionLimit(caught, now());
+      if (next) {
+        setCurrent({ ...next, expiresAt: current.expiresAt });
+        setChosen('');
+        setError(t.alreadyEnded);
+      } else if (isExpired(caught)) setExpired(true);
       else setError(t.failed);
     } finally {
       setBusy(false);
@@ -47,11 +53,11 @@ export const SessionLimitDialog = ({ limit, onResolved, onCancel, now = Date.now
     <DialogContent className="max-w-md" hideClose={busy} onPointerDownOutside={(event) => event.preventDefault()}>
       <DialogHeader>
         <DialogTitle>{t.title}</DialogTitle>
-        <DialogDescription>{fillTemplate(t.description, { count: String(limit?.sessions.length ?? 0) })}</DialogDescription>
+        <DialogDescription>{fillTemplate(t.description, { count: String(current?.sessions.length ?? 0) })}</DialogDescription>
       </DialogHeader>
       {expired ? <p role="alert" className="text-sm text-destructive">{t.expired}</p> : <>
         <RadioGroup value={chosen} onValueChange={setChosen} aria-label={t.title} className="max-h-72 gap-0 overflow-y-auto rounded-xl border border-border">
-          {limit?.sessions.map((session) => <label key={session.id} htmlFor={`session-limit-${session.id}`}
+          {current?.sessions.map((session) => <label key={session.id} htmlFor={`session-limit-${session.id}`}
             className="flex min-h-11 cursor-pointer items-center gap-3 border-b border-border px-3 py-2.5 last:border-b-0 hover:bg-muted/60">
             <RadioGroupItem id={`session-limit-${session.id}`} value={session.id} />
             <span className="min-w-0 flex-1">

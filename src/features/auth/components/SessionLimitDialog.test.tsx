@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { ApiProblem } from '@/shared/api/problem';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import LoginComponent from '../LoginComponent';
 import { samples } from '@/test/samples';
@@ -78,6 +79,25 @@ describe('session limit at sign-in', () => {
     expect(onLoginSuccess).not.toHaveBeenCalled();
     expect(resolve).not.toHaveBeenCalled();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('switches to the new pending sign-in when the chosen session had already ended', async () => {
+    const onResolved = vi.fn();
+    const again = { status: 409, code: 'session_limit_reached', pending_login: 'pending-2', expires_in: 300, sessions: [sessions[1]] };
+    resolve.mockRejectedValueOnce(new ApiProblem(409, again)).mockResolvedValueOnce({ access_token: 'token-3' });
+    render(<SessionLimitDialog limit={{ pendingLogin: 'pending-1', expiresAt: 10_000, sessions }} onResolved={onResolved} onCancel={vi.fn()}
+      now={() => 2_000} />);
+    fireEvent.click(screen.getAllByRole('radio')[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out and continue' }));
+
+    expect(await screen.findByText('That session had already ended. Choose another one.')).toBeInTheDocument();
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Sign out and continue' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('radio'));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out and continue' }));
+
+    await waitFor(() => expect(onResolved).toHaveBeenCalledWith({ access_token: 'token-3' }));
+    expect(resolve).toHaveBeenLastCalledWith('pending-2', sessions[1].id);
   });
 
   it('says the sign-in expired when the pending sign-in is too old or gone', async () => {

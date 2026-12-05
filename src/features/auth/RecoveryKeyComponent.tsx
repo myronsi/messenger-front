@@ -44,7 +44,7 @@ export const RecoveryKeyComponent = ({ onLoginSuccess, onBackToLogin, onTryAnoth
       if (!data.access_token || (parsed.kind === 'server' && !data.recovery_key)) throw new Error(t.keyIncomplete);
       endSession({ keepDeviceKey: true });
       setForm(f => ({ ...f, recovery_key: '', new_password: '', confirm: '' }));
-      if (parsed.kind === 'device') {
+      if (!data.recovery_key) {
         setAccessToken(data.access_token);
         onLoginSuccess(body.username);
         return;

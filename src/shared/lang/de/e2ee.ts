@@ -27,6 +27,7 @@ export const e2ee: typeof en = {
     stepSecretStorage: "Die Schlüssel werden mit deinem Wiederherstellungsschlüssel verschlossen…",
     done: "Der Verlaufsschutz ist an.",
     failed: "Der Verlaufsschutz konnte nicht eingeschaltet werden. Versuche es erneut.",
+    afterRecovery: "Der Verlaufsschutz lässt sich erst 24 Stunden nach einer Kontowiederherstellung einrichten. Versuche es später erneut.",
     tryAgain: "Erneut versuchen",
   },
   sessionLimit: {
@@ -40,5 +41,6 @@ export const e2ee: typeof en = {
     cancel: "Abbrechen",
     expired: "Die Anmeldung hat zu lange gedauert. Melde dich erneut an.",
     failed: "Die Sitzung konnte nicht abgemeldet werden. Versuche es erneut.",
+    alreadyEnded: "Diese Sitzung war schon beendet. Wähle eine andere.",
   },
 };

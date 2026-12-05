@@ -25,6 +25,7 @@ export const e2ee = {
     stepSecretStorage: "Locking the keys with your recovery key…",
     done: "History protection is on.",
     failed: "History protection could not be turned on. Try again.",
+    afterRecovery: "History protection can be set up 24 hours after an account recovery. Try again later.",
     tryAgain: "Try again",
   },
   sessionLimit: {
@@ -38,5 +39,6 @@ export const e2ee = {
     cancel: "Cancel",
     expired: "This sign-in took too long. Sign in again.",
     failed: "The session could not be signed out. Try again.",
+    alreadyEnded: "That session had already ended. Choose another one.",
   },
 };

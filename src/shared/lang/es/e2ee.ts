@@ -27,6 +27,7 @@ export const e2ee: typeof en = {
     stepSecretStorage: "Cerrando las claves con tu clave de recuperación…",
     done: "La protección del historial está activada.",
     failed: "No se pudo activar la protección del historial. Inténtalo de nuevo.",
+    afterRecovery: "La protección del historial se puede activar 24 horas después de recuperar la cuenta. Inténtalo más tarde.",
     tryAgain: "Intentar de nuevo",
   },
   sessionLimit: {
@@ -40,5 +41,6 @@ export const e2ee: typeof en = {
     cancel: "Cancelar",
     expired: "El inicio de sesión tardó demasiado. Inicia sesión de nuevo.",
     failed: "No se pudo cerrar la sesión. Inténtalo de nuevo.",
+    alreadyEnded: "Esa sesión ya había terminado. Elige otra.",
   },
 };

@@ -56,3 +56,19 @@ it('proves a key made on the device with its verifier and signs in without a new
   expect(body.recovery_verifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
   expect(screen.queryByTestId('recovery-key')).not.toBeInTheDocument();
 });
+
+it('shows the new key when the server replaces a key made on the device with its own', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(json({ access_token: 'token', recovery_key: 'CCCC-DDDD' }, 200)));
+  const onLoginSuccess = vi.fn();
+  render(<RecoveryKeyComponent onLoginSuccess={onLoginSuccess} onBackToLogin={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'anna' } });
+  fireEvent.change(screen.getByLabelText('Recovery key'), {
+    target: { value: 'aaaq-eaye-auda-ocaj-bifq-ydio-b4ib-ceqt-cqkr-mfyy-denb-wha5-dypq' },
+  });
+  fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'longpassword' } });
+  fireEvent.change(screen.getByLabelText('Confirm new password'), { target: { value: 'longpassword' } });
+  fireEvent.submit(screen.getByLabelText('Username').closest('form')!);
+
+  expect(await screen.findByTestId('recovery-key')).toHaveTextContent('CCCC-DDDD');
+  expect(onLoginSuccess).not.toHaveBeenCalled();
+});

@@ -100,6 +100,16 @@ describe('HistoryProtectionSettings', () => {
     expect(protectHistory).not.toHaveBeenCalled();
   });
 
+  it('explains the 24-hour wait after an account recovery', async () => {
+    protectHistory.mockRejectedValueOnce({ status: 409, problem: { status: 409, code: 'conflict' } });
+    render(<HistoryProtectionSettings username="anna" />);
+    await throughReceipt();
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'pass-word' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on' }));
+
+    expect(await screen.findByText(/24 hours after an account recovery/)).toBeInTheDocument();
+  });
+
   it('tells the user when the server or another tab holds things up', async () => {
     runtimeState.status = 'unavailable';
     const { unmount } = render(<HistoryProtectionSettings username="anna" />);

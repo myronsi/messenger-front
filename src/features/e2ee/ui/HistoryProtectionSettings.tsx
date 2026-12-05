@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Loader2, ShieldCheck } from 'lucide-react';
-import { problemCode } from '@/shared/api/problem';
+import { problemCode, problemStatus } from '@/shared/api/problem';
 import { createRecoveryKey, deriveRecoveryVerifier, formatRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { Button } from '@/shared/ui/button';
@@ -21,6 +21,7 @@ type Phase =
   | { kind: 'working'; key: Key; step: SetupStep };
 
 const isWrongPassword = (error: unknown) => ['invalid_credentials', 'invalid_password'].includes(problemCode(error) ?? '');
+const isAfterRecovery = (error: unknown) => problemStatus(error) === 409 && problemCode(error) === 'conflict';
 
 export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDismissSafetyChange }: {
   username: string; onRecoveryKeyChanged?: () => void; onDismissSafetyChange?: (blocked: boolean) => void;
@@ -60,7 +61,8 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
       }
     } catch (error) {
       if (isTwoFactorCancelled(error)) return;
-      setPhase({ kind: 'password', key, registered, error: isWrongPassword(error) ? t.wrongPassword : t.failed });
+      const message = isWrongPassword(error) ? t.wrongPassword : isAfterRecovery(error) ? t.afterRecovery : t.failed;
+      setPhase({ kind: 'password', key, registered, error: message });
       return;
     }
     setPassword('');
@@ -72,8 +74,8 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
       }, key, (step) => setPhase({ kind: 'working', key, step }));
       setStatus('on');
       finish(key, t.done);
-    } catch {
-      setPhase({ kind: 'password', key, registered: true, error: t.failed });
+    } catch (error) {
+      setPhase({ kind: 'password', key, registered: true, error: isAfterRecovery(error) ? t.afterRecovery : t.failed });
     }
   };
 
