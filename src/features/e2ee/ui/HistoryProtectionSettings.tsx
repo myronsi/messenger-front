@@ -170,7 +170,8 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
 
     {phase.kind === 'finish' && session && <FinishSetup runtime={session.runtime} marker={phase.marker}
       onDone={() => { setInterrupted(null); setStatus('on'); setPhase({ kind: 'status', notice: t.done }); }}
-      onCancel={() => setPhase({ kind: 'status' })} />}
+      onCancel={() => setPhase({ kind: 'status' })}
+      onStartOver={() => { setInterrupted(null); setPhase({ kind: 'key', key: createRecoveryKey() }); }} />}
 
     {phase.kind === 'working' && <p role="status" className="flex items-center gap-2 text-sm text-subtle-foreground">
       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{stepText(phase.step)}

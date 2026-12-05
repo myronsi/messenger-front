@@ -2,39 +2,10 @@ import { initAsync } from '@matrix-org/matrix-sdk-crypto-wasm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRecoveryKey, deriveSecretStorageKey } from '@/shared/auth/deviceRecoveryKey';
 import { FakeKeyServer, problem } from '../test/fakeKeyServer';
-import { fakeLocks, memoryEngines, memoryStoreKeys, serverApi, timers } from '../test/fakeRuntime';
-import { createCryptoRuntime, type CryptoRuntime } from './cryptoRuntime';
-import type { KeyApi } from './keyApi';
+import { device, otherSession, readSeeds, runtimes, sessionId, userId } from '../test/setupDevice';
 import { checkSecretStorageKey, decryptSecret, type EncryptedSecret } from './secretStorage';
 import { markSetupStarted, readInterruptedSetup } from './interruptedSetup';
-import { PreviousKeyMismatch, restoreFromPreviousKey } from './previousKey';
 import { DEFAULT_KEY_TYPE, isSetupRunning, protectHistory, ReauthAfterRecovery, readProtection, SECRET_NAMES, type SetupStep } from './setup';
-
-const userId = '@0b6a2a9e-3f7e-4c41-9d0b-5d7f3f1e2a10:messenger';
-const sessionId = 'a1f4c2d6-0e7b-4b8a-9c3d-6e5f4a3b2c10';
-const otherSession = 'c3a6e4d8-2a9d-4dac-9e5f-8a7b6c5d4e32';
-const runtimes: CryptoRuntime[] = [];
-
-const device = async (server: FakeKeyServer, deviceId = sessionId) => {
-  const engines = memoryEngines();
-  const runtime = createCryptoRuntime({
-    api: serverApi(server, userId, deviceId), storeKeys: memoryStoreKeys(), lock: fakeLocks().lock, openEngine: engines.open, ...timers(),
-  });
-  runtimes.push(runtime);
-  runtime.start(deviceId);
-  await vi.waitFor(() => expect(runtime.getState().status).toBe('ready'));
-  const api: Pick<KeyApi, 'send' | 'putAccountData' | 'createBackup' | 'getAccountData' | 'getBackup'> = {
-    send: server.senderFor(userId, deviceId),
-    putAccountData: async (type, content) => server.putAccountData(userId, deviceId, type, content),
-    createBackup: async (algorithm, authData) => server.createBackup(userId, deviceId, algorithm, authData),
-    getAccountData: async (type) => server.getAccountData(userId, type),
-    getBackup: async () => {
-      const backup = server.backups.get(userId);
-      return backup ? { ...backup, count: 0, etag: '0' } : null;
-    },
-  };
-  return { runtime, api, engines };
-};
 
 describe('history protection setup', () => {
   beforeAll(async () => {
@@ -173,16 +144,6 @@ describe('history protection setup', () => {
       .rejects.toBeInstanceOf(ReauthAfterRecovery);
   });
 
-  const readSeeds = async (server: FakeKeyServer, recoveryKey: Uint8Array<ArrayBuffer>) => {
-    const storageKey = await deriveSecretStorageKey(recoveryKey);
-    const keyId = (server.getAccountData(userId, DEFAULT_KEY_TYPE) as { key: string }).key;
-    const read = (name: string) => {
-      const stored = server.getAccountData(userId, name) as { encrypted: Record<string, EncryptedSecret> };
-      return decryptSecret(stored.encrypted[keyId], storageKey, name);
-    };
-    return { master: await read(SECRET_NAMES.master), backup: await read(SECRET_NAMES.backup) };
-  };
-
   it('keeps the cross-signing keys and the backup of this device when it sets up again', async () => {
     const server = new FakeKeyServer();
     const { runtime, api } = await device(server);
@@ -228,28 +189,5 @@ describe('history protection setup', () => {
     expect(localStorage.getItem(`e2ee-setup-pending:${appUser}`)).toBeNull();
     expect(server.signingKeys(userId).master).toEqual(master);
     expect(await readSeeds(server, newKey)).toEqual(before);
-  });
-
-  it('moves the secrets of the previous key to the new key on a device that lost its own keys', async () => {
-    const server = new FakeKeyServer();
-    const first = await device(server, otherSession);
-    const previousKey = createRecoveryKey();
-    await protectHistory({ runtime: first.runtime, api: first.api, reauth: async () => undefined }, previousKey);
-    const master = server.signingKeys(userId).master;
-    const before = await readSeeds(server, previousKey);
-    const second = await device(server);
-    await vi.waitFor(async () => expect(await second.runtime.use((engine, id) => engine.keptCrossSigning(id))).toBeNull());
-
-    await expect(restoreFromPreviousKey(second, createRecoveryKey())).rejects.toBeInstanceOf(PreviousKeyMismatch);
-    const restored = await restoreFromPreviousKey(second, previousKey);
-    expect(Object.keys(restored).sort()).toEqual(['backup', 'crossSigning']);
-    const newKey = createRecoveryKey();
-    const createBackup = vi.spyOn(second.api, 'createBackup');
-    await protectHistory({ runtime: second.runtime, api: second.api, reauth: async () => { server.reauth(sessionId); } }, newKey);
-
-    expect(server.signingKeys(userId).master).toEqual(master);
-    expect(createBackup).not.toHaveBeenCalled();
-    expect(await readSeeds(server, newKey)).toEqual(before);
-    await expect(readProtection(second)).resolves.toBe('on');
   });
 });

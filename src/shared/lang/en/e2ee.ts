@@ -37,6 +37,7 @@ export const e2ee = {
     finishWrongKey: "This isn't your current recovery key. Check it, or set up again with a new key.",
     previousKeyWrong: "This key doesn't unlock your previous history protection.",
     finishKeyInvalid: "Enter the full 52-character recovery key.",
+    startOver: "Start over",
   },
   sessionLimit: {
     title: "Sign out one session to continue",

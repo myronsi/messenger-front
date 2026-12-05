@@ -39,6 +39,7 @@ export const e2ee: typeof en = {
     finishWrongKey: "Das ist nicht dein aktueller Wiederherstellungsschlüssel. Prüfe ihn oder richte es mit einem neuen Schlüssel neu ein.",
     previousKeyWrong: "Dieser Schlüssel entsperrt deinen vorherigen Verlaufsschutz nicht.",
     finishKeyInvalid: "Gib den vollständigen Wiederherstellungsschlüssel mit 52 Zeichen ein.",
+    startOver: "Neu beginnen",
   },
   sessionLimit: {
     title: "Melde eine Sitzung ab, um fortzufahren",

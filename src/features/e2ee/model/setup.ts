@@ -53,7 +53,14 @@ export const readStorageCheck = async (api: Pick<KeyApi, 'getAccountData'>) => {
   return typeof iv === 'string' ? iv : null;
 };
 
-const storageKeyId = async (api: SetupDeps['api'], pendingKeyId: string) => {
+export const refreshOwnIdentity = async ({ runtime, api }: { runtime: Pick<CryptoRuntime, 'use'>; api: Pick<KeyApi, 'send'> }) => {
+  await runtime.use(async (engine, userId) => {
+    const query = await engine.ownKeysQuery(userId);
+    if (query) await sendKeyRequests(engine, api.send, [query]);
+  });
+};
+
+export const storageKeyId = async (api: Pick<KeyApi, 'getAccountData'>, pendingKeyId: string) => {
   const current = (await api.getAccountData(DEFAULT_KEY_TYPE))?.key;
   return typeof current === 'string' && current ? current : pendingKeyId;
 };
@@ -104,6 +111,7 @@ const runSetup = async (deps: SetupDeps, recoveryKey: Uint8Array<ArrayBuffer>, o
   const { runtime, api } = deps;
   try {
     onStep('cross-signing');
+    await refreshOwnIdentity(deps);
     const seeds = await runtime.use((engine, userId) => engine.keptCrossSigning(userId)) ?? await newCrossSigning(deps, granted);
 
     onStep('backup');
