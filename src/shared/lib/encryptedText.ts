@@ -9,7 +9,6 @@ export interface EnvelopeToRead {
   messageId: string;
   sentAt?: string;
   envelope: Envelope;
-  commitment?: string;
 }
 
 export interface TextToEncrypt {
@@ -26,7 +25,7 @@ export interface SealedText {
 }
 
 export type EnvelopeText =
-  | { kind: 'text'; text: string; confirmed: boolean; frankingKey?: string; content?: Record<string, unknown> }
+  | { kind: 'text'; text: string; confirmed: boolean; frankingKey?: string; frankingCommitment?: string; content?: Record<string, unknown> }
   | { kind: 'reading' }
   | { kind: 'waiting' }
   | { kind: 'unverified' }
@@ -136,7 +135,7 @@ export const encryptText = async (text: TextToEncrypt) => {
   const { envelope, frankingKey, frankingCommitment } = await provider.encrypt(text);
   const own = provider.ownUserId();
   if (own) ownSends.set(ownKeyOf({ chatId: text.chatId, senderId: own, envelope }), {
-    kind: 'text', text: text.body, confirmed: true, frankingKey, ...(text.content ? { content: text.content } : {}),
+    kind: 'text', text: text.body, confirmed: true, frankingKey, frankingCommitment, ...(text.content ? { content: text.content } : {}),
   });
   return { envelope, frankingCommitment };
 };

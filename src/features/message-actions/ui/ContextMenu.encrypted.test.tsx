@@ -57,7 +57,7 @@ describe('ContextMenu in an encrypted chat', () => {
     const theirs = { ...sealed, sender_id: '2', is_own: false };
     setEncryptedTextProvider({
       ownUserId: () => '1', encrypt: async () => { throw new Error('unused'); }, subscribe: () => () => undefined,
-      read: async ({ messageId }) => ({ kind: 'text', text: 'hi', confirmed: true, ...(messageId === '12' ? { frankingKey: 'A'.repeat(43) } : {}) }),
+      read: async ({ messageId }) => ({ kind: 'text', text: 'hi', confirmed: true, frankingKey: 'A'.repeat(43), frankingCommitment: messageId === '14' ? 'other' : 'c' }),
     });
     const stamped = { ...theirs, id: '12', franking };
     const unstamped = { ...theirs, id: '13' };

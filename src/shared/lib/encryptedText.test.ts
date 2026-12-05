@@ -62,7 +62,7 @@ describe('encrypted text registry', () => {
 
     expect(sent.frankingCommitment).toBe('c');
     expect(envelopeText({ chatId: 'chat', senderId: 'anna', messageId: 'm2', envelope: sent.envelope }))
-      .toEqual({ kind: 'text', text: 'mine', confirmed: true, frankingKey: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' });
+      .toEqual({ kind: 'text', text: 'mine', confirmed: true, frankingKey: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', frankingCommitment: 'c' });
     expect(envelopeText({ chatId: 'chat', senderId: 'ben', messageId: 'm2', envelope: sent.envelope })).toEqual({ kind: 'reading' });
   });
 

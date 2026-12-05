@@ -32,7 +32,7 @@ export interface SealedText {
   frankingCommitment: string;
 }
 
-export type ReadResult = { kind: 'text'; text: string; confirmed: boolean; frankingKey?: string; content?: Record<string, unknown> } | Exclude<DecryptResult, { kind: 'decrypted' }>;
+export type ReadResult = { kind: 'text'; text: string; confirmed: boolean; frankingKey?: string; frankingCommitment?: string; content?: Record<string, unknown> } | Exclude<DecryptResult, { kind: 'decrypted' }>;
 
 type Runtime = Pick<CryptoRuntime, 'use' | 'keysChanged'>;
 type Send = KeyApi['send'];
@@ -86,7 +86,7 @@ export const decryptEnvelope = (runtime: Runtime, send: Send, read: EnvelopeToRe
     const { [FRANKING_FIELD]: frankingKey, ...content } = result.content;
     const { body, msgtype } = content;
     if (typeof body !== 'string' || typeof msgtype !== 'string') return { kind: 'failed' };
-    const franking = isFrankingKey(frankingKey) ? { frankingKey } : {};
+    const franking = isFrankingKey(frankingKey) ? { frankingKey, frankingCommitment: await frankingCommitment(frankingKey, body) } : {};
     if (msgtype === 'm.text') return { kind: 'text', text: body, confirmed: result.confirmed, ...franking };
     return MEDIA_TYPES.has(msgtype) ? { kind: 'text', text: body, confirmed: result.confirmed, content, ...franking } : { kind: 'failed' };
   },

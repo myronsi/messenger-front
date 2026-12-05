@@ -68,7 +68,7 @@ describe('encrypted text provider', () => {
     await expect(provider.read(read)).resolves.toMatchObject({ kind: 'text', text: 'from the backup', confirmed: false });
   });
 
-  it('keeps the franking key only when the commitment opens with it', async () => {
+  it('returns the franking key with the commitment it opens, whoever reads first', async () => {
     const server = new FakeKeyServer();
     const annaDevice = await protect(server, sessionId, userId);
     const benDevice = await protect(server, benSession, benId);
@@ -78,15 +78,13 @@ describe('encrypted text provider', () => {
 
     const opened = await vi.waitFor(async () => {
       benDevice.runtime.requestSync();
-      const result = await provider.read({ ...read, commitment: frankingCommitment });
+      const result = await provider.read(read);
       expect(result.kind).toBe('text');
       return result;
     }, { timeout: 15_000, interval: 50 });
 
-    expect(opened).toMatchObject({ kind: 'text', text: 'report me', frankingKey: expect.stringMatching(/^[A-Za-z0-9+/]{43}$/) });
-    expect(await provider.read({ ...read, commitment: 'A'.repeat(43) })).not.toHaveProperty('frankingKey');
-    expect(await provider.read(read)).not.toHaveProperty('frankingKey');
-    expect(await provider.read(read)).toMatchObject({ kind: 'text', text: 'report me' });
+    expect(opened).toMatchObject({ kind: 'text', text: 'report me', frankingKey: expect.stringMatching(/^[A-Za-z0-9+/]{43}$/), frankingCommitment });
+    expect(await provider.read(read)).toEqual(opened);
   }, 60_000);
 });
 

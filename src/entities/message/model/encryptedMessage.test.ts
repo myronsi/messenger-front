@@ -18,7 +18,7 @@ const readable = (unreadable: Set<string>) => setEncryptedTextProvider({
   encrypt: async () => { throw new Error('not used'); },
   read: async (read: EnvelopeToRead) => (unreadable.has(read.messageId)
     ? { kind: 'waiting' }
-    : { kind: 'text', text: `text ${read.messageId}`, confirmed: true, frankingKey: key(Number(read.messageId)) }),
+    : { kind: 'text', text: `text ${read.messageId}`, confirmed: true, frankingKey: key(Number(read.messageId)), frankingCommitment: 'c' }),
   subscribe: () => () => undefined,
 });
 
@@ -30,8 +30,9 @@ afterEach(() => {
 });
 
 describe('franked messages around a report', () => {
-  it('takes the reported message and up to 5 readable stamped messages on each side', async () => {
+  it('takes the reported message and up to 5 readable messages on each side whose stamp the decrypted commitment matches', async () => {
     const messages = Array.from({ length: 15 }, (_, index) => message(index + 1));
+    messages[3] = message(4, { franking: { ...stamp, commitment: 'other' } });
     messages[5] = message(6, { franking: undefined });
     messages[10] = message(11, { encrypted: undefined, content: 'plain' });
     readable(new Set(['9']));
@@ -39,7 +40,7 @@ describe('franked messages around a report', () => {
 
     const ids = frankedAround(messages, '8').map((entry) => entry.message_id);
 
-    expect(ids).toEqual(['2', '3', '4', '5', '7', '8', '10', '12', '13', '14', '15']);
+    expect(ids).toEqual(['1', '2', '3', '5', '7', '8', '10', '12', '13', '14', '15']);
     expect(frankedAround(messages, '8')[5]).toEqual({ message_id: '8', text: 'text 8', franking_key: key(8) });
   });
 

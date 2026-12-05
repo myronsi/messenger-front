@@ -5,13 +5,13 @@ import { envelopeText, useEnvelopeText, type EnvelopeText, type EnvelopeToRead }
 import { mediaPreview } from './encryptedMedia';
 import type { Message } from './types';
 
-type Readable = Pick<Message, 'id' | 'encrypted' | 'chat_id' | 'sender_id' | 'timestamp' | 'is_deleted'> & Partial<Pick<Message, 'franking'>>;
+type Readable = Pick<Message, 'id' | 'encrypted' | 'chat_id' | 'sender_id' | 'timestamp' | 'is_deleted'>;
 
 export const envelopeOf = (message: Readable | undefined | null): EnvelopeToRead | null => (
   message?.encrypted && !message.is_deleted && message.chat_id != null && message.sender_id != null
     ? {
       chatId: String(message.chat_id), senderId: String(message.sender_id), messageId: message.id == null ? '' : String(message.id),
-      sentAt: message.timestamp, envelope: message.encrypted, ...(message.franking ? { commitment: message.franking.commitment } : {}),
+      sentAt: message.timestamp, envelope: message.encrypted,
     }
     : null
 );
@@ -54,7 +54,7 @@ const FRANKED_SCAN = 50;
 export const frankedOf = (message: Message): FrankedMessage | null => {
   const read = message.franking ? envelopeOf(message) : null;
   const state = read ? envelopeText(read) : null;
-  return state?.kind === 'text' && state.frankingKey
+  return state?.kind === 'text' && state.frankingKey && state.frankingCommitment === message.franking?.commitment
     ? { message_id: String(message.id), text: state.text, franking_key: state.frankingKey }
     : null;
 };

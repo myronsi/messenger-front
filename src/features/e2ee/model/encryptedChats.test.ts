@@ -71,8 +71,8 @@ describe('encrypted direct chats', () => {
     expect(server.calls.some((call) => call.kind === 'to-device' && call.body.includes('hello Ben'))).toBe(false);
     expect(JSON.stringify(envelope)).not.toContain(frankingKey);
     expect(sealed.frankingCommitment).toBe(await frankingCommitment(frankingKey, 'hello Ben'));
-    await expect(readSoon(benDevice, anna, 'm1', envelope)).resolves.toEqual({ kind: 'text', text: 'hello Ben', confirmed: true, frankingKey });
-    await expect(read(annaDevice, anna, 'm1', envelope)).resolves.toEqual({ kind: 'text', text: 'hello Ben', confirmed: true, frankingKey });
+    await expect(readSoon(benDevice, anna, 'm1', envelope)).resolves.toEqual({ kind: 'text', text: 'hello Ben', confirmed: true, frankingKey, frankingCommitment: sealed.frankingCommitment });
+    await expect(read(annaDevice, anna, 'm1', envelope)).resolves.toEqual({ kind: 'text', text: 'hello Ben', confirmed: true, frankingKey, frankingCommitment: sealed.frankingCommitment });
   });
 
   it('sends a file whose key only the other member reads, and that member opens the file', async () => {
@@ -90,7 +90,7 @@ describe('encrypted direct chats', () => {
     expect(server.calls.some((call) => call.body.includes(info.key.k) || call.body.includes('contract.pdf'))).toBe(false);
     const result = (await readSoon(benDevice, anna, 'm2', envelope)) as ReadResult;
     expect(result).toMatchObject({ kind: 'text', text: 'signed', confirmed: true });
-    expect(result.kind === 'text' && result.frankingKey ? await frankingCommitment(result.frankingKey, 'signed') : null).toBe(commitment);
+    expect(result).toMatchObject({ frankingCommitment: commitment });
     const received = result.kind === 'text' ? parseMediaContent(result.content, [{ id: 'att-1', kind: 'file', part: null }]) : null;
     expect(received).toEqual(content);
     const opened = await decryptFile(ciphertext, (received as typeof content).file, 'application/pdf');
