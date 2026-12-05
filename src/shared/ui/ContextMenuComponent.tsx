@@ -31,6 +31,7 @@ export interface MenuAction {
   icon: LucideIcon;
   label: string;
   onClick: () => void;
+  disabled?: boolean;
 }
 
 const EDGE = 8;
@@ -55,8 +56,8 @@ const ContextMenuComponent = forwardRef<HTMLDivElement, ContextMenuProps>(
     ];
     const showMorePage = moreActions.length > 1;
     const goBack = () => setView({ name: 'main', direction: 'back' });
-    const renderAction = ({ key, icon: Icon, label, onClick }: MenuAction) => (
-      <button key={key} type="button" className={itemClass} onClick={onClick}>
+    const renderAction = ({ key, icon: Icon, label, onClick, disabled }: MenuAction) => (
+      <button key={key} type="button" className={`${itemClass} disabled:pointer-events-none disabled:opacity-60`} onClick={onClick} disabled={disabled}>
         <Icon className="w-4 h-4 mr-2" />
         <span className="truncate">{label}</span>
       </button>

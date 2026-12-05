@@ -32,6 +32,7 @@ export interface NewMessageEvent extends Omit<RichFields, 'outgoing'> {
   view_count?: number | null;
   read_by?: ReadReceiptInfo[];
   encrypted?: Message['encrypted'];
+  franking?: Message['franking'];
   mentions?: Message['mentions'];
   mentions_all?: boolean;
 }
@@ -41,6 +42,7 @@ export interface EditEvent {
   message_id: EntityId;
   new_content: string | FileMessageContent;
   encrypted?: Message['encrypted'];
+  franking?: Message['franking'];
   timestamp?: string;
 }
 

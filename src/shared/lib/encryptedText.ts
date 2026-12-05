@@ -18,8 +18,14 @@ export interface TextToEncrypt {
   content?: Record<string, unknown>;
 }
 
+export interface SealedText {
+  envelope: Envelope;
+  frankingKey: string;
+  frankingCommitment: string;
+}
+
 export type EnvelopeText =
-  | { kind: 'text'; text: string; confirmed: boolean; content?: Record<string, unknown> }
+  | { kind: 'text'; text: string; confirmed: boolean; frankingKey?: string; frankingCommitment?: string; content?: Record<string, unknown> }
   | { kind: 'reading' }
   | { kind: 'waiting' }
   | { kind: 'unverified' }
@@ -28,7 +34,7 @@ export type EnvelopeText =
 
 export interface EncryptedTextProvider {
   ownUserId(): string | null;
-  encrypt(text: TextToEncrypt): Promise<Envelope>;
+  encrypt(text: TextToEncrypt): Promise<SealedText>;
   read(read: EnvelopeToRead): Promise<Exclude<EnvelopeText, { kind: 'reading' | 'unavailable' }>>;
   subscribe(listener: () => void): () => void;
 }
@@ -37,9 +43,12 @@ export type DecryptedTextListener = (read: EnvelopeToRead, text: string) => void
 
 const READING: EnvelopeText = { kind: 'reading' };
 const UNAVAILABLE: EnvelopeText = { kind: 'unavailable' };
+const FAILED: EnvelopeText = { kind: 'failed' };
 const WANTED_MAX = 2000;
 const pending = () => (provider ? READING : UNAVAILABLE);
 const cache = new Map<string, EnvelopeText>();
+const bindings = new Map<string, string>();
+const ownSends = new Map<string, EnvelopeText>();
 const running = new Set<string>();
 const wanted = new Map<string, EnvelopeToRead>();
 const listeners = new Set<() => void>();
@@ -48,7 +57,36 @@ let provider: EncryptedTextProvider | null = null;
 let generation = 0;
 let stopProvider: (() => void) | null = null;
 
-const keyOf = (senderId: string, envelope: Envelope) => `${senderId}|${envelope.session_id}|${envelope.ciphertext}`;
+const envelopeKeyOf = (senderId: string, envelope: Envelope) => `${senderId}|${envelope.session_id}|${envelope.ciphertext}`;
+const placeOf = (read: EnvelopeToRead) => (read.chatId && read.messageId ? `${read.chatId}|${read.messageId}` : null);
+const keyOf = (read: EnvelopeToRead) => {
+  const place = placeOf(read);
+  return place ? `${place}|${envelopeKeyOf(read.senderId, read.envelope)}` : null;
+};
+const ownKeyOf = (read: Pick<EnvelopeToRead, 'chatId' | 'senderId' | 'envelope'>) => `${read.chatId}|${envelopeKeyOf(read.senderId, read.envelope)}`;
+
+const replayed = (read: EnvelopeToRead) => {
+  const bound = bindings.get(envelopeKeyOf(read.senderId, read.envelope));
+  return bound !== undefined && bound !== placeOf(read);
+};
+
+const bind = (read: EnvelopeToRead) => {
+  const place = placeOf(read);
+  const envelopeKey = envelopeKeyOf(read.senderId, read.envelope);
+  if (place && !bindings.has(envelopeKey)) bindings.set(envelopeKey, place);
+};
+
+const cachedFor = (read: EnvelopeToRead, key: string) => {
+  if (replayed(read)) return FAILED;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const own = ownSends.get(ownKeyOf(read));
+  if (!own) return undefined;
+  bind(read);
+  ownSends.delete(ownKeyOf(read));
+  cache.set(key, own);
+  return own;
+};
 let version = 0;
 const notify = () => {
   version += 1;
@@ -94,16 +132,19 @@ export class EncryptionUnavailable extends Error {
 
 export const encryptText = async (text: TextToEncrypt) => {
   if (!provider) throw new EncryptionUnavailable();
-  const envelope = await provider.encrypt(text);
+  const { envelope, frankingKey, frankingCommitment } = await provider.encrypt(text);
   const own = provider.ownUserId();
-  if (own) cache.set(keyOf(own, envelope), { kind: 'text', text: text.body, confirmed: true, ...(text.content ? { content: text.content } : {}) });
-  return envelope;
+  if (own) ownSends.set(ownKeyOf({ chatId: text.chatId, senderId: own, envelope }), {
+    kind: 'text', text: text.body, confirmed: true, frankingKey, frankingCommitment, ...(text.content ? { content: text.content } : {}),
+  });
+  return { envelope, frankingCommitment };
 };
 
 function startReading(key: string, read: EnvelopeToRead) {
   if (settled(cache.get(key))) return;
   want(key, read);
   if (!provider || running.has(key)) return;
+  bind(read);
   running.add(key);
   const reading = provider;
   const started = generation;
@@ -118,10 +159,12 @@ function startReading(key: string, read: EnvelopeToRead) {
 }
 
 export const readEnvelope = async (read: EnvelopeToRead): Promise<EnvelopeText> => {
-  const key = keyOf(read.senderId, read.envelope);
-  const cached = cache.get(key);
-  if (cached?.kind === 'text' || !provider) return cached ?? pending();
+  const key = keyOf(read);
+  const cached = key ? cachedFor(read, key) : undefined;
+  if (cached?.kind === 'text' || cached === FAILED || !provider) return cached ?? pending();
+  if (key) bind(read);
   const result = await provider.read(read).catch(() => ({ kind: 'waiting' }) as const);
+  if (!key) return result;
   if (settled(result)) cache.set(key, result);
   finished(key, read, result);
   notify();
@@ -129,8 +172,9 @@ export const readEnvelope = async (read: EnvelopeToRead): Promise<EnvelopeText> 
 };
 
 export const envelopeText = (read: EnvelopeToRead): EnvelopeText => {
-  const key = keyOf(read.senderId, read.envelope);
-  const cached = cache.get(key);
+  const key = keyOf(read);
+  if (!key) return pending();
+  const cached = cachedFor(read, key);
   if (cached) return cached;
   startReading(key, read);
   return pending();
@@ -142,10 +186,10 @@ const subscribe = (listener: () => void) => {
 };
 
 export const useEnvelopeText = (read: EnvelopeToRead | null): EnvelopeText | null => {
-  const key = read ? keyOf(read.senderId, read.envelope) : null;
-  const entry = useSyncExternalStore(subscribe, () => (key ? cache.get(key) ?? pending() : null));
+  const key = read ? keyOf(read) : null;
+  const entry = useSyncExternalStore(subscribe, () => (read && key ? cachedFor(read, key) ?? pending() : read ? pending() : null));
   useEffect(() => {
-    if (read && key && !cache.has(key)) startReading(key, read);
+    if (read && key && !cachedFor(read, key)) startReading(key, read);
   });
   return entry;
 };
@@ -154,6 +198,8 @@ export const useEncryptedTextVersion = () => useSyncExternalStore(subscribe, () 
 
 export const resetEncryptedTextCache = () => {
   cache.clear();
+  bindings.clear();
+  ownSends.clear();
   running.clear();
   wanted.clear();
   notify();

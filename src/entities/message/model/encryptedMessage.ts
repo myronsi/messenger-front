@@ -1,3 +1,5 @@
+import type { EntityId } from '@/shared/api/entityId';
+import type { components } from '@/shared/api/generated/schema';
 import type { Translations } from '@/shared/contexts/LanguageContext';
 import { envelopeText, useEnvelopeText, type EnvelopeText, type EnvelopeToRead } from '@/shared/lib/encryptedText';
 import { mediaPreview } from './encryptedMedia';
@@ -8,7 +10,7 @@ type Readable = Pick<Message, 'id' | 'encrypted' | 'chat_id' | 'sender_id' | 'ti
 export const envelopeOf = (message: Readable | undefined | null): EnvelopeToRead | null => (
   message?.encrypted && !message.is_deleted && message.chat_id != null && message.sender_id != null
     ? {
-      chatId: String(message.chat_id), senderId: String(message.sender_id), messageId: String(message.id),
+      chatId: String(message.chat_id), senderId: String(message.sender_id), messageId: message.id == null ? '' : String(message.id),
       sentAt: message.timestamp, envelope: message.encrypted,
     }
     : null
@@ -42,6 +44,32 @@ export const decryptedText = (message: Readable | undefined | null): string | nu
 export const decryptedPreview = (message: Readable & Pick<Message, 'content'>, translations: Translations) => {
   const read = envelopeOf(message);
   return read ? encryptedPreview(message, envelopeText(read), translations) : null;
+};
+
+type FrankedMessage = components['schemas']['FrankedMessage'];
+
+const FRANKED_REACH = 5;
+const FRANKED_SCAN = 50;
+
+export const frankedOf = (message: Message): FrankedMessage | null => {
+  const read = message.franking ? envelopeOf(message) : null;
+  const state = read ? envelopeText(read) : null;
+  return state?.kind === 'text' && state.frankingKey && state.frankingCommitment === message.franking?.commitment
+    ? { message_id: String(message.id), text: state.text, franking_key: state.frankingKey }
+    : null;
+};
+
+const franked = (messages: Message[]) => messages.map(frankedOf).filter((entry): entry is FrankedMessage => entry !== null);
+
+export const frankedAround = (messages: Message[], messageId: EntityId): FrankedMessage[] => {
+  const index = messages.findIndex((message) => String(message.id) === String(messageId));
+  if (index < 0) return [];
+  const reported = frankedOf(messages[index]);
+  return [
+    ...franked(messages.slice(Math.max(0, index - FRANKED_SCAN), index)).slice(-FRANKED_REACH),
+    ...(reported ? [reported] : []),
+    ...franked(messages.slice(index + 1, index + 1 + FRANKED_SCAN)).slice(0, FRANKED_REACH),
+  ];
 };
 
 export const plainText = (message: Message) => {

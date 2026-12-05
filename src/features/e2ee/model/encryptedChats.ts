@@ -3,6 +3,7 @@ import type { CryptoRuntime } from './cryptoRuntime';
 import type { CryptoEngine } from './engine';
 import type { KeyApi } from './keyApi';
 import type { DecryptResult } from './roomCrypto';
+import { createFrankingKey, FRANKING_FIELD, frankingCommitment, isFrankingKey } from './franking';
 import { sendKeyRequests } from './sendKeyRequests';
 
 export type Envelope = components['schemas']['E2EEEnvelope'];
@@ -25,7 +26,13 @@ export interface EnvelopeToRead {
   envelope: Envelope;
 }
 
-export type ReadResult = { kind: 'text'; text: string; confirmed: boolean; content?: Record<string, unknown> } | Exclude<DecryptResult, { kind: 'decrypted' }>;
+export interface SealedText {
+  envelope: Envelope;
+  frankingKey: string;
+  frankingCommitment: string;
+}
+
+export type ReadResult = { kind: 'text'; text: string; confirmed: boolean; frankingKey?: string; frankingCommitment?: string; content?: Record<string, unknown> } | Exclude<DecryptResult, { kind: 'decrypted' }>;
 
 type Runtime = Pick<CryptoRuntime, 'use' | 'keysChanged'>;
 type Send = KeyApi['send'];
@@ -47,7 +54,7 @@ const isEnvelope = (value: Record<string, unknown>): value is Envelope => value.
   && typeof value.sender_key === 'string' && typeof value.device_id === 'string';
 
 export const encryptText = (runtime: Runtime, send: Send, chatId: string, memberIds: string[], text: EncryptedText) => runtime.use(
-  async (engine, ownUserId) => {
+  async (engine, ownUserId): Promise<SealedText> => {
     const server = serverNameOf(ownUserId);
     const users = [...new Set([ownUserId, ...memberIds.map((id) => matrixUser(id, server))])];
     const roomId = matrixRoom(chatId, server);
@@ -56,10 +63,13 @@ export const encryptText = (runtime: Runtime, send: Send, chatId: string, member
     const claim = await engine.missingSessions(users);
     if (claim) await sendKeyRequests(engine, send, [claim]);
     await sendKeyRequests(engine, send, await engine.shareRoomKey(roomId, users));
-    const encrypted = JSON.parse(await engine.encrypt(roomId, JSON.stringify(text.content ?? { msgtype: 'm.text', body: text.body }))) as Record<string, unknown>;
+    const frankingKey = createFrankingKey();
+    const content = { ...(text.content ?? { msgtype: 'm.text', body: text.body }), [FRANKING_FIELD]: frankingKey };
+    const encrypted = JSON.parse(await engine.encrypt(roomId, JSON.stringify(content))) as Record<string, unknown>;
     if (!isEnvelope(encrypted)) throw new Error('the crypto engine returned an unexpected envelope');
     const { algorithm, ciphertext, session_id: sessionId, sender_key: senderKey, device_id: deviceId } = encrypted;
-    return { algorithm, ciphertext, session_id: sessionId, sender_key: senderKey, device_id: deviceId } satisfies Envelope;
+    const envelope: Envelope = { algorithm, ciphertext, session_id: sessionId, sender_key: senderKey, device_id: deviceId };
+    return { envelope, frankingKey, frankingCommitment: await frankingCommitment(frankingKey, text.body) };
   },
 );
 
@@ -73,10 +83,12 @@ export const decryptEnvelope = (runtime: Runtime, send: Send, read: EnvelopeToRe
       sender, eventId: `$${read.messageId}`, sentAt: Date.parse(read.sentAt) || 0, content: { ...read.envelope },
     });
     if (result.kind !== 'decrypted') return result;
-    const { body, msgtype } = result.content;
+    const { [FRANKING_FIELD]: frankingKey, ...content } = result.content;
+    const { body, msgtype } = content;
     if (typeof body !== 'string' || typeof msgtype !== 'string') return { kind: 'failed' };
-    if (msgtype === 'm.text') return { kind: 'text', text: body, confirmed: result.confirmed };
-    return MEDIA_TYPES.has(msgtype) ? { kind: 'text', text: body, confirmed: result.confirmed, content: result.content } : { kind: 'failed' };
+    const franking = isFrankingKey(frankingKey) ? { frankingKey, frankingCommitment: await frankingCommitment(frankingKey, body) } : {};
+    if (msgtype === 'm.text') return { kind: 'text', text: body, confirmed: result.confirmed, ...franking };
+    return MEDIA_TYPES.has(msgtype) ? { kind: 'text', text: body, confirmed: result.confirmed, content, ...franking } : { kind: 'failed' };
   },
 );
 

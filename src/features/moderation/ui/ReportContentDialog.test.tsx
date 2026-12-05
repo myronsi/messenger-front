@@ -80,10 +80,14 @@ describe('ReportContentDialog', () => {
     expect(mocks.reportMessage).not.toHaveBeenCalled();
   });
 
-  it.each([[429, 'You sent too many reports today. Try again tomorrow.'], [500, 'Could not send the report. Try again.']])(
+  it.each([
+    [429, undefined, 'You sent too many reports today. Try again tomorrow.'],
+    [500, undefined, 'Could not send the report. Try again.'],
+    [422, { errors: [{ field: '/franked/0/franking_key', message: 'does not open' }] }, 'This report could not be checked. Try again later.'],
+  ])(
     'stays open and explains a %s failure',
-    async (status, text) => {
-      mocks.reportMessage.mockReturnValue(result(Promise.reject({ status })));
+    async (status, data, text) => {
+      mocks.reportMessage.mockReturnValue(result(Promise.reject({ status, data })));
       const onClose = vi.fn();
       render(<ReportContentDialog request={message} onClose={onClose} />);
       fireEvent.click(screen.getByRole('radio', { name: 'Spam' }));

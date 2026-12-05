@@ -148,6 +148,7 @@ export interface Message extends RichFields, CommentFields {
   read_by: ReadReceiptInfo[];
   mentions?: EntityId[];
   mentions_all?: boolean; encrypted?: components['schemas']['E2EEEnvelope']; chat_id?: EntityId; decrypted_text?: string;
+  franking?: components['schemas']['E2EEFranking'];
   import?: MessageImportInfo | null; signature?: string | null; posted_as_channel?: boolean;
 }
 

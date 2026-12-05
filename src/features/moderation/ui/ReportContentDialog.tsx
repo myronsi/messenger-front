@@ -7,6 +7,7 @@ import { toast } from '@/shared/ui/sonner';
 import type { ContentReportRequest } from '@/entities/message';
 import { useReportGroupMutation, useReportMessageMutation, type ContentReportReason } from '../api/moderationApi';
 import { CONTENT_REPORT_REASONS, MAX_CONTENT_REPORT_NOTE } from '../model/accountStatus';
+import { refusedFranked } from '../model/frankedReport';
 import { GuidelinesHint } from './GuidelinesHint';
 import { ReasonChips } from './ReasonChips';
 
@@ -39,13 +40,13 @@ export const ReportContentDialog = ({ request, onClose }: ReportContentDialogPro
     setError(null);
     const body = { reason, note: note.trim() || null };
     try {
-      if (request.kind === 'message') await reportMessage({ chatId: request.chatId, messageId: request.messageId, ...body }).unwrap();
+      if (request.kind === 'message') await reportMessage({ chatId: request.chatId, messageId: request.messageId, franked: request.franked, ...body }).unwrap();
       else await reportGroup({ chatId: request.chatId, ...body }).unwrap();
       toast(t.sent);
       onClose();
     } catch (caught) {
       const status = statusOf(caught);
-      setError(status === 429 ? t.tooMany : status === 422 && illegal ? t.noteRequired : t.failed);
+      setError(status === 429 ? t.tooMany : refusedFranked(caught) ? t.reportUncheckable : status === 422 && illegal ? t.noteRequired : t.failed);
     }
   };
 

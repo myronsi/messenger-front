@@ -11,7 +11,7 @@ const provider = (result: Awaited<ReturnType<EncryptedTextProvider['read']>>) =>
   const listeners = new Set<() => void>();
   const value = {
     ownUserId: () => 'anna',
-    encrypt: vi.fn(async () => ({ ...envelope, ciphertext: 'own' })),
+    encrypt: vi.fn(async () => ({ envelope: { ...envelope, ciphertext: 'own' }, frankingKey: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', frankingCommitment: 'c' })),
     read: vi.fn(async () => result),
     subscribe: (listener: () => void) => {
       listeners.add(listener);
@@ -60,8 +60,35 @@ describe('encrypted text registry', () => {
 
     const sent = await encryptText({ chatId: 'chat', memberIds: ['ben'], body: 'mine' });
 
-    expect(envelopeText({ chatId: 'chat', senderId: 'anna', messageId: 'm2', envelope: sent })).toEqual({ kind: 'text', text: 'mine', confirmed: true });
-    expect(envelopeText({ chatId: 'chat', senderId: 'ben', messageId: 'm2', envelope: sent })).toEqual({ kind: 'reading' });
+    expect(sent.frankingCommitment).toBe('c');
+    expect(envelopeText({ chatId: 'chat', senderId: 'anna', messageId: 'm2', envelope: sent.envelope }))
+      .toEqual({ kind: 'text', text: 'mine', confirmed: true, frankingKey: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', frankingCommitment: 'c' });
+    expect(envelopeText({ chatId: 'chat', senderId: 'ben', messageId: 'm2', envelope: sent.envelope })).toEqual({ kind: 'reading' });
+  });
+
+  it('never caches or binds a read without a message id', async () => {
+    const source = provider({ kind: 'text', text: 'push', confirmed: true });
+    setEncryptedTextProvider(source);
+    const idless = { ...read, messageId: '' };
+
+    await expect(readEnvelope(idless)).resolves.toMatchObject({ kind: 'text', text: 'push' });
+    await expect(readEnvelope(idless)).resolves.toMatchObject({ kind: 'text', text: 'push' });
+    expect(envelopeText(idless)).toEqual({ kind: 'reading' });
+    expect(source.read).toHaveBeenCalledTimes(2);
+
+    await expect(readEnvelope(read)).resolves.toMatchObject({ kind: 'text', text: 'push' });
+    expect(source.read).toHaveBeenCalledTimes(3);
+  });
+
+  it('fails a replay under another message id until the cache is reset', async () => {
+    setEncryptedTextProvider(provider({ kind: 'text', text: 'hello', confirmed: true }));
+    await readEnvelope(read);
+
+    await expect(readEnvelope({ ...read, messageId: 'm2' })).resolves.toEqual({ kind: 'failed' });
+    expect(envelopeText({ ...read, chatId: 'other' })).toEqual({ kind: 'failed' });
+
+    resetEncryptedTextCache();
+    await expect(readEnvelope({ ...read, messageId: 'm2' })).resolves.toMatchObject({ kind: 'text' });
   });
 
   it('hands every newly decrypted text to the listeners once', async () => {
@@ -100,3 +127,4 @@ describe('encrypted text registry', () => {
     expect(source.read).not.toHaveBeenCalled();
   });
 });
+

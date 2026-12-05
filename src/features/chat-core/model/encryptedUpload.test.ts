@@ -39,7 +39,7 @@ describe('encrypted file send', () => {
       options.onProgress(100);
       return { id: 'att-1' };
     });
-    encryptText.mockResolvedValue(envelope);
+    encryptText.mockResolvedValue({ envelope, frankingCommitment: 'commitment' });
     authFetch.mockResolvedValue(new Response(JSON.stringify({ id: 'm1' }), { status: 201 }));
     const progress: number[] = [];
     const upload = createEncryptedUpload('7', ['1', '2']);
@@ -57,7 +57,7 @@ describe('encrypted file send', () => {
     const [url, init] = authFetch.mock.calls[0] as [string, RequestInit];
     expect(url).toMatch(/\/chats\/7\/messages$/);
     const body = JSON.parse(String(init.body)) as Record<string, unknown>;
-    expect(body).toEqual({ client_temp_id: 'tmp-1', type: 'file', attachment_id: 'att-1', encrypted: envelope, reply_to: '41' });
+    expect(body).toEqual({ client_temp_id: 'tmp-1', type: 'file', attachment_id: 'att-1', encrypted: envelope, franking_commitment: 'commitment', reply_to: '41' });
     expect(JSON.stringify(body)).not.toContain(info.key.k);
     expect(progress).toEqual([10, 52.5, 95, 100]);
   });
@@ -66,7 +66,7 @@ describe('encrypted file send', () => {
     const { ContentTooLarge, createEncryptedUpload } = await import('./encryptedUpload');
     encryptMedia.mockResolvedValue({ ciphertext: new Blob(['x']), info });
     uploadCiphertext.mockResolvedValue({ id: 'att-1' });
-    encryptText.mockResolvedValue({ ...envelope, ciphertext: 'c'.repeat(24 * 1024 + 1) });
+    encryptText.mockResolvedValue({ envelope: { ...envelope, ciphertext: 'c'.repeat(24 * 1024 + 1) }, frankingCommitment: 'commitment' });
     const upload = createEncryptedUpload('7', ['1']);
     await expect(upload({ url: '/messages/upload', formData: form(new File(['x'], 'a.txt')) })).rejects.toBeInstanceOf(ContentTooLarge);
     expect(authFetch).not.toHaveBeenCalled();
@@ -80,7 +80,7 @@ describe('encrypted file send', () => {
       controller.abort();
       return { id: 'att-1' };
     });
-    encryptText.mockResolvedValue(envelope);
+    encryptText.mockResolvedValue({ envelope, frankingCommitment: 'commitment' });
     const upload = createEncryptedUpload('7', ['1']);
     await expect(upload({ url: '/messages/upload', formData: form(new File(['x'], 'a.txt')), signal: controller.signal })).rejects.toThrow('Upload cancelled');
     expect(authFetch).not.toHaveBeenCalled();

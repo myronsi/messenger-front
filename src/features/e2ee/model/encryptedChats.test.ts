@@ -7,6 +7,7 @@ import { parseMediaContent } from '@/shared/e2eeMedia/parseContent';
 import { FakeKeyServer } from '../test/fakeKeyServer';
 import { device, otherSession, runtimes, sessionId, userId } from '../test/setupDevice';
 import { decryptEnvelope, encryptText, matrixRoom, MEGOLM, restoreRoomKeys, type Envelope, type ReadResult } from './encryptedChats';
+import { frankingCommitment } from './franking';
 import { protectHistory } from './setup';
 import { restoreStoredSecrets } from './storedSecrets';
 
@@ -62,13 +63,16 @@ describe('encrypted direct chats', () => {
     const annaDevice = await ready(server, sessionId, userId);
     const benDevice = await ready(server, benSession, benId);
 
-    const envelope = await encryptText(annaDevice.runtime, annaDevice.api.send, chatId, [ben], { body: 'hello Ben' });
+    const sealed = await encryptText(annaDevice.runtime, annaDevice.api.send, chatId, [ben], { body: 'hello Ben' });
+    const { envelope, frankingKey } = sealed;
 
     expect(envelope).toMatchObject({ algorithm: MEGOLM, device_id: sessionId });
     expect(JSON.stringify(envelope)).not.toContain('hello Ben');
     expect(server.calls.some((call) => call.kind === 'to-device' && call.body.includes('hello Ben'))).toBe(false);
-    await expect(readSoon(benDevice, anna, 'm1', envelope)).resolves.toEqual({ kind: 'text', text: 'hello Ben', confirmed: true });
-    await expect(read(annaDevice, anna, 'm1', envelope)).resolves.toEqual({ kind: 'text', text: 'hello Ben', confirmed: true });
+    expect(JSON.stringify(envelope)).not.toContain(frankingKey);
+    expect(sealed.frankingCommitment).toBe(await frankingCommitment(frankingKey, 'hello Ben'));
+    await expect(readSoon(benDevice, anna, 'm1', envelope)).resolves.toEqual({ kind: 'text', text: 'hello Ben', confirmed: true, frankingKey, frankingCommitment: sealed.frankingCommitment });
+    await expect(read(annaDevice, anna, 'm1', envelope)).resolves.toEqual({ kind: 'text', text: 'hello Ben', confirmed: true, frankingKey, frankingCommitment: sealed.frankingCommitment });
   });
 
   it('sends a file whose key only the other member reads, and that member opens the file', async () => {
@@ -79,12 +83,14 @@ describe('encrypted direct chats', () => {
     const { ciphertext, info } = await encryptFile(new Blob([plain]));
     const content = fileContent({ file: { url: 'att-1', ...info }, name: 'contract.pdf', mimetype: 'application/pdf', size: plain.length }, 'signed');
 
-    const envelope = await encryptText(annaDevice.runtime, annaDevice.api.send, chatId, [ben], { body: content.body, content: { ...content } });
+    const sealed = await encryptText(annaDevice.runtime, annaDevice.api.send, chatId, [ben], { body: content.body, content: { ...content } });
+    const { envelope, frankingCommitment: commitment } = sealed;
 
     expect(JSON.stringify(envelope)).not.toContain(info.key.k);
     expect(server.calls.some((call) => call.body.includes(info.key.k) || call.body.includes('contract.pdf'))).toBe(false);
     const result = (await readSoon(benDevice, anna, 'm2', envelope)) as ReadResult;
     expect(result).toMatchObject({ kind: 'text', text: 'signed', confirmed: true });
+    expect(result).toMatchObject({ frankingCommitment: commitment });
     const received = result.kind === 'text' ? parseMediaContent(result.content, [{ id: 'att-1', kind: 'file', part: null }]) : null;
     expect(received).toEqual(content);
     const opened = await decryptFile(ciphertext, (received as typeof content).file, 'application/pdf');
@@ -95,7 +101,7 @@ describe('encrypted direct chats', () => {
     const server = new FakeKeyServer();
     const annaDevice = await ready(server, sessionId, userId);
     const benDevice = await ready(server, benSession, benId);
-    const envelope = await encryptText(annaDevice.runtime, annaDevice.api.send, chatId, [ben], { body: 'from Anna' });
+    const { envelope } = await encryptText(annaDevice.runtime, annaDevice.api.send, chatId, [ben], { body: 'from Anna' });
     await readSoon(benDevice, anna, 'm1', envelope);
 
     await expect(read(benDevice, ben, 'm1', envelope)).resolves.not.toMatchObject({ kind: 'text' });
@@ -105,21 +111,21 @@ describe('encrypted direct chats', () => {
     const server = new FakeKeyServer();
     const annaDevice = await ready(server, sessionId, userId);
     const benDevice = await ready(server, benSession, benId);
-    const envelope = await encryptText(annaDevice.runtime, annaDevice.api.send, chatId, [ben], { body: 'later' });
+    const { envelope } = await encryptText(annaDevice.runtime, annaDevice.api.send, chatId, [ben], { body: 'later' });
 
     await expect(read(benDevice, anna, 'm1', envelope)).resolves.toEqual({ kind: 'waiting' });
     const changed = vi.fn();
     benDevice.runtime.subscribeKeys(changed);
     benDevice.runtime.requestSync();
     await vi.waitFor(() => expect(changed).toHaveBeenCalled());
-    await expect(read(benDevice, anna, 'm1', envelope)).resolves.toEqual({ kind: 'text', text: 'later', confirmed: true });
+    await expect(read(benDevice, anna, 'm1', envelope)).resolves.toMatchObject({ kind: 'text', text: 'later', confirmed: true });
   });
 
   it('backs up every room key, so a new device of the sender reads the history with the recovery key', async () => {
     const server = new FakeKeyServer();
     const annaDevice = await ready(server, sessionId, userId);
     await ready(server, benSession, benId);
-    const envelope = await encryptText(annaDevice.runtime, annaDevice.api.send, chatId, [ben], { body: 'kept in the backup' });
+    const { envelope } = await encryptText(annaDevice.runtime, annaDevice.api.send, chatId, [ben], { body: 'kept in the backup' });
     const version = server.backups.get(userId)!.version;
     await vi.waitFor(() => expect(Object.keys(server.backupKeys(userId, version).rooms)).toEqual([matrixRoom(chatId, 'messenger')]));
 
@@ -128,14 +134,14 @@ describe('encrypted direct chats', () => {
     await restoreStoredSecrets(newDevice, annaDevice.recoveryKey, null, 'pending-key-id');
     await expect(restoreRoomKeys(newDevice.runtime, newDevice.api, version)).resolves.toBe(1);
 
-    await expect(read(newDevice, anna, 'm1', envelope)).resolves.toEqual({ kind: 'text', text: 'kept in the backup', confirmed: false });
+    await expect(read(newDevice, anna, 'm1', envelope)).resolves.toMatchObject({ kind: 'text', text: 'kept in the backup', confirmed: false });
   });
 
   it('backs up the keys a member receives from the other member', async () => {
     const server = new FakeKeyServer();
     const annaDevice = await ready(server, sessionId, userId);
     const benDevice = await ready(server, benSession, benId);
-    const envelope = await encryptText(annaDevice.runtime, annaDevice.api.send, chatId, [ben], { body: 'for Ben' });
+    const { envelope } = await encryptText(annaDevice.runtime, annaDevice.api.send, chatId, [ben], { body: 'for Ben' });
     await readSoon(benDevice, anna, 'm1', envelope);
     const version = server.backups.get(benId)!.version;
 

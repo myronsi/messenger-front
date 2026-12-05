@@ -40,7 +40,7 @@ describe('encrypted text provider', () => {
     await protect(server, benSession, benId);
     const provider = providerOf(annaDevice);
 
-    const envelope = await provider.encrypt({ chatId, memberIds: [ben], body: 'hello' });
+    const { envelope } = await provider.encrypt({ chatId, memberIds: [ben], body: 'hello' });
 
     expect(provider.ownUserId()).toBe(anna);
     expect(envelope.device_id).toBe(sessionId);
@@ -52,7 +52,7 @@ describe('encrypted text provider', () => {
     const server = new FakeKeyServer();
     const annaDevice = await protect(server, sessionId, userId);
     await protect(server, benSession, benId);
-    const envelope = await providerOf(annaDevice).encrypt({ chatId, memberIds: [ben], body: 'from the backup' });
+    const { envelope } = await providerOf(annaDevice).encrypt({ chatId, memberIds: [ben], body: 'from the backup' });
     const version = server.backups.get(userId)!.version;
     await vi.waitFor(() => expect(Object.keys(server.backupKeys(userId, version).rooms)).toHaveLength(1));
     const newDevice = await device(server, otherSession, userId);
@@ -65,6 +65,26 @@ describe('encrypted text provider', () => {
     await expect(provider.read(read)).resolves.toEqual({ kind: 'waiting' });
 
     await vi.waitFor(() => expect(changed).toHaveBeenCalled());
-    await expect(provider.read(read)).resolves.toEqual({ kind: 'text', text: 'from the backup', confirmed: false });
+    await expect(provider.read(read)).resolves.toMatchObject({ kind: 'text', text: 'from the backup', confirmed: false });
   });
+
+  it('returns the franking key with the commitment it opens, whoever reads first', async () => {
+    const server = new FakeKeyServer();
+    const annaDevice = await protect(server, sessionId, userId);
+    const benDevice = await protect(server, benSession, benId);
+    const { envelope, frankingCommitment } = await providerOf(annaDevice).encrypt({ chatId, memberIds: [ben], body: 'report me' });
+    const provider = providerOf(benDevice);
+    const read = { chatId, senderId: anna, messageId: 'm1', envelope };
+
+    const opened = await vi.waitFor(async () => {
+      benDevice.runtime.requestSync();
+      const result = await provider.read(read);
+      expect(result.kind).toBe('text');
+      return result;
+    }, { timeout: 15_000, interval: 50 });
+
+    expect(opened).toMatchObject({ kind: 'text', text: 'report me', frankingKey: expect.stringMatching(/^[A-Za-z0-9+/]{43}$/), frankingCommitment });
+    expect(await provider.read(read)).toEqual(opened);
+  }, 60_000);
 });
+
