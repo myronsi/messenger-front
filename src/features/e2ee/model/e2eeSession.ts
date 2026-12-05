@@ -22,25 +22,39 @@ export const runtime = createCryptoRuntime({
 });
 
 let knownSession = getTokenSession(getAccessToken());
+let wanted = 0;
+let switching = Promise.resolve();
+
+const follow = () => {
+  if (wanted > 0 && knownSession) runtime.start(knownSession);
+};
 
 subscribeToAccessToken((token) => {
   const next = getTokenSession(token);
   const previous = knownSession;
+  if (previous === next) return;
   knownSession = next;
-  if (!previous || previous === next) return;
-  void runtime.stop().then(() => storeKeys.forget(previous)).catch(() => undefined);
+  if (!previous) {
+    follow();
+    return;
+  }
+  switching = switching
+    .then(() => runtime.stop())
+    .then(() => storeKeys.forget(previous))
+    .catch(() => undefined)
+    .then(() => { if (knownSession === next) follow(); });
 });
 
 export const startE2eeSession = () => {
-  const sessionId = getTokenSession(getAccessToken());
-  if (!sessionId) return () => undefined;
-  knownSession = sessionId;
-  runtime.start(sessionId);
+  wanted += 1;
+  knownSession = getTokenSession(getAccessToken());
+  follow();
   const stopRealtime = realtime.subscribe({
     onOpen: () => runtime.requestSync(),
     onEvent: (event) => { if (event.type === 'e2ee_sync') runtime.requestSync(); },
   });
   return () => {
+    wanted -= 1;
     stopRealtime();
     void runtime.stop();
   };
