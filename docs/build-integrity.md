@@ -50,7 +50,7 @@ The script downloads the hashes file of the tag from the GitHub release (or read
 Use the Node and npm versions from the header: the script warns when they differ.
 
 - The clone uses `core.autocrlf=false`, so a Windows checkout has the repository's bytes (with CRLF line endings `boot.js`, `index.html` and the chunks come out different).
-- The precompressed `.gz` and `.br` files can come out differently on another machine even with the same Node version: Node's zlib output can differ between operating systems and CPUs (v0.6.42 rebuilt on Windows gave 40 different `.gz` files with identical contents). A rebuilt `.gz` or `.br` that unpacks to the listed file counts as a match (the script prints how many). With `--live`, every served `.gz` and `.br` must match the hashes file byte for byte and unpack to the listed file.
+- The precompressed `.gz` and `.br` files can come out differently on another machine even with the same Node version: Node's zlib output can differ between operating systems and CPUs (v0.6.42 rebuilt on Windows gave 73 precompressed files with other bytes but the same contents). A rebuilt `.gz` or `.br` that unpacks to the listed file counts as a match (the script prints how many). With `--live`, every served `.gz` and `.br` must match the hashes file byte for byte and unpack to the listed file.
 
 ## Reproducible builds
 
