@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.6.42](https://github.com/myronsi/messenger-front/compare/v0.6.41...v0.6.42) (2026-12-05)
+
+
+### Features
+
+* **e2ee:** crypto worker, history protection setup and session-limit sign-in ([#308](https://github.com/myronsi/messenger-front/issues/308)) ([8c91488](https://github.com/myronsi/messenger-front/commit/8c914881f899607da47b9c1c3e23b0ac69cc641a))
+* **e2ee:** finish an interrupted history protection setup and keep local keys ([#311](https://github.com/myronsi/messenger-front/issues/311)) ([c7e361f](https://github.com/myronsi/messenger-front/commit/c7e361f67f37c7508667e20c5727282b2700788b))
+
+
+### Bug Fixes
+
+* **e2ee:** finish an interrupted setup without losing keys already under the new key ([#313](https://github.com/myronsi/messenger-front/issues/313)) ([23d1378](https://github.com/myronsi/messenger-front/commit/23d13785b96259b27fa5989e6cd1185a7c364c47))
+* **e2ee:** stop on cross-signing import errors other than a key mismatch ([#314](https://github.com/myronsi/messenger-front/issues/314)) ([fd930ee](https://github.com/myronsi/messenger-front/commit/fd930ee93a9b2eafa92ff41f04f6621be388ca5a))
+
 ## [0.6.41](https://github.com/myronsi/messenger-front/compare/v0.6.40...v0.6.41) (2026-12-04)
 
 
