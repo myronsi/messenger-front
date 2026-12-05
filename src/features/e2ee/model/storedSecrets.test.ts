@@ -1,9 +1,10 @@
-import { initAsync } from '@matrix-org/matrix-sdk-crypto-wasm';
+import { initAsync, type OlmMachine } from '@matrix-org/matrix-sdk-crypto-wasm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
 import { FakeKeyServer } from '../test/fakeKeyServer';
 import { device, otherSession, readSeeds, runtimes, sessionId, userId } from '../test/setupDevice';
-import { protectHistory, readProtection } from './setup';
+import { createCryptoEngine } from './engine';
+import { protectHistory, readProtection, refreshOwnIdentity } from './setup';
 import { PreviousKeyMismatch, restoreStoredSecrets } from './storedSecrets';
 
 describe('stored secrets', () => {
@@ -114,5 +115,29 @@ describe('stored secrets', () => {
     const third = await device(server, 'e5c8a6f0-4cbf-4fce-8a71-0c9d8e7f6a54');
     const restored = await restoreStoredSecrets(third, firstKey, null, 'pending-key-id');
     expect(Object.keys(restored).sort()).toEqual(['backup', 'crossSigning']);
+  });
+
+  it('keeps no cross-signing keys that belong to another identity, without an error', async () => {
+    const elsewhere = new FakeKeyServer();
+    const stranger = await device(elsewhere, otherSession);
+    await protectHistory({ runtime: stranger.runtime, api: stranger.api, reauth: async () => undefined }, createRecoveryKey());
+    const foreign = (await stranger.runtime.use((engine) => engine.exportCrossSigning()))!;
+    const server = new FakeKeyServer();
+    const first = await device(server, otherSession);
+    await protectHistory({ runtime: first.runtime, api: first.api, reauth: async () => undefined }, createRecoveryKey());
+    const second = await device(server);
+    await refreshOwnIdentity(second);
+
+    await expect(second.runtime.use((engine, id) => engine.importSecrets(id, { crossSigning: foreign }, null))).resolves.toEqual({});
+  });
+
+  it('stops on an import error that is not a key mismatch, so valid keys are not replaced', async () => {
+    const machine = {
+      getIdentity: async () => undefined,
+      importCrossSigningKeys: async () => { throw new Error('the crypto store could not be written'); },
+    } as unknown as OlmMachine;
+    const seeds = { master: 'master', selfSigning: 'self', userSigning: 'user' };
+
+    await expect(createCryptoEngine(machine).importSecrets(userId, { crossSigning: seeds }, null)).rejects.toThrow('the crypto store could not be written');
   });
 });
