@@ -60,6 +60,7 @@ export const chat = {
   voiceVideoBlocked: "This person does not accept voice messages or videos from you",
   dropFileToAttach: "Drop a file to attach it",
   messageNotEncrypted: "Couldn't encrypt this message. Try again.",
+  messageEncryptionChanged: "This chat's encryption changed while the message was being sent. Try again.",
   encryptionEnabled: "Messages below are end-to-end encrypted",
   encryptedMessage: "Encrypted message",
   encryptedWaiting: "Waiting for the key for this message",

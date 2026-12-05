@@ -42,7 +42,7 @@ export const useForwardTargets = (open: boolean, username: string, query: string
   const all = useMemo(() => {
     const blocked = new Set((blockedUsersData?.users || []).map((user) => user.username.toLowerCase()));
     const direct: ForwardTarget[] = (directChatsData?.chats || [])
-      .filter((chat) => isPersistedId(chat.id) && !chat.pending_approval_request && !chat.interlocutor_deleted
+      .filter((chat) => isPersistedId(chat.id) && !chat.pending_approval_request && !chat.interlocutor_deleted && !chat.encrypted_since
         && !blocked.has(chat.interlocutor_name.toLowerCase()))
       .map((chat) => {
         const name = chat.interlocutor_display_name || chat.interlocutor_name;

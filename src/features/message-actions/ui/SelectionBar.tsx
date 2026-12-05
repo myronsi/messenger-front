@@ -17,6 +17,7 @@ interface SelectionBarProps {
   username: string;
   canDeleteForEveryone: (message: Message) => boolean;
   isDirect?: boolean;
+  encrypted?: boolean;
   peerName?: string;
   savedChat?: boolean;
   onClear: () => void;
@@ -24,7 +25,7 @@ interface SelectionBarProps {
 }
 
 const SelectionBar: React.FC<SelectionBarProps> = ({
-  chatId, messages, selection, username, canDeleteForEveryone, isDirect = false, peerName, savedChat = false, onClear, onSelectAll,
+  chatId, messages, selection, username, canDeleteForEveryone, isDirect = false, encrypted = false, peerName, savedChat = false, onClear, onSelectAll,
 }) => {
   const { translations } = useLanguage();
   const [isForwardOpen, setIsForwardOpen] = useState(false);
@@ -42,7 +43,7 @@ const SelectionBar: React.FC<SelectionBarProps> = ({
   const ids = selected.map((message) => message.id);
   const count = ids.length;
   const forEveryone = count > 0 && selected.every(canDeleteForEveryone);
-  const canForward = count > 0 && count <= MAX_FORWARDED_MESSAGES && selected.every(isForwardableMessage);
+  const canForward = !encrypted && count > 0 && count <= MAX_FORWARDED_MESSAGES && selected.every(isForwardableMessage);
   const copyable = selection ? selectionCopyText(messages, selection.ids) : '';
   const selectableCount = Math.min(MAX_SELECTED_MESSAGES, messages.filter(isSelectableMessage).length);
   const canSelectAll = !!onSelectAll && count < selectableCount;

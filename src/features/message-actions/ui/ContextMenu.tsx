@@ -39,6 +39,7 @@ interface ContextMenuProps {
   canDeleteMessage?: (message: Message) => boolean;
   isDirect?: boolean;
   onForward?: (message: Message) => void;
+  encryptedChat?: boolean;
   onReply?: (message: Message) => void;
   messageActions?: (message: Message, closeMenu: () => void) => MenuAction[];
 }
@@ -62,6 +63,7 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
     canDeleteMessage,
     isDirect = false,
     onForward,
+    encryptedChat = false,
     onReply,
     messageActions,
   }, ref) => {
@@ -92,7 +94,7 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
     const isFile = message?.type === 'file';
     const fileContent = message && typeof message.content !== 'string' ? message.content : null;
     const canEdit = !!message && !message.import && !message.forwarded_from && !message.sticker && !message.poll && !message.contact && !message.location
-      && (message.type === 'message' || (isFile && fileContent?.file_type !== 'voice')) && (!message.encrypted || decryptedText(message) !== null);
+      && (message.type === 'message' || (isFile && fileContent?.file_type !== 'voice')) && (message.encrypted ? decryptedText(message) !== null : !encryptedChat);
     const stickerSource = fileContent && !fileContent.album?.length ? stickerSourceOf(fileContent) : null;
     const canDelete = message ? (canDeleteMessage ? canDeleteMessage(message) : contextMenu.isMine) : contextMenu.isMine;
     const song = message ? messageAudioTrack(message, translations.voiceMessage, isPersistedId(chatId) ? chatId : undefined) : null;
@@ -193,7 +195,7 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
         onDelete={handleDelete}
         {...(!isFile && { onCopy: handleCopy })}
         onReply={onReply ? handleReply : undefined}
-        onForward={onForward && message && !message.encrypted ? handleForward : undefined}
+        onForward={onForward && message && !message.encrypted && !encryptedChat ? handleForward : undefined}
         onTogglePin={canPin && message ? () => { closeMenu(); requestPinChange({ chatId, message, pin }); } : undefined}
         pinned={!!pin}
         onNotMine={message && contextMenu.isMine && isConfirmedImport(message) ? () => { closeMenu(); requestImportAction({ kind: 'notMine', chatId, message }); } : undefined}

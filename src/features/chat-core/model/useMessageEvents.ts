@@ -15,6 +15,13 @@ import type { Translations } from '@/shared/contexts/LanguageContext';
 import type { ReadBatchEvent, ReadEvent, ServerEvent } from './socketEvents';
 import type { ChatTransport, SetMessages, ShowError } from './types';
 
+const ENCRYPTION_ERRORS = new Set(['chat_encrypted', 'chat_not_encrypted']);
+
+const errorText = (event: { code?: string; field?: string; message?: string }, translations: Translations) => {
+  if (event.field === 'voice_video_messages') return translations.voiceVideoBlocked;
+  return event.code && ENCRYPTION_ERRORS.has(event.code) ? translations.messageEncryptionChanged : event.message;
+};
+
 interface MessageEventsOptions {
   chatId: EntityId;
   username: string;
@@ -127,9 +134,9 @@ export const useMessageEvents = ({
         ));
         return;
       case 'error':
-        if (event.operation_error) { if (event.code !== 'account_restricted') setModal({ type: 'error', message: event.message ?? '' }); }
+        if (event.operation_error) { if (event.code !== 'account_restricted') setModal({ type: 'error', message: errorText(event, translationsRef.current) ?? '' }); }
         else if (event.message_id) {
-          markMessageFailed(event.message_id, event.field === 'voice_video_messages' ? translationsRef.current.voiceVideoBlocked : event.message);
+          markMessageFailed(event.message_id, errorText(event, translationsRef.current));
           if (event.code && SERVER_KEPT_ERRORS.has(event.code)) setMessages(previous => markServerKept(previous, event.message_id!));
         }
         else if (!markLatestPendingMessageFailed(event.message)) setModal({ type: 'error', message: event.message ?? '' });

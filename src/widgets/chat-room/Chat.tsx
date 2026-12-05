@@ -267,7 +267,7 @@ const Chat: React.FC<ChatProps> = ({ chatId, chatName, chatDisplayName, interloc
       )}
       <ChatOverlays
         contextMenu={contextMenu}
-        reactionMenu={encrypted ? null : reactionMenu}
+        reactionMenu={reactionMenu} encrypted={encrypted}
         contextMenuRef={contextMenuRef}
         reactionMenuRef={reactionMenuRef}
         messageInputRef={messageInputRef}
