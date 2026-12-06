@@ -2,6 +2,7 @@ export { default as E2eeRuntime } from './ui/E2eeRuntime';
 export { isE2eeEnabled } from '@/shared/lib/e2eeFlag';
 export { HistoryProtectionSettings } from './ui/HistoryProtectionSettings';
 export { ContactVerification } from './ui/ContactVerification';
+export { HistoryLoading } from './ui/HistoryLoading';
 export { clearSetupMarker } from './model/setupMarker';
 export { useChatEncryption } from './model/useChatEncryption';
 export { findHistoryUnlock, removeHistoryUnlock, type PasskeyUnlock } from './model/historyUnlocks';

@@ -171,6 +171,7 @@ export interface RawGroupDetails {
   encrypted_since?: string | null;
   encrypted_until?: string | null;
   my_history_pending?: boolean;
+  history_for_link_joins?: boolean;
 }
 export interface GroupRoleLogUser { id: EntityId; username: string; display_name: string }
 export interface GroupRoleEvent { id: EntityId; actor: GroupRoleLogUser | null; target: GroupRoleLogUser; role: GroupRole; created_at: string }

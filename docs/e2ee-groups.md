@@ -52,3 +52,32 @@ one key flush and one backup check, instead of one round each (L24).
 
 The automatic switch of a direct chat stops posting after a `409` for that chat until the page reloads, and after a
 `429` it waits for `Retry-After`.
+
+## History for new members (F10)
+
+A member who joins an encrypted group gets the room keys of earlier messages from the person who brought them in, as
+an MSC4268 key bundle (`historyBundles.ts`, `historySharing.ts`).
+
+- **Who shares:** the app of the user in the join line's `invited_by` (the adder, the inviter, or the link creator).
+  For `member_added` and an accepted invitation always; for a link join (`member_joined` with `joined_by_link: true`,
+  B13) only while "New members by link see earlier messages" is on (`history_for_link_joins`, off by default, owners
+  and admins switch it on the group's invite-links page).
+- **Trust of `joined_by_link` (L126):** it is a cleartext claim of the server, with the same trust as the membership
+  itself. `member_joined` lines from before B13 carry no flag, so the app treats those old link joins as invitations.
+- **No bundle** when the sharer or the joiner is no longer a member, or the group is no longer encrypted. The member
+  then reads from the join on.
+- **How:** the crypto worker builds the bundle (`buildRoomKeyBundle`), the app uploads it with `purpose: key_bundle`,
+  `chat_id` and `recipient_id` (resumable over 10 MiB, a progress toast over 5 MB), claims Olm sessions for the new
+  member's devices and sends the bundle data to them (`shareRoomKeyBundleData`). A bundle over 100 MiB is not sent;
+  the app logs only its size.
+- **Once per join:** shared joins are marked in `localStorage` per user (`historyMarks.ts`, kept 60 days). At each
+  start the app reads the latest 100 messages of every encrypted group and shares for join lines it missed while
+  offline.
+- **The new member:** at the join line the app stores a pending bundle for the inviter (`storeRoomPendingKeyBundle`)
+  and the group shows "Loading earlier messages…". When the bundle data arrives (to-device), the app downloads the
+  file, checks its SHA-256 against the bundle's encryption info, imports it and the earlier messages decrypt in place.
+  A pending bundle is forgotten after 7 days; a file whose hash does not match is not imported.
+- **History requests after a switch (H5):** owners and admins answer `GET /groups/{id}/history-requests` at start and
+  `group_history_requested` events: the first app online shares a bundle and calls
+  `POST /groups/{id}/history-requests/{user_id}/done`; a `409` means another admin was faster. The member sees
+  "Loading earlier encrypted messages…" while `my_history_pending` is set and takes a bundle from any owner or admin.

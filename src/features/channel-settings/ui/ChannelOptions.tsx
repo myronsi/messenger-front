@@ -1,10 +1,10 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useGetGroupDetailsQuery } from '@/entities/chat';
 import type { EntityId } from '@/shared/api/entityId';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
-import { Switch } from '@/shared/ui/switch';
 import { toast } from '@/shared/ui/sonner';
 import { useUpdateChannelSettingsMutation, type ChannelSettingsPatch } from '../api/channelSettingsApi';
+import { SwitchRow } from './SwitchRow';
 
 type OptionKey = 'sensitive' | 'recommendable' | 'sign_posts';
 
@@ -12,21 +12,6 @@ interface Props {
   chatId: EntityId;
   role?: string | null;
 }
-
-const SwitchRow = ({ label, hint, checked, disabled, onChange, testId }: {
-  label: string; hint: string; checked: boolean; disabled?: boolean; onChange: (next: boolean) => void; testId: string;
-}) => {
-  const id = useId();
-  return (
-    <div className="flex items-start gap-3 border-b border-border px-3 py-3 last:border-b-0">
-      <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer">
-        <span className="block text-sm text-foreground">{label}</span>
-        <span className="block text-xs text-muted-foreground">{hint}</span>
-      </label>
-      <Switch id={id} data-testid={testId} checked={checked} disabled={disabled} onCheckedChange={onChange} />
-    </div>
-  );
-};
 
 const DEFAULTS: Record<OptionKey, boolean> = { sensitive: false, recommendable: true, sign_posts: false };
 

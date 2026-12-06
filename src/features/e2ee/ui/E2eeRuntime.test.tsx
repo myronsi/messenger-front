@@ -5,11 +5,13 @@ import E2eeRuntime from './E2eeRuntime';
 
 const mocks = vi.hoisted(() => {
   const listeners = new Set<() => void>();
+  const progress = new Set<(chatId: string, percent: number) => void>();
   const state = { status: 'starting' as RuntimeStatus };
   return {
     listeners,
+    progress,
     state,
-    toast: Object.assign(vi.fn(), { error: vi.fn() }),
+    toast: Object.assign(vi.fn(), { error: vi.fn(), loading: vi.fn(), dismiss: vi.fn() }),
     setupNeeded: { handler: null as ((chatId: string) => void) | null },
     openChat: vi.fn(),
     stop: vi.fn(),
@@ -19,6 +21,10 @@ const mocks = vi.hoisted(() => {
         subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
       },
       startE2eeSession: vi.fn(),
+      subscribeHistoryProgress: (listener: (chatId: string, percent: number) => void) => {
+        progress.add(listener);
+        return () => { progress.delete(listener); };
+      },
     },
   };
 });
@@ -61,6 +67,19 @@ it('tells the user to reload when the crypto module fails its integrity check', 
   unmount();
   expect(mocks.stop).toHaveBeenCalled();
   expect(mocks.listeners.size).toBe(0);
+});
+
+it('shows the progress of a large history bundle for a new member and closes it when the upload is done', async () => {
+  const { unmount } = render(<E2eeRuntime />);
+  await waitFor(() => expect(mocks.progress.size).toBe(1));
+
+  mocks.progress.forEach((listener) => listener('77', 42.4));
+  mocks.progress.forEach((listener) => listener('77', 100));
+
+  expect(mocks.toast.loading).toHaveBeenCalledWith('Sharing earlier messages with a new member… 42 %', { id: 'e2ee-history-77' });
+  expect(mocks.toast.dismiss).toHaveBeenCalledWith('e2ee-history-77');
+  unmount();
+  expect(mocks.progress.size).toBe(0);
 });
 
 it('offers to open a group that turned on encryption while this user has no setup', () => {

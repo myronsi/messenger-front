@@ -66,6 +66,7 @@ export interface GroupDetails {
   encrypted_since?: string | null;
   encrypted_until?: string | null;
   my_history_pending?: boolean;
+  history_for_link_joins?: boolean;
 }
 
 export type GroupProfileConfirmState = {
