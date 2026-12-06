@@ -2,6 +2,7 @@ import type { components } from '@/shared/api/generated/schema';
 import { ApiProblem } from '@/shared/api/problem';
 import { getTokenSession, getTokenSubject } from '@/shared/auth/tokenClaims';
 import type { KeyCall } from '@/features/e2ee/model/keyRequests';
+import { createToDeviceGzip } from '@/features/e2ee/model/toDeviceGzip';
 import type { E2eeSync } from '@/features/e2ee/model/syncTypes';
 import { createTransport, type HttpVersion } from './transport';
 
@@ -68,13 +69,14 @@ export interface SignedIn {
   sessionId: string;
 }
 
-export const createClient = (base: string, label: string, records: CallRecord[], http: HttpVersion = '2') => {
+export const createClient = (base: string, label: string, records: CallRecord[], http: HttpVersion = '2', gzipOn = false) => {
   const transport = createTransport(http);
   let token = '';
+  const gzip = createToDeviceGzip(() => gzipOn);
   let phase = 'setup';
   const memberCache = new Map<string, { etag: string; ids: string[] }>();
 
-  const request = async (kind: string, method: string, path: string, body?: string, headers: Record<string, string> = {}) => {
+  const request = async (kind: string, method: string, path: string, body?: string | Uint8Array<ArrayBuffer>, headers: Record<string, string> = {}, json = typeof body === 'string' ? body : undefined) => {
     for (let retries = 0; ; retries += 1) {
       const at = Date.now();
       const started = performance.now();
@@ -87,8 +89,8 @@ export const createClient = (base: string, label: string, records: CallRecord[],
       const { text } = response;
       records.push({
         sender: label, phase, kind, status: response.status, at, ms: performance.now() - started,
-        bytesUp: body ? byteLength(body) : 0, bytesDown: byteLength(text),
-        devices: body ? devicesIn(kind, body) : 0, retries,
+        bytesUp: typeof body === 'string' ? byteLength(body) : body?.length ?? 0, bytesDown: byteLength(text),
+        devices: json ? devicesIn(kind, json) : 0, retries,
       });
       if (response.status !== 429 || retries >= MAX_RETRIES) return { response, text };
       const seconds = Number(response.headers.get('Retry-After'));
@@ -137,6 +139,12 @@ export const createClient = (base: string, label: string, records: CallRecord[],
     },
     async send(keyCall: KeyCall) {
       const [method, path] = keyRoute(keyCall);
+      const packed = keyCall.kind === 'to-device' ? await gzip.pack(keyCall.body) : null;
+      if (packed) {
+        const { response, text } = await request(keyCall.kind, method, path, packed as Uint8Array<ArrayBuffer>, { 'Content-Encoding': 'gzip' }, keyCall.body);
+        if (response.ok) return text || '{}';
+        if (!gzip.refusedBy(response)) throw new ApiProblem(response.status, text ? parseBody(text) : null, `${method} ${path}: ${response.status}`);
+      }
       const { text } = await rawCall(keyCall.kind, method, path, keyCall.body);
       return text || '{}';
     },
