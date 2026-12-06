@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.6.43](https://github.com/myronsi/messenger-front/compare/v0.6.42...v0.6.43) (2026-12-06)
+
+
+### Features
+
+* **e2ee:** decrypt encrypted pushes on the device (F5b) ([#330](https://github.com/myronsi/messenger-front/issues/330)) ([28559f5](https://github.com/myronsi/messenger-front/commit/28559f5a3c71951142d3e855c022e9dfbc3747bb))
+* **e2ee:** encrypted text in direct chats (milestone 2, F3) ([#318](https://github.com/myronsi/messenger-front/issues/318)) ([0f6ad9d](https://github.com/myronsi/messenger-front/commit/0f6ad9d993843917c03d6ea922c4e3daeb9cec47))
+* **e2ee:** encrypted voice messages, audio, videos and media lists (F7) ([#329](https://github.com/myronsi/messenger-front/issues/329)) ([d691428](https://github.com/myronsi/messenger-front/commit/d69142829014e62da38c9eb1394fb59967048e70))
+* **e2ee:** franked reports of encrypted messages and replay guard (F5a) ([#328](https://github.com/myronsi/messenger-front/issues/328)) ([471c57e](https://github.com/myronsi/messenger-front/commit/471c57ee979791d7f99eec65f1c57cb97373556a))
+* **e2ee:** search encrypted chats on the device (F15) ([#323](https://github.com/myronsi/messenger-front/issues/323)) ([7ff4ff4](https://github.com/myronsi/messenger-front/commit/7ff4ff4739dea2ae30e0fbe62c297bb750e9af43))
+* **e2ee:** send and open encrypted files in direct chats (F6a) ([#325](https://github.com/myronsi/messenger-front/issues/325)) ([cc83a0e](https://github.com/myronsi/messenger-front/commit/cc83a0e7c12d4c56ae877d442da66abbd45503e2))
+* **e2ee:** subresource integrity and release build hashes (milestone 6, F18) ([#326](https://github.com/myronsi/messenger-front/issues/326)) ([e0f0b92](https://github.com/myronsi/messenger-front/commit/e0f0b925e3b3745bcfdbbe9f540b7a056dd43299))
+* **e2ee:** verify a new own device with a QR code (F4b) ([#324](https://github.com/myronsi/messenger-front/issues/324)) ([e020aec](https://github.com/myronsi/messenger-front/commit/e020aec785c0406f5b60c842699eb1bad70628b3))
+* **e2ee:** verify new own devices and contacts with emoji, warn on changed keys (F4) ([#322](https://github.com/myronsi/messenger-front/issues/322)) ([8f991f6](https://github.com/myronsi/messenger-front/commit/8f991f63a437bb5835532f9ef6650f1abeb56121))
+
+
+### Bug Fixes
+
+* **e2ee:** start the crypto runtime when the session token arrives after a reload ([#316](https://github.com/myronsi/messenger-front/issues/316)) ([8dfbd7b](https://github.com/myronsi/messenger-front/commit/8dfbd7bca9579aaaf46b789cab307c05114686e2))
+
 ## [0.6.42](https://github.com/myronsi/messenger-front/compare/v0.6.41...v0.6.42) (2026-12-05)
 
 
