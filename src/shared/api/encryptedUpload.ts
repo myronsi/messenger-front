@@ -18,7 +18,7 @@ export interface CiphertextUpload {
 
 export const uploadCiphertext = async (ciphertext: Blob, { kind, part, importId, onProgress, signal }: CiphertextUpload): Promise<Attachment> => {
   const file = new File([ciphertext], 'file', { type: 'application/octet-stream' });
-  if (file.size > RESUMABLE_FROM) return resumableUpload(file, { kind, part, encrypted: true, onProgress, signal });
+  if (file.size > RESUMABLE_FROM) return resumableUpload(file, { kind, part, importId, encrypted: true, onProgress, signal });
   const formData = new FormData();
   formData.set('file', file);
   formData.set('purpose', 'message');

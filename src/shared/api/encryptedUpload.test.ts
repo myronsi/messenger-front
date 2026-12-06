@@ -59,4 +59,18 @@ describe('uploadCiphertext', () => {
     expect(JSON.parse(String(authFetch.mock.calls[0][1].body))).toEqual({ purpose: 'message', filename: 'file', size, kind: 'video', encrypted: true });
     expect(progress).toEqual([(RESUMABLE_FROM / size) * 100, 100]);
   });
+
+  it('opens the upload session of a large import file with the import id, so it counts against the import limit', async () => {
+    const { uploadCiphertext } = await import('./encryptedUpload');
+    const { RESUMABLE_FROM } = await import('./resumableUpload');
+    const size = RESUMABLE_FROM + 1;
+    const session = { id: 's2', size, chunk_size: size, received: 0, expires_at: '2026-12-06T00:00:00Z' };
+    authFetch.mockImplementation(async (url: string) => {
+      if (url.endsWith('/upload-sessions')) return json(session, 201);
+      if (url.includes('/chunks')) return json({ ...session, received: size });
+      return json({ id: 'a3', kind: 'file', encrypted: true }, 201);
+    });
+    await uploadCiphertext(new Blob([new Uint8Array(size)]), { kind: 'file', importId: '42' });
+    expect(JSON.parse(String(authFetch.mock.calls[0][1].body))).toEqual({ purpose: 'message', filename: 'file', size, kind: 'file', encrypted: true, import_id: '42' });
+  });
 });

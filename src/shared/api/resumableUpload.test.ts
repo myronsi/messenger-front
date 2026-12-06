@@ -78,4 +78,21 @@ describe('resumableUpload', () => {
     await expect(resumableUpload(new File([new Uint8Array(5)], 'x'))).rejects.toMatchObject({ status: 503 });
     expect(deleted('s4')).toBe(true);
   });
+
+  it('names the import of an import file in the session request, and nothing else for other files', async () => {
+    const { resumableUpload } = await import('./resumableUpload');
+    const session = { id: 's5', size: 5, chunk_size: 10, received: 0, expires_at: '2026-12-06T00:00:00Z' };
+    authFetch.mockImplementation(async (url: string) => {
+      if (url.endsWith('/upload-sessions')) return json(session, 201);
+      if (url.includes('/chunks')) return json({ ...session, received: 5 });
+      return json({ id: 'a5', kind: 'video' }, 201);
+    });
+    await resumableUpload(new File([new Uint8Array(5)], 'trip.mp4'), { importId: '42' });
+    await resumableUpload(new File([new Uint8Array(5)], 'trip.mp4'));
+    const bodies = authFetch.mock.calls.filter(([url]) => String(url).endsWith('/upload-sessions')).map(([, init]) => JSON.parse(String(init.body)));
+    expect(bodies).toEqual([
+      { purpose: 'message', filename: 'trip.mp4', size: 5, import_id: '42' },
+      { purpose: 'message', filename: 'trip.mp4', size: 5 },
+    ]);
+  });
 });

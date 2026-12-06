@@ -1677,8 +1677,8 @@ export interface paths {
          *     `PUT /upload-sessions/{upload_id}/chunks`, can ask how much arrived with `GET`, and finishes with
          *     `POST /upload-sessions/{upload_id}/complete`, which checks the file like `POST /attachments`. Sessions
          *     without progress for 24 hours are deleted. At most 5 open sessions per user. `encrypted`, `kind`, `part`,
-         *     `chat_id` and `recipient_id` work as in `POST /attachments`; a key bundle's group and recipient are checked
-         *     again on `complete`.
+         *     `chat_id`, `recipient_id` and `import_id` work as in `POST /attachments`; a key bundle's group and
+         *     recipient are checked again on `complete`.
          */
         post: operations["createUploadSession"];
         delete?: never;
@@ -2075,7 +2075,7 @@ export interface paths {
          *     and both have a key backup version. It sends `chat_list_update` to both members.
          *
          *     A group (`docs/e2ee-groups.md`): only the owner, who must be ready. The group must not be a channel, must
-         *     have at most 1,000 members, must have no public name and must never have been switched off. Members who
+         *     have at most 500 members, must have no public name and must never have been switched off. Members who
          *     are not ready stay members: each gets `e2ee_setup_needed` (event and push) and `Group.my_history_pending`.
          *     It sends `group_updated`. Check first with `GET /chats/{chat_id}/encryption/preview`.
          *
@@ -3144,7 +3144,7 @@ export interface paths {
          * @description Members whose `group_invites` setting requires approval get an approval request instead of being added.
          *     If any of them does not allow invitations from the caller at all, nothing is created (`403`). With
          *     `encrypted`, members who have not finished end-to-end encryption setup get an invitation instead too, and
-         *     the group holds at most 1,000 members (`docs/e2ee-groups.md`); `409 e2ee_not_ready` while the caller has not
+         *     the group holds at most 500 members (`docs/e2ee-groups.md`); `409 e2ee_not_ready` while the caller has not
          *     finished setup; `403 e2ee_onboarding_closed` while the operator stopped onboarding (`Me.e2ee_onboarding`).
          */
         post: operations["createGroup"];
@@ -3271,7 +3271,7 @@ export interface paths {
         put?: never;
         /**
          * Add a participant
-         * @description `409` `limit_reached` when the group already has 10,000 members (1,000 while end-to-end encrypted); `409`
+         * @description `409` `limit_reached` when the group already has 10,000 members (500 while end-to-end encrypted); `409`
          *     `conflict` when the user is a member already. A user who has not finished end-to-end encryption setup gets
          *     an invitation to an encrypted group instead of being added.
          */
@@ -3839,7 +3839,7 @@ export interface paths {
          * @description Joins directly and posts a `member_joined` system message (not in a channel). A member gets the chat back
          *     without a change. `404` for an unknown, revoked, expired or used-up link; `403` `forbidden` when banned from
          *     the group; `403` `account_restricted` (`join_by_link`) at `restricted` or above; `409` `limit_reached` when
-         *     the group already has 10,000 members (1,000 while end-to-end encrypted); `409` `e2ee_not_ready` for an
+         *     the group already has 10,000 members (500 while end-to-end encrypted); `409` `e2ee_not_ready` for an
          *     encrypted group while the caller has not finished end-to-end encryption setup. At most 20 joins by link or
          *     public name per hour (`429`).
          */
@@ -7563,6 +7563,12 @@ export interface components {
             chat_id?: components["schemas"]["Id"];
             /** @description `purpose: key_bundle` only: the one member who may download the bundle besides the caller. */
             recipient_id?: components["schemas"]["Id"];
+            /**
+             * @description `message` uploads of a history import: the id of the caller's own running import, as `import_id` on
+             *     `POST /attachments`. The session is created under the import upload limit (1,200 per minute) instead of
+             *     the normal one. Other ids are ignored.
+             */
+            import_id?: components["schemas"]["Id"];
             /** @description Ignored with `encrypted`; send a neutral name. */
             filename: string;
             /**
@@ -8503,6 +8509,13 @@ export interface components {
             imported_by: components["schemas"]["Id"] | null;
             created_at: components["schemas"]["Timestamp"];
             finished_at: components["schemas"]["Timestamp"] | null;
+            /**
+             * @description Encrypted imports only, once the first message is stored, and not while the import is being removed: the
+             *     id of the import's first message (`index` 0). Apps put the sender names of an encrypted import there,
+             *     inside the envelope, so a new device reads them with `GET /chats/{chat_id}/messages?around=<id>&limit=1`
+             *     without loading the imported history.
+             */
+            header_message_id?: components["schemas"]["Id"];
             senders: components["schemas"]["ChatImportSender"][];
         };
         ChatImportList: {
@@ -12631,7 +12644,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             /**
              * @description `e2ee_not_ready` when a member of a direct chat, or the owner of a group, has not finished setup;
-             *     `limit_reached` for a group of more than 1,000 members; `chat_public` for a group with a public name;
+             *     `limit_reached` for a group of more than 500 members; `chat_public` for a group with a public name;
              *     `conflict` for a channel or a group that was switched off.
              */
             409: {
