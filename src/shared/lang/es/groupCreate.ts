@@ -18,5 +18,12 @@ export const groupCreate = {
     removePhoto: "Quitar foto",
     removePerson: "Quitar a {name}",
     close: "Cerrar",
+    groupType: "Tipo de grupo",
+    encryptedType: "Cifrado (hasta 1000)",
+    encryptedHint: "Solo los miembros pueden leer los mensajes.",
+    inviteHint: "Quien aún no haya configurado el cifrado recibirá una invitación en lugar de ser añadido.",
+    largeType: "Grupo grande (hasta 10 000, sin cifrar)",
+    largeHint: "El servidor guarda los mensajes legibles.",
+    setupFirst: "Activa la protección del historial en Ajustes para crear un grupo cifrado.",
   },
 };

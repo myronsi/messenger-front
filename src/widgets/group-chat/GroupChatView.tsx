@@ -3,10 +3,13 @@ import { isPersistedId } from '@/shared/api/entityId';
 import React, { useMemo, useState } from 'react';
 import { ChatHeaderSearch, PostCommentsContext, asChannelPosts, type Message, type ReactionInfo } from '@/entities/message';
 import { CommentThreadPanel } from '@/features/channel-comments';
-import { unescapeCurlyBraces } from '@/features/chat-core';
+import { unescapeCurlyBraces, useSecuringMembers } from '@/features/chat-core';
+import { ContactVerification } from '@/features/e2ee';
+import { fillTemplate } from '@/shared/lib/fillTemplate';
+import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
 import { MessageList } from '@/features/message-list';
-import { ImageDrawingProvider } from '@/features/image-drawing';
+import { encryptedDrawingSender, ImageDrawingProvider } from '@/features/image-drawing';
 import { MessageComposer } from '@/features/message-composer';
 import { useStableCallback } from '@/shared/lib/useStableCallback';
 import { ContextMenu, ReactionMenu, Modal, ForwardMessageDialog, SelectionBar, MessageDeleteHost, useMessageSelection, useReplyAction } from '@/features/message-actions';
@@ -48,8 +51,10 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
      groupForm, setGroupForm, participantInput, setParticipantInput, isSavingGroup, groupAvatarInputRef,
      getAvatarSrc, handleGroupAvatarUpload, handleGroupBackground, handleSaveGroup, saveGroupEdits, handleAddParticipant, handleRemoveParticipant,
      handleRoleChange, handleTransferOwner, handleLeaveGroup, handleDeleteGroup, groupConfirm, setGroupConfirm,
-     unreadParticipants, readStatusMessage, reactionDetails, modal, forwardMessage, setMessages,
+     unreadParticipants, readStatusMessage, reactionDetails, modal, forwardMessage, setMessages, encrypted, encryptedUpload, changedMembers,
   } = model;
+  const securing = useSecuringMembers(String(chatId));
+  const groupEncryptionText = useLanguage().translations.groupEncryption;
   const channel = isChannelMode(groupDetails?.group_mode);
   const suspended = channel && isSuspendedChannel(groupDetails);
   const canPost = canPostAs(groupDetails?.group_mode, groupDetails?.current_user_role) && !suspended;
@@ -73,7 +78,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
     <div className="relative flex h-full overflow-hidden">
     <div data-chat-drop-zone data-chat-id={String(chatId)} className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden">
       {isSearchOpen ? (
-        <ChatHeaderSearch chatId={chatId} onClose={() => setIsSearchOpen(false)} onJumpToMessage={jumpToSearchResult}
+        <ChatHeaderSearch chatId={chatId} encrypted={encrypted} onClose={() => setIsSearchOpen(false)} onJumpToMessage={jumpToSearchResult}
           channel={channel} onOpenComment={comments.openComment} />
       ) : (
       <GroupChatHeader chatId={chatId} name={currentGroupName} avatar={currentGroupAvatar} channel={channel}
@@ -82,8 +87,10 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
         onOpenSearch={isPersistedId(chatId) ? () => setIsSearchOpen(true) : undefined} />
       )}
       {suspended && <ChannelSuspendedBanner className="mx-3 mt-2 shrink-0" />}
+      {!isSearchOpen && changedMembers.map((member) => <ContactVerification key={member.id} userId={member.id} name={member.name} banner />)}
       <MessagePins chatId={chatId} onJump={jumpToSearchResult} hideBar={isSearchOpen} context={{ kind: 'group', role: groupDetails?.current_user_role, channel }} />
-      <ImageDrawingProvider chatId={chatId} enabled={isPersistedId(chatId)} onSent={settleOptimisticUpload}>
+      <ImageDrawingProvider chatId={chatId} enabled={isPersistedId(chatId) && (!encrypted || !!encryptedUpload)} onSent={settleOptimisticUpload}
+        send={encrypted && encryptedUpload ? encryptedDrawingSender(encryptedUpload) : undefined}>
       <PostCommentsContext.Provider value={comments.handlers}>
       <MessageList
         chatId={chatId}
@@ -131,14 +138,19 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
       </ImageDrawingProvider>
 
       <div ref={composerRef} className={`pointer-events-none absolute inset-x-0 bottom-0 z-30 motion-composer ${selection.active || isSearchOpen ? 'is-hidden' : ''}`}>
+        {canPost && securing !== null && (
+          <p role="status" data-testid="group-securing" className="pointer-events-auto mx-auto mb-1 w-fit rounded-full bg-card/90 px-3 py-1 text-xs text-muted-foreground shadow-sm">
+            {fillTemplate(groupEncryptionText.securing, { count: securing.toLocaleString() })}
+          </p>
+        )}
         {canPost ? <MessageComposer
           ref={messageInputRef}
           draftRef={composerDraftRef} setReplyTo={setReplyTo} setEditingMessage={setEditingMessage}
           replyTo={replyTo}
           editingMessage={editingMessage}
           onSendMessage={handleSendMessage}
-          onSendSticker={handleSendSticker}
-          onSendRich={handleSendRich}
+          onSendSticker={encrypted ? undefined : handleSendSticker}
+          onSendRich={encrypted ? undefined : handleSendRich}
           onFileUpload={handleFileUpload}
           onCancelReplyOrEdit={() => {
             setReplyTo(null);
@@ -151,6 +163,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
           onVoiceUploadProgress={updateOptimisticUploadProgress}
           onVoiceUploadError={markOptimisticUploadFailed}
           onVoiceUploadComplete={settleOptimisticUpload}
+          voiceUpload={encryptedUpload}
           mentions={groupDetails ? {
             members: groupDetails.participants,
             canMentionAll: !channel && (groupDetails.current_user_role === 'owner' || groupDetails.current_user_role === 'admin'),
@@ -179,11 +192,12 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
           messageInputRef={messageInputRef}
           canDeleteMessage={canDeleteMessage}
           onForward={setForwardMessage}
+          encryptedChat={encrypted}
           messageActions={comments.postActions}
         />
       )}
 
-      {reactionMenu && isPersistedId(currentUserId) && (
+      {!encrypted && reactionMenu && isPersistedId(currentUserId) && (
         <ReactionMenu
           ref={reactionMenuRef}
           reactionMenu={reactionMenu}
@@ -253,7 +267,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
 
       <Modal modal={modal} onClose={() => setModal(null)} />
       <MessageDeleteHost chatId={chatId} />
-      <SelectionBar chatId={chatId} messages={messages} selection={selection} username={username} canDeleteForEveryone={canDeleteMessage}
+      <SelectionBar chatId={chatId} messages={messages} selection={selection} username={username} canDeleteForEveryone={canDeleteMessage} encrypted={encrypted}
         onClear={clearSelection} onSelectAll={selectAll} />
       <ForwardMessageDialog
         open={!!forwardMessage}

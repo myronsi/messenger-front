@@ -59,6 +59,11 @@ export class FakeKeyServer {
     };
   }
 
+  deleteDevice(userId: string, deviceId: string) {
+    this.devices.get(userId)?.delete(deviceId);
+    this.changes.push(userId);
+  }
+
   oneTimeKeyCount(userId: string, deviceId: string) {
     return this.oneTimeKeys.get(deviceKey(userId, deviceId))?.size ?? 0;
   }

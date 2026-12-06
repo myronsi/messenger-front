@@ -8,6 +8,7 @@ import type { Drawing } from '@/shared/ui/drawing/model';
 import { prepareAv } from './encryptedAv';
 import { isImageFile, prepareImageItem } from './encryptedImage';
 import { cancelled, fileItem, ITEM_PROGRESS, uploadItem, type ItemOptions, type UploadedItem } from './encryptedItem';
+import { whileSecuring } from './securingStatus';
 
 export interface UploadRequest {
   url: string;
@@ -74,7 +75,9 @@ interface Post { chatId: string; memberIds: string[]; clientTempId: string; repl
 
 const post = async ({ chatId, memberIds, clientTempId, replyTo, signal }: Post, group: UploadedItem[], caption: string) => {
   const content = contentOf(group, caption);
-  const { envelope: encrypted, frankingCommitment } = await encryptText({ chatId, memberIds, body: content.body, content: { ...content } });
+  const { envelope: encrypted, frankingCommitment } = await whileSecuring(
+    chatId, memberIds.length, () => encryptText({ chatId, memberIds, body: content.body, content: { ...content } }),
+  );
   if (encrypted.ciphertext.length > MAX_ENVELOPE) throw new ContentTooLarge();
   if (signal?.aborted) throw cancelled();
   const ids = group.map((item) => item.content.file.url);
@@ -91,7 +94,9 @@ const post = async ({ chatId, memberIds, clientTempId, replyTo, signal }: Post, 
   return await response.json() as unknown;
 };
 
-export const createEncryptedUpload = (chatId: string, memberIds: string[]): EncryptedUpload => async ({ url, formData, signal, onProgress }) => {
+type MemberIds = string[] | (() => Promise<string[]>);
+
+export const createEncryptedUpload = (chatId: string, members: MemberIds): EncryptedUpload => async ({ url, formData, signal, onProgress }) => {
   const selected = filesOf(formData);
   if (!selected.length) throw new Error('no file to send');
   const voice = url.endsWith('/messages/vm');
@@ -108,6 +113,7 @@ export const createEncryptedUpload = (chatId: string, memberIds: string[]): Encr
     done += file.size;
     if (signal?.aborted) throw cancelled();
   }
+  const memberIds = typeof members === 'function' ? await members() : members;
   const target = { chatId, memberIds, replyTo: (formData.get('reply_to') as string | null) || null, signal };
   const [first, ...others] = groupsOf(items);
   const created = await post({ ...target, clientTempId: String(formData.get('client_temp_id') || crypto.randomUUID()) }, first, caption);

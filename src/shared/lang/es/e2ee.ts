@@ -117,4 +117,7 @@ export const e2ee: typeof en = {
     failed: "No se pudo cerrar la sesión. Inténtalo de nuevo.",
     alreadyEnded: "Esa sesión está cerrada. Sigues por encima del límite, así que elige una más.",
   },
+  groupEncryption: {
+    securing: "Protegiendo el mensaje para {count} miembros…",
+  },
 };

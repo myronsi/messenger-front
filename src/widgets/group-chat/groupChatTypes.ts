@@ -4,6 +4,7 @@ import type * as React from 'react';
 import type { Message, ModalState, ReactionInfo, RichSend } from '@/entities/message';
 import type { GroupRole } from '@/entities/chat';
 import type { ComposerDraftHandle } from '@/features/message-composer';
+import type { EncryptPayload } from '@/features/chat-core';
 import type { Sticker } from '@/entities/sticker';
 import type { SetBackgroundBody } from '@/features/profile';
 import type { GroupDetails, GroupEdits, GroupParticipant, GroupProfileConfirmState } from './GroupProfileTypes';
@@ -90,6 +91,9 @@ export interface GroupChatViewModel {
   updateOptimisticUploadProgress: (messageId: EntityId, percent: number) => void;
   markOptimisticUploadFailed: (messageId: EntityId, errorMessage?: string) => void;
   settleOptimisticUpload: (messageId: EntityId) => void;
+  encrypted: boolean;
+  encryptedUpload?: EncryptPayload['upload'];
+  changedMembers: { id: string; name: string }[];
   contextMenuRef: React.RefObject<HTMLDivElement | null>;
   setContextMenu: Setter<ContextMenuState>;
   setModal: Setter<ModalState | null>;

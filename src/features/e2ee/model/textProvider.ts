@@ -1,8 +1,16 @@
 import type { EncryptedTextProvider } from '@/shared/lib/encryptedText';
 import { RuntimeNotReady } from './runtimeTypes';
-import { decryptEnvelope, encryptText, restoreRoomKeys } from './encryptedChats';
+import { decryptEnvelopes, encryptText, restoreRoomKeys, type EnvelopeToRead, type ReadResult } from './encryptedChats';
 import { keyApi } from './keyApi';
 import type { SessionModule } from './runtimeLoader';
+
+export const READ_BATCH = 50;
+
+interface PendingRead {
+  read: EnvelopeToRead;
+  resolve: (result: ReadResult) => void;
+  reject: (error: unknown) => void;
+}
 
 const localId = (matrixUserId: string) => matrixUserId.slice(1, matrixUserId.indexOf(':'));
 
@@ -26,6 +34,24 @@ export const createTextProvider = (load: () => Promise<SessionModule>, api: Pick
       .then((status) => (status.backupVersion ? restoreRoomKeys(current.runtime, api, status.backupVersion) : 0))
       .catch(() => { if (restoredFor === owner) restoredFor = null; });
   };
+  let batch: PendingRead[] = [];
+  const flush = async () => {
+    const taken = batch;
+    batch = [];
+    if (!taken.length) return;
+    try {
+      const current = await session();
+      if (current.runtime.getState().status !== 'ready') {
+        taken.forEach(({ resolve }) => resolve({ kind: 'waiting' }));
+        return;
+      }
+      const results = await decryptEnvelopes(current.runtime, api.send, taken.map(({ read }) => read));
+      if (results.some((result) => result.kind === 'waiting')) restoreOnce(current);
+      taken.forEach(({ resolve }, index) => resolve(results[index]));
+    } catch (error) {
+      taken.forEach(({ reject }) => reject(error));
+    }
+  };
   return {
     ownUserId() {
       const userId = loaded?.runtime.getState().userId;
@@ -35,12 +61,12 @@ export const createTextProvider = (load: () => Promise<SessionModule>, api: Pick
       const current = await ready();
       return encryptText(current.runtime, api.send, chatId, memberIds, { body, content });
     },
-    async read({ chatId, senderId, messageId, sentAt, envelope }) {
-      const current = await session();
-      if (current.runtime.getState().status !== 'ready') return { kind: 'waiting' };
-      const result = await decryptEnvelope(current.runtime, api.send, { chatId, senderId, messageId, sentAt: sentAt ?? '', envelope });
-      if (result.kind === 'waiting') restoreOnce(current);
-      return result;
+    read({ chatId, senderId, messageId, sentAt, envelope }) {
+      return new Promise<ReadResult>((resolve, reject) => {
+        batch.push({ read: { chatId, senderId, messageId, sentAt: sentAt ?? '', envelope }, resolve, reject });
+        if (batch.length >= READ_BATCH) void flush();
+        else if (batch.length === 1) setTimeout(() => void flush(), 0);
+      });
     },
     subscribe(listener) {
       let stops: (() => void)[] = [];
