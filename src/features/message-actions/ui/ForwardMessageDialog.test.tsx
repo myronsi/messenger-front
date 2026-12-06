@@ -7,7 +7,15 @@ import type { Message } from '@/entities/message';
 import { en } from '@/shared/lang/en';
 import ForwardMessageDialog from './ForwardMessageDialog';
 
-const api = vi.hoisted(() => ({ forwardOne: vi.fn(), forwardMany: vi.fn(), toast: vi.fn() }));
+const api = vi.hoisted(() => ({ forwardOne: vi.fn(), forwardMany: vi.fn(), toast: vi.fn(), appSend: vi.fn() }));
+
+vi.mock('../model/appForwardDeps', () => ({
+  appForwardDeps: () => ({
+    read: vi.fn(), sealPoll: vi.fn(), attachmentUrl: vi.fn(), plainBlob: vi.fn(), decryptedBlob: vi.fn(), uploadPlain: vi.fn(),
+    encrypt: async () => ({ envelope: { session_id: 's', ciphertext: 'c' }, frankingCommitment: 'commit' }),
+    send: api.appSend,
+  }),
+}));
 
 vi.mock('@/shared/contexts/LanguageContext', () => ({ useLanguage: () => ({ translations: en, language: 'en' }) }));
 vi.mock('@/entities/message', async (importOriginal) => ({
@@ -20,8 +28,12 @@ vi.mock('@/entities/chat', () => ({
     { id: '1', interlocutor_name: 'anna', interlocutor_display_name: 'Anna <:party_cat:42>', last_message: { id: '9', content: 'old', timestamp: '2026-11-01T10:00:00Z' } },
     { id: '2', interlocutor_name: 'bob', interlocutor_display_name: 'Bob', last_message: { id: '8', content: 'new', timestamp: '2026-11-20T10:00:00Z' } },
     { id: '3', interlocutor_name: 'cleo', interlocutor_display_name: 'Cleo', is_pinned: true, pin_position: 0, last_message: null },
+    { id: '4', interlocutor_id: '44', interlocutor_name: 'dora', interlocutor_display_name: 'Dora', encrypted_since: '2026-11-01T00:00:00Z', last_message: null },
   ] } }),
-  useGetGroupChatsQuery: () => ({ data: { groups: [{ chat_id: '7', name: 'Team', last_message: null }] } }),
+  useGetGroupChatsQuery: () => ({ data: { groups: [
+    { chat_id: '7', name: 'Team', last_message: null },
+    { chat_id: '8', name: 'Vault', last_message: null, encrypted_since: '2026-11-01T00:00:00Z' },
+  ] } }),
 }));
 vi.mock('@/entities/user', () => ({ useGetBlockedUsersQuery: () => ({ data: { users: [] } }) }));
 vi.mock('@/shared/api/currentUserApi', () => ({ useGetCurrentUserQuery: () => ({ data: { id: '5', username: 'alice' } }) }));
@@ -56,6 +68,7 @@ beforeEach(() => {
   api.forwardOne.mockReset().mockReturnValue(ok());
   api.forwardMany.mockReset().mockReturnValue(ok());
   api.toast.mockReset();
+  api.appSend.mockReset().mockResolvedValue(undefined);
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -134,4 +147,29 @@ it('forwards a whole selection of messages to the chosen chats', async () => {
   show(<ForwardMessageDialog open onOpenChange={vi.fn()} message={null} bulk={{ chatId: '9', messageIds: ['1', '2'] }} username="alice" />);
   fireEvent.click(row('Team'));
   await waitFor(() => expect(api.forwardMany).toHaveBeenCalledWith({ chatId: '9', messageIds: ['1', '2'], targetChatIds: ['7'] }));
+});
+
+it('offers encrypted chats only when the app can forward the message itself', () => {
+  desktop();
+  show(<ForwardMessageDialog open onOpenChange={vi.fn()} message={message} source={{ chatId: '10', message }} username="alice" />);
+  expect(names()).toEqual(['Cleo', 'Bob', 'Anna', 'Dora', 'Team', 'Vault']);
+});
+
+it('names the chat that failed, keeps the others sent and retries only the failed chat', async () => {
+  desktop();
+  const onOpenChange = vi.fn();
+  api.appSend.mockRejectedValueOnce({ status: 403 });
+  show(<ForwardMessageDialog open onOpenChange={onOpenChange} message={message} source={{ chatId: '10', message }} username="alice" />);
+  fireEvent.click(row('Dora'), { ctrlKey: true });
+  fireEvent.click(row('Bob'));
+  fireEvent.click(screen.getByRole('button', { name: /Send \(2\)/ }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Not forwarded to Dora (not allowed)');
+  expect(api.forwardOne).toHaveBeenCalledWith({ sourceMessageId: '42', targetChatIds: ['2'] });
+  expect(onOpenChange).not.toHaveBeenCalledWith(false);
+
+  fireEvent.click(screen.getByRole('button', { name: /Send \(1\)/ }));
+  await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+  expect(api.forwardOne).toHaveBeenCalledTimes(1);
+  expect(api.appSend).toHaveBeenCalledTimes(2);
+  expect(api.appSend.mock.calls.map(([chatId, request]) => [chatId, request.client_temp_id])).toEqual([['4', 'fwd-42-4'], ['4', 'fwd-42-4']]);
 });
