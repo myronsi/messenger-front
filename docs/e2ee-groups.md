@@ -33,6 +33,10 @@ switch back to a large group come in F11.
   above the composer. The library splits a share into to-device requests of 250 messages; the app sends up to six of
   them at once (`roomKeyShares.ts`) and leaves out the library's `org.matrix.msgid` (a log id) from each device's
   message. A `429` on any key request is sent again after its `Retry-After` (at most 60 s, five times).
+- **Compressed to-device bodies** (`toDeviceGzip.ts`): a `PUT /e2ee/to-device` body of 1 KiB or more goes out with
+  `Content-Encoding: gzip` (`CompressionStream`), but only when the API is on the page's own origin: elsewhere the
+  header needs a CORS preflight that the server does not allow yet. A `415` (a server without gzip) sends that request
+  again plain, and the app sends plain for the rest of the page's life.
 - **E3:** when a member you verified changed identity, the share fails and the message is marked as not sent. The
   app then finds the changed members and shows the same banner as in direct chats for each of them; after **OK** or
   verifying again, resending works.

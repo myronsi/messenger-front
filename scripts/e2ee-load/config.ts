@@ -15,6 +15,7 @@ export interface LoadConfig {
   decryptLimitMs: number;
   label: string;
   out: string;
+  gzip: boolean;
 }
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -59,5 +60,6 @@ export const loadConfig = (env: Record<string, string | undefined> = process.env
     decryptLimitMs: positive(env, 'E2EE_LOAD_DECRYPT_LIMIT_MS', 30_000),
     label: env.E2EE_LOAD_LABEL?.trim() || 'run',
     out: env.E2EE_LOAD_OUT?.trim() || 'scripts/e2ee-load/out',
+    gzip: env.E2EE_LOAD_GZIP === '1',
   };
 };

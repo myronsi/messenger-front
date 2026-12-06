@@ -29,8 +29,9 @@ describe('e2ee load harness', () => {
   it('reads the seed file and the password file', () => {
     const config = loadConfig({ ...env, E2EE_LOAD_SENDERS: '2' }, read);
     expect(config).toMatchObject({
-      api: 'https://staging.messenger.viserix.com/api/v2', password: 'a long generated password', groupId: '42', spreadMs: 6_000, label: 'run',
+      api: 'https://staging.messenger.viserix.com/api/v2', password: 'a long generated password', groupId: '42', spreadMs: 6_000, label: 'run', gzip: false,
     });
+    expect(loadConfig({ ...env, E2EE_LOAD_GZIP: '1' }, read).gzip).toBe(true);
     expect(config.senders.map((sender) => sender.username)).toEqual(['e2eload_s000', 'e2eload_s001']);
   });
 

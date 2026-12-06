@@ -51,7 +51,7 @@ const ready = (runtime: CryptoRuntime, label: string) => new Promise<void>((reso
 });
 
 const signIn = async (config: LoadConfig, username: string, records: CallRecord[]): Promise<Sender> => {
-  const client = createClient(config.api, username, records);
+  const client = createClient(config.api, username, records, config.gzip);
   const { userId, sessionId } = await client.login(username, config.password);
   const runtime = createCryptoRuntime({ api: client, storeKeys, lock: async (_name, task) => task(), openEngine });
   runtime.start(sessionId);
