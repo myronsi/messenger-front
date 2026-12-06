@@ -1,7 +1,9 @@
 import type { SocketSender } from '@/shared/api/realtime';
 import type { EntityId } from '@/shared/api/entityId';
 import React, { forwardRef, useState, useEffect, useRef } from 'react';
-import { Message, ContextMenuState, elementCenter, hasOwnReaction, toggleReaction, useQuickReactions } from '@/entities/message';
+import {
+  Message, ContextMenuState, elementCenter, hasOwnReaction, noticeReactionLimit, toggleReaction, useQuickReactions, useReactionsOf,
+} from '@/entities/message';
 import { ReactionEmoji } from '@/entities/emoji';
 import { Plus } from 'lucide-react';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
@@ -33,6 +35,7 @@ const ReactionMenu = forwardRef<HTMLDivElement, ReactionMenuProps>(
     const { translations } = useLanguage();
     const quick = useQuickReactions(userId);
     const message = reactionMenu.message;
+    const reactions = useReactionsOf(message);
 
     useEffect(() => {
       const handleClickOutside = (event: MouseEvent) => {
@@ -89,7 +92,9 @@ const ReactionMenu = forwardRef<HTMLDivElement, ReactionMenuProps>(
 
     const handleReaction = (reaction: string, source?: Element) => {
       const origin = source ? elementCenter(source) : { x: reactionMenu.x, y: reactionMenu.y };
-      if (!toggleReaction(wsRef.current, message, userId, reaction, origin)) console.error('Failed to send reaction over WebSocket');
+      const result = toggleReaction(wsRef.current, message, userId, reaction, origin);
+      if (!result) console.error('Failed to send reaction over WebSocket');
+      noticeReactionLimit(result, translations.reactionLimit);
       setReactionMenu({ ...reactionMenu, isClosing: true });
       setContextMenu(contextMenu ? { ...contextMenu, isClosing: true } : null);
       setTimeout(() => onClose(), 200);
@@ -129,9 +134,9 @@ const ReactionMenu = forwardRef<HTMLDivElement, ReactionMenuProps>(
                 key={reaction}
                 type="button"
                 aria-label={reaction}
-                aria-pressed={hasOwnReaction(message.reactions, userId, reaction)}
+                aria-pressed={hasOwnReaction(reactions, userId, reaction)}
                 className={`motion-reaction-item flex h-9 w-9 items-center justify-center rounded-full text-2xl leading-none transition-transform hover:scale-125 active:scale-95 ${
-                  hasOwnReaction(message.reactions, userId, reaction) ? 'bg-primary/15' : ''
+                  hasOwnReaction(reactions, userId, reaction) ? 'bg-primary/15' : ''
                 }`}
                 style={{ animationDelay: `${index * 25}ms` }}
                 onClick={(event) => handleReaction(reaction, event.currentTarget)}

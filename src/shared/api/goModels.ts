@@ -82,6 +82,9 @@ export const unsentModel = (item: Schema['UnsentMessage']) => ({
   outgoing: unsentOutgoing(item),
 });
 
+const isSealedReply = (preview: Schema['ReplyPreview']) => !preview.is_deleted && !preview.removed_by_moderation && (!!preview.encrypted
+  || (preview.content === null && (preview.type === 'text' || preview.type === 'sticker' || !!preview.attachment?.encrypted)));
+
 export const replyPreviewModel = (preview: Schema['ReplyPreview']) => ({
   id: preview.id,
   sender_id: preview.sender?.id,
@@ -94,7 +97,7 @@ export const replyPreviewModel = (preview: Schema['ReplyPreview']) => ({
   is_deleted: preview.is_deleted,
   removed_by_moderation: preview.removed_by_moderation,
   read_by: [],
-  encrypted: preview.encrypted,
+  sealed_reply: isSealedReply(preview),
 });
 
 export const messageModel = (message: Schema['Message']) => ({

@@ -19,7 +19,9 @@ export interface EncryptedText {
   content?: Record<string, unknown>;
 }
 
-const MEDIA_TYPES = new Set(['m.file', 'm.image', 'm.video', 'm.audio', 'io.messenger.album', POLL_MSGTYPE]);
+const CONTENT_TYPES = new Set([
+  'm.file', 'm.image', 'm.video', 'm.audio', 'io.messenger.album', POLL_MSGTYPE, 'm.location', 'io.messenger.sticker', 'io.messenger.contact', 'io.messenger.reaction',
+]);
 
 export interface EnvelopeToRead {
   chatId: string;
@@ -91,7 +93,7 @@ const readOne = async (engine: CryptoEngine, server: string, read: EnvelopeToRea
   const franking = isFrankingKey(frankingKey) ? { frankingKey, frankingCommitment: await frankingCommitment(frankingKey, committed) } : {};
   if (msgtype === 'm.text') return { kind: 'text', text: body, confirmed: result.confirmed, ...franking };
   if (msgtype === IMPORT_HEADER_MSGTYPE) return { kind: 'text', text: body, confirmed: result.confirmed, header: content, ...franking };
-  return MEDIA_TYPES.has(msgtype) ? { kind: 'text', text: body, confirmed: result.confirmed, content, ...franking } : { kind: 'failed' };
+  return CONTENT_TYPES.has(msgtype) ? { kind: 'text', text: body, confirmed: result.confirmed, content, ...franking } : { kind: 'failed' };
 };
 
 export const decryptEnvelopes = (runtime: Runtime, send: Send, reads: EnvelopeToRead[]) => runtime.use(

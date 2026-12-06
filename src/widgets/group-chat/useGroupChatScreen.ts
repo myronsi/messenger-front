@@ -7,7 +7,10 @@ import { useAccessToken } from '@/shared/auth/session';
 import { useGetCurrentUserQuery } from '@/features/profile';
 import { useAppDispatch } from '@/shared/hooks/redux';
 import type { ComposerDraftHandle } from '@/features/message-composer';
-import { useChatTransport, useLatest, useMessageHistory, useMessageSender, useServerOutbox, useUnsentMessageStorage } from '@/features/chat-core';
+import {
+  useChatTransport, useEncryptingSocket, useLatest, useMessageHistory, useMessageSender, useServerOutbox, useUnsentMessageStorage,
+} from '@/features/chat-core';
+import { toast } from '@/shared/ui/sonner';
 import { useImportedHistorySync } from '@/features/chat-import';
 import type { GroupDetails } from './GroupProfileTypes';
 import { useGroupChatSocket } from './useGroupChatSocket';
@@ -72,6 +75,8 @@ export const useGroupChatScreen = ({
     setMessages, getMessageInput, setMessageInput, editingMessage, setEditingMessage, replyTo, setReplyTo,
     encryptPayload: encryption.encryptPayload,
   });
+  const reactionFailed = useCallback(() => toast.error(translationsRef.current.messageNotEncrypted), [translationsRef]);
+  const reactionSocketRef = useEncryptingSocket(transport.wsRef, encryption.encryptPayload, reactionFailed);
 
   useUnsentMessageStorage({
     chatId, messages, setMessages, resend: sender.resendPending, notConfirmed: rawTranslations.messageDeliveryNotConfirmed,
@@ -116,7 +121,7 @@ export const useGroupChatScreen = ({
   return {
     chatId, username, token, translations, onBack, firstUnreadMessageId,
     currentUserId, groupDetails, currentGroupAvatar, currentGroupName, getAvatarSrc,
-    messages: visibleMessages, setMessages, wsRef: transport.wsRef, isOwnMessage, canDeleteMessage, getFormattedDateLabel, getMessageTime,
+    messages: visibleMessages, setMessages, wsRef: reactionSocketRef, isOwnMessage, canDeleteMessage, getFormattedDateLabel, getMessageTime,
     loadOlderMessages: history.loadOlderMessages,
     hasMoreMessages: history.hasMoreMessages,
     isLoadingOlderMessages: history.isLoadingOlderMessages,

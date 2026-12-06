@@ -1,7 +1,10 @@
 import type { ComponentProps } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { en } from '@/shared/lang/en';
 import ReactionList from './ReactionList';
+
+vi.mock('@/shared/contexts/LanguageContext', () => ({ useLanguage: () => ({ translations: en, language: 'en' }) }));
 
 const reactions = [
   { user_id: '1', reaction: '👍' },

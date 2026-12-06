@@ -3,6 +3,7 @@ import { AuthenticatedImage } from '@/shared/ui/AuthenticatedImage';
 import { resolveMediaUrl } from '@/shared/lib/resolveMediaUrl';
 import { isGoApi } from '@/shared/api/goSocket';
 import { useGetLinkPreviewQuery } from '../api/linkPreviewApi';
+import { useLinkPreviewsEnabled } from '@/shared/lib/linkPreviewSetting';
 import { ExternalLinkConfirm } from './ExternalLinkConfirm';
 
 interface LinkPreviewCardProps {
@@ -28,7 +29,8 @@ const useNearViewport = <T extends HTMLElement>() => {
 
 const LinkPreviewCard: React.FC<LinkPreviewCardProps> = ({ url, isMine }) => {
   const { ref, near } = useNearViewport<HTMLDivElement>();
-  const { currentData: data } = useGetLinkPreviewQuery(url, { skip: !near || !isGoApi() });
+  const enabled = useLinkPreviewsEnabled();
+  const { currentData: data } = useGetLinkPreviewQuery(url, { skip: !enabled || !near || !isGoApi() });
   const [failedImage, setFailedImage] = useState<string | null>(null);
   const [loadedImage, setLoadedImage] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);

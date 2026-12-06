@@ -3,7 +3,10 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Message } from '@/entities/message';
 import { resetDoubleTapReaction, resetReactionUsage, setDoubleTapReaction } from '@/entities/message';
+import { en } from '@/shared/lang/en';
 import { DOUBLE_TAP_MS, useMessageTap } from './useMessageTap';
+
+vi.mock('@/shared/contexts/LanguageContext', () => ({ useLanguage: () => ({ translations: en, language: 'en' }) }));
 
 const message = { id: '42', reactions: [] } as unknown as Message;
 const bubble = document.createElement('div');

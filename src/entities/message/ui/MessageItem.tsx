@@ -23,6 +23,7 @@ import { prefersReducedMotion } from '../model/messageDeletion';
 import { bubbleClass } from '../model/bubbleClass';
 import { hasRichContent } from '../model/richMessage';
 import { readDoubleTapReaction } from '../model/reactionUsage';
+import { loadAllReactions, useReactionsOf } from '../model/encryptedReactions';
 import { importedSenderName } from '../model/importedMessages';
 import { useImportNamesVersion } from '../model/importNames';
 import { useMessageEnvelope } from '../model/encryptedMessage';
@@ -111,7 +112,8 @@ const MessageItem: React.FC<MessageItemProps> = ({
   }, [message.is_deleting, messageId, messageRefs]);
   const isOutgoingSend = isMine && (!isPersistedId(message.id) || !!message.client_temp_id);
   const isUploadingMessage = isMine && message.upload_status === 'uploading';
-  const channelCounts = message.reaction_counts ?? null, hasReactions = !!message.reactions?.length || !!channelCounts?.length;
+  const reactions = useReactionsOf(message);
+  const channelCounts = message.reaction_counts ?? null, hasReactions = !!reactions.length || !!channelCounts?.length;
   const showDateSeparator = !prevMessage || (
     isValidTimestamp(message.timestamp) &&
     isValidTimestamp(prevMessage.timestamp) &&
@@ -256,10 +258,10 @@ const MessageItem: React.FC<MessageItemProps> = ({
                 )}
               </div>
               {message.signature && !message.is_deleted && <PostSignature signature={message.signature} isMine={tinted} />}
-              <ReactionList reactions={message.reactions} counts={channelCounts} messageId={message.id} userId={userId} isMine={isMine}
-                  isImage={isImage} wsRef={wsRef}
+              <ReactionList reactions={reactions} counts={channelCounts} messageId={message.id} userId={userId} isMine={isMine}
+                  isImage={isImage} wsRef={wsRef} source={message}
                   onOpenReactionDetails={isGroup && !channelCounts && onOpenReactionDetails
-                    ? (reaction, reactions) => onOpenReactionDetails(message, reaction, reactions)
+                    ? (reaction, users) => { void loadAllReactions(message).catch(() => undefined); onOpenReactionDetails(message, reaction, users); }
                     : undefined} />
               {!isText && (!isImage || hasImageCaption) && hasTime && (
                 <div className={`text-[10px] opacity-80 select-none flex items-center ${hasImageCaption ? '-mt-1 px-3 pb-2' : 'mt-1'} ${isMine ? 'justify-end text-primary-foreground' : 'text-muted-foreground'}`}>

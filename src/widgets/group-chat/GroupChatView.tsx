@@ -149,8 +149,8 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
           replyTo={replyTo}
           editingMessage={editingMessage}
           onSendMessage={handleSendMessage}
-          onSendSticker={encrypted ? undefined : handleSendSticker}
-          onSendRich={encrypted ? undefined : handleSendRich}
+          onSendSticker={handleSendSticker}
+          onSendRich={handleSendRich}
           onFileUpload={handleFileUpload}
           onCancelReplyOrEdit={() => {
             setReplyTo(null);
@@ -197,7 +197,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
         />
       )}
 
-      {!encrypted && reactionMenu && isPersistedId(currentUserId) && (
+      {reactionMenu && isPersistedId(currentUserId) && (
         <ReactionMenu
           ref={reactionMenuRef}
           reactionMenu={reactionMenu}

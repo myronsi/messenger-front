@@ -3,6 +3,7 @@ import { ListIcon, Lock } from 'lucide-react';
 import type { PinnedMessage } from '@/entities/message';
 import type { EntityId } from '@/shared/api/entityId';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
+import { useEncryptedTextVersion } from '@/shared/lib/encryptedText';
 import { fillTemplate } from '@/shared/lib/fillTemplate';
 import { cn } from '@/shared/lib/utils';
 import { AuthenticatedImage } from '@/shared/ui/AuthenticatedImage';
@@ -35,6 +36,7 @@ const PinSegments = ({ index, total }: { index: number; total: number }) => {
 
 export const PinnedBar = ({ pins, count, hasMore, onJump, onOpenList }: PinnedBarProps) => {
   const { translations } = useLanguage();
+  useEncryptedTextVersion();
   const t = translations.messagePins;
   const [index, setIndex] = useState(0);
   const shown = Math.min(index, pins.length - 1);

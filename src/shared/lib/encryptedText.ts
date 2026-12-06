@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import type { components } from '@/shared/api/generated/schema';
+import { onAccountCleared } from '@/shared/auth/accountStorage';
 
 export type Envelope = components['schemas']['E2EEEnvelope'];
 
@@ -52,6 +53,7 @@ const FAILED: EnvelopeText = { kind: 'failed' };
 const WANTED_MAX = 2000;
 const pending = () => (provider ? READING : UNAVAILABLE);
 const cache = new Map<string, EnvelopeText>();
+const latest = new Map<string, EnvelopeText>();
 const bindings = new Map<string, string>();
 const ownSends = new Map<string, EnvelopeText>();
 const running = new Set<string>();
@@ -81,6 +83,12 @@ const bind = (read: EnvelopeToRead) => {
   if (place && !bindings.has(envelopeKey)) bindings.set(envelopeKey, place);
 };
 
+const store = (key: string, read: EnvelopeToRead, entry: EnvelopeText) => {
+  cache.set(key, entry);
+  const place = placeOf(read);
+  if (place && entry.kind === 'text') latest.set(place, entry);
+};
+
 const cachedFor = (read: EnvelopeToRead, key: string) => {
   if (replayed(read)) return FAILED;
   const hit = cache.get(key);
@@ -89,7 +97,7 @@ const cachedFor = (read: EnvelopeToRead, key: string) => {
   if (!own) return undefined;
   bind(read);
   ownSends.delete(ownKeyOf(read));
-  cache.set(key, own);
+  store(key, read, own);
   return own;
 };
 let version = 0;
@@ -123,7 +131,7 @@ const retryUnsettled = () => {
 export const setEncryptedTextProvider = (next: EncryptedTextProvider | null) => {
   stopProvider?.();
   provider = next;
-  if (!next) wanted.clear();
+  if (!next) clearTexts();
   stopProvider = next ? next.subscribe(retryUnsettled) : null;
   retryUnsettled();
 };
@@ -162,7 +170,7 @@ function startReading(key: string, read: EnvelopeToRead) {
   void reading.read(read).catch(() => ({ kind: 'waiting' }) as const).then((result) => {
     running.delete(key);
     if (provider !== reading) return;
-    if (started === generation || settled(result)) cache.set(key, result);
+    if (started === generation || settled(result)) store(key, read, result);
     finished(key, read, result);
     notify();
     if (started !== generation && !settled(result)) startReading(key, read);
@@ -176,7 +184,7 @@ export const readEnvelope = async (read: EnvelopeToRead): Promise<EnvelopeText> 
   if (key) bind(read);
   const result = await provider.read(read).catch(() => ({ kind: 'waiting' }) as const);
   if (!key) return result;
-  if (settled(result)) cache.set(key, result);
+  if (settled(result)) store(key, read, result);
   finished(key, read, result);
   notify();
   return result;
@@ -211,11 +219,20 @@ export const useEnvelopeText = (read: EnvelopeToRead | null): EnvelopeText | nul
 
 export const useEncryptedTextVersion = () => useSyncExternalStore(subscribe, () => version);
 
-export const resetEncryptedTextCache = () => {
+export const textAt = (chatId: string, messageId: string): EnvelopeText | null => latest.get(`${chatId}|${messageId}`) ?? null;
+
+function clearTexts() {
   cache.clear();
+  latest.clear();
   bindings.clear();
   ownSends.clear();
   running.clear();
   wanted.clear();
+}
+
+export const resetEncryptedTextCache = () => {
+  clearTexts();
   notify();
 };
+
+onAccountCleared(resetEncryptedTextCache);

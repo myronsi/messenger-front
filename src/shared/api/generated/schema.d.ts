@@ -1904,6 +1904,10 @@ export interface paths {
          *     owner and admins (`403` for others). The chat itself stays. The caller's devices (`me`) or every member's
          *     (`everyone`) get `history_cleared`; messages up to `before_message_id` are no longer listed, counted as
          *     unread, found by search or shown as media.
+         *
+         *     `up_to: encryption` clears only the plain history from before the end-to-end encryption switch (same roles).
+         *     Once every member cleared a part of the history for themselves, the server deletes that part for good
+         *     (`docs/chats.md`).
          */
         post: operations["clearChatHistory"];
         delete?: never;
@@ -2078,7 +2082,8 @@ export interface paths {
          *     The switch sets `encrypted_since` and writes a system line `encryption_enabled`. From then on the chat
          *     takes only encrypted messages (`SendMessageRequest.encrypted`); other sends answer `409 chat_encrypted`.
          *     Switching a chat that is already encrypted answers `200` with the chat unchanged. Answers `501` while the
-         *     server has no `E2EE_SERVER_NAME`.
+         *     server has no `E2EE_SERVER_NAME`, and `403 e2ee_onboarding_closed` while the operator stopped onboarding
+         *     (`Me.e2ee_onboarding`).
          */
         post: operations["encryptChat"];
         delete?: never;
@@ -3078,6 +3083,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/requests/{request_id}/report": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                request_id: components["parameters"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a message request
+         * @description Sends a pending direct-message request in the caller's Requests folder to moderation, so its first message
+         *     can be reported before the chat exists. Only the recipient of a pending `direct_message` request may report
+         *     it; any other request, an answered one or a group invitation is `404`. The report keeps a copy of the
+         *     request's message (requester, time, text) with the requester as the reported person; moderators see only
+         *     this copy, it stays when the request is rejected later, and it is deleted after 6 months. Reason, note,
+         *     one report per reporter and request, and the shared limit of 20 a day (`429`) work as for message reports.
+         *
+         *     For an encrypted request (`ApprovalRequest.preview_encrypted`) the server has no text: the recipient sends
+         *     it with `franked`, which the server checks against the franking commitment stored with the request; only
+         *     checked text reaches moderation, marked as verified (`docs/e2ee-chats.md`). A text that does not check out
+         *     is `422` (field `franked`); without `franked` moderation sees that the message was encrypted. A plain
+         *     request sends its `preview` without `franked` (`422` with it).
+         *
+         *     `reject: true` also rejects the request after the report is saved, like `POST /requests/{request_id}/reject`.
+         *     A request answered in the meantime is `409`; the report is saved anyway.
+         */
+        post: operations["reportRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/groups": {
         parameters: {
             query?: never;
@@ -3099,7 +3145,7 @@ export interface paths {
          *     If any of them does not allow invitations from the caller at all, nothing is created (`403`). With
          *     `encrypted`, members who have not finished end-to-end encryption setup get an invitation instead too, and
          *     the group holds at most 1,000 members (`docs/e2ee-groups.md`); `409 e2ee_not_ready` while the caller has not
-         *     finished setup.
+         *     finished setup; `403 e2ee_onboarding_closed` while the operator stopped onboarding (`Me.e2ee_onboarding`).
          */
         post: operations["createGroup"];
         delete?: never;
@@ -6011,7 +6057,8 @@ export interface paths {
          * Publish the caller's cross-signing keys
          * @description Matrix `POST /keys/device-signing/upload` shape. The first upload needs only the session. Replacing a key that
          *     exists needs `auth` (password, plus the two-factor code when two-factor is on); without it the answer is `403`
-         *     `reauth_required`. A new master key needs new self-signing and user-signing keys in the same request.
+         *     `reauth_required`. A new master key needs new self-signing and user-signing keys in the same request. The
+         *     first upload answers `403 e2ee_onboarding_closed` while the operator stopped onboarding (`Me.e2ee_onboarding`).
          */
         post: operations["uploadE2EESigningKeys"];
         delete?: never;
@@ -6504,7 +6551,7 @@ export interface components {
          *     codes must be treated like `internal_error`.
          * @enum {string}
          */
-        ErrorCode: "invalid_request" | "validation_failed" | "unauthenticated" | "invalid_credentials" | "two_factor_required" | "invalid_two_factor_code" | "token_expired" | "forbidden" | "not_found" | "conflict" | "already_exists" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "client_outdated" | "device_proof_stale" | "invalid_client_version" | "blocked_by_user" | "approval_required" | "user_verification_required" | "session_too_new" | "calls_unavailable" | "calls_not_allowed" | "call_identity_required" | "call_full" | "call_ended" | "already_in_call" | "stale_epoch" | "limit_reached" | "reauth_required" | "chat_encrypted" | "chat_not_encrypted" | "e2ee_not_ready" | "chat_public" | "session_limit_reached" | "account_restricted" | "poll_closed" | "quiz_answered" | "internal_error";
+        ErrorCode: "invalid_request" | "validation_failed" | "unauthenticated" | "invalid_credentials" | "two_factor_required" | "invalid_two_factor_code" | "token_expired" | "forbidden" | "not_found" | "conflict" | "already_exists" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "client_outdated" | "device_proof_stale" | "invalid_client_version" | "blocked_by_user" | "approval_required" | "user_verification_required" | "session_too_new" | "calls_unavailable" | "calls_not_allowed" | "call_identity_required" | "call_full" | "call_ended" | "already_in_call" | "stale_epoch" | "limit_reached" | "reauth_required" | "chat_encrypted" | "chat_not_encrypted" | "e2ee_not_ready" | "e2ee_onboarding_closed" | "chat_public" | "session_limit_reached" | "account_restricted" | "poll_closed" | "quiz_answered" | "internal_error";
         /** @description RFC 9457 problem details. `426 Upgrade Required` (`client_outdated`) uses the same format. */
         Problem: {
             /**
@@ -7043,6 +7090,14 @@ export interface components {
         Me: components["schemas"]["User"] & {
             created_at: components["schemas"]["Timestamp"];
             recovery_setup_required?: boolean;
+            /**
+             * @description Whether new end-to-end encryption setups are accepted. `stopped` is the operator's emergency stop
+             *     (`E2EE_ONBOARDING`): the first cross-signing upload, switching a chat, and creating an encrypted group
+             *     answer `403 e2ee_onboarding_closed`, and new direct chats start plain; everything for users who already
+             *     set up keeps working. Absent while the server has no end-to-end encryption.
+             * @enum {string}
+             */
+            e2ee_onboarding?: "open" | "stopped";
             /** @description The user's time zone; birthday reminders arrive at 09:00 in it. `UTC` until a client sets it. */
             time_zone: components["schemas"]["TimeZone"];
             /** @description The version of the Terms of Use accepted at registration; `null` when none was recorded. */
@@ -7256,7 +7311,7 @@ export interface components {
             reaction_id: components["schemas"]["Id"];
             user_id: components["schemas"]["Id"];
             encrypted: components["schemas"]["E2EEEnvelope"];
-            /** @description The server's stamp when the reaction was sent with `franking_commitment`; absent otherwise. */
+            /** @description The server's stamp of the reaction's `franking_commitment`; absent only on reactions stored before it became required. */
             franking?: components["schemas"]["E2EEFranking"];
             created_at: components["schemas"]["Timestamp"];
         };
@@ -7753,6 +7808,30 @@ export interface components {
             /** @description Which server key made the tag */
             key_id: string;
         };
+        RequestReportRequest: {
+            reason: components["schemas"]["ContentReportReason"];
+            /**
+             * @description Details for moderation, never shown to the requester. Required for `illegal`: why the content is illegal,
+             *     for example which law it breaks.
+             */
+            note?: string | null;
+            franked?: components["schemas"]["FrankedRequest"];
+            /**
+             * @description Also reject the request once the report is saved.
+             * @default false
+             */
+            reject: boolean;
+        };
+        /**
+         * @description The decrypted first message of an encrypted request and its franking key. The first message of a request is
+         *     always text.
+         */
+        FrankedRequest: {
+            /** @description The decrypted text, exactly as the requester committed to it. */
+            text: string;
+            /** @description The 32-byte franking key from inside the ciphertext, unpadded base64. */
+            franking_key: string;
+        };
         /** @description `text` for a `text` message, `content` for a `file` or `voice` message. */
         FrankedMessage: {
             message_id: components["schemas"]["Id"];
@@ -7847,7 +7926,7 @@ export interface components {
              *     other messages and when deleted. Chat-list previews and events carry it too: the client decrypts.
              */
             encrypted?: components["schemas"]["E2EEEnvelope"];
-            /** @description The server's stamp of an encrypted message sent with `franking_commitment`; absent otherwise. */
+            /** @description The server's stamp of an encrypted message's `franking_commitment`; absent only on messages stored before it became required. */
             franking?: components["schemas"]["E2EEFranking"];
             attachment: components["schemas"]["Attachment"] | null;
             reply_to: components["schemas"]["Id"] | null;
@@ -8071,6 +8150,11 @@ export interface components {
              *     the inviter whose invitation was accepted, or the creator of the invite link). Absent for public joins.
              */
             invited_by?: components["schemas"]["Id"];
+            /**
+             * @description `member_joined` only: `true` when the member joined through an invite link (`invited_by` is then the creator
+             *     of the link). Absent for an accepted invitation and for public joins.
+             */
+            joined_by_link?: boolean;
             call?: components["schemas"]["CallSummary"];
             /** @description The pinned or unpinned message. */
             message_id?: components["schemas"]["Id"];
@@ -8152,7 +8236,8 @@ export interface components {
              *     32-byte franking key for this message and put it inside the ciphertext. For `file` and `voice` messages
              *     the HMAC covers the Matrix canonical JSON of the whole decrypted content (caption, file names, file keys
              *     and hashes) instead of the text. The server stamps it (`Message.franking`) so a report can later prove the
-             *     content. Without it the message cannot be reported with verified content.
+             *     content. Required with `encrypted`: without it the send answers `422`. Messages stored before this rule
+             *     may have no stamp; they cannot be reported with verified content.
              */
             franking_commitment?: string;
             /**
@@ -8229,8 +8314,8 @@ export interface components {
             /**
              * @description With `encrypted` only: `HMAC-SHA-256(franking key, text)` as unpadded base64, where the client drew the
              *     32-byte franking key for this version of the message and put it inside the ciphertext. The server stamps it
-             *     (`Message.franking`) so a report can later prove the text. Without it the message cannot be reported with
-             *     verified text.
+             *     (`Message.franking`) so a report can later prove the text. Required with `encrypted`: without it the edit
+             *     answers `422`.
              */
             franking_commitment?: string;
             /** @description With `encrypted` only; replaces the message's mentions. */
@@ -8344,6 +8429,14 @@ export interface components {
         ClearHistoryRequest: {
             /** @enum {string} */
             scope: "me" | "everyone";
+            /**
+             * @description `newest` clears up to the newest message now. `encryption` clears only the history from before the chat
+             *     switched to end-to-end encryption (the plain messages); the `encryption_enabled` line and everything after
+             *     it stay. `422 chat_not_encrypted` for a chat that never switched.
+             * @default newest
+             * @enum {string}
+             */
+            up_to: "newest" | "encryption";
         };
         PinOrderRequest: {
             chat_ids: components["schemas"]["Id"][];
@@ -13953,6 +14046,42 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             426: components["responses"]["ClientOutdated"];
+        };
+    };
+    reportRequest: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                request_id: components["parameters"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Reported (and rejected with `reject`) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            426: components["responses"]["ClientOutdated"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     listGroups: {

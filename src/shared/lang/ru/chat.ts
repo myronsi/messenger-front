@@ -67,6 +67,7 @@ export const chat = {
   messageEncryptionChanged: "Шифрование этого чата изменилось во время отправки. Попробуйте ещё раз.",
   encryptionEnabled: "Сообщения ниже защищены сквозным шифрованием",
   encryptedMessage: "Зашифрованное сообщение",
+  reactionLimit: "Можно добавить не больше 20 реакций",
   encryptedWaiting: "Ожидание ключа для этого сообщения",
   encryptedUnverified: "Отправлено с устройства, которое владелец не подтвердил",
   encryptedFailed: "Это сообщение невозможно расшифровать",
