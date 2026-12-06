@@ -30,5 +30,19 @@ export const fetchPollVoters = async (chatId: EntityId, messageId: EntityId, opt
   return { items: page.items.map(userModel), next_cursor: page.next_cursor ?? null };
 };
 
+export const fetchVotersById = async (ids: string[], after?: string | null): Promise<PollVotersPage> => {
+  const start = after ? Number(after) : 0;
+  const slice = ids.slice(start, start + POLL_VOTERS_PAGE);
+  const items = await Promise.all(slice.map(async (id) => {
+    try {
+      return userModel(contractData(await apiClient.GET('/users/{user_id}', { params: { path: { user_id: id } } })));
+    } catch {
+      return { id, username: '', display_name: '', is_deleted: true };
+    }
+  }));
+  const next = start + slice.length;
+  return { items, next_cursor: next < ids.length ? String(next) : null };
+};
+
 export const pollErrorCode = (error: unknown) =>
   error instanceof ContractProblem ? (error.data as { code?: string } | null | undefined)?.code : undefined;

@@ -9,6 +9,7 @@ type Schema = components['schemas'];
 interface ReactionData {
   message_id: EntityId; reaction?: Schema['Reaction']; encrypted_reaction?: Schema['EncryptedReaction']; reaction_id?: EntityId; user_id?: EntityId;
 }
+interface PollUpdatedData { message_id: EntityId; poll?: Schema['Poll']; sealed_poll?: Schema['SealedPoll'] }
 
 export const isGoApi = () => /\/api\/v2\/?$/.test(String(getApiBaseUrl()));
 
@@ -105,7 +106,10 @@ export const goServerEvent = (event: ServerEvent, chatId: EntityId): unknown => 
     case 'chat_deleted': return { type: 'chat_deleted', chat_id: event.chat_id };
     case 'history_cleared': return { type: 'history_cleared', before_message_id: event.data.before_message_id };
     case 'attachment_updated': return { type: 'attachment_updated', attachment: attachmentModel(event.data.attachment) };
-    case 'poll_updated': return { type: 'poll_updated', message_id: event.data.message_id, poll: event.data.poll };
+    case 'poll_updated': {
+      const { message_id: messageId, poll, sealed_poll: sealed } = event.data as PollUpdatedData;
+      return { type: 'poll_updated', message_id: messageId, poll, sealed_poll: sealed };
+    }
     case 'post_stats': return { type: 'post_stats', items: event.data.items };
     case 'poll_counts': return pollCountsEvent(event.data);
     default: return null;

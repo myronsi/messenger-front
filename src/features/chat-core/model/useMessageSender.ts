@@ -73,7 +73,7 @@ export const useMessageSender = ({
   const sentRef = useRef(new Map<string, OutgoingPayload>());
   const enqueueUpload = useRef(createUploadQueue()).current;
   const stickers = createStickerSender({
-    chatId, username, setMessages, markMessageFailed, senderId: () => currentUserIdRef.current || currentUserId || undefined,
+    encryptPoll: encryptPayload?.poll, chatId, username, setMessages, markMessageFailed, senderId: () => currentUserIdRef.current || currentUserId || undefined,
     takeReply: () => { const reply = replyToRef.current; if (reply) setReplyTo(null); return reply; },
     notSent: () => translationsRef.current.stickerNotSent, richNotSent: (send) => richNotSentText(send, translationsRef.current),
     seal: () => encryptPayloadRef.current?.seal,

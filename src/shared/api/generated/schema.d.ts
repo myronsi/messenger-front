@@ -2508,8 +2508,9 @@ export interface paths {
          * Vote in a poll, change the vote or take it back
          * @description Replaces the caller's vote with `options` (indexes into `Poll.options`). An empty list takes the vote back.
          *     More than one option needs `multiple_answers` (`422`). A quiz takes one option, and its first answer is
-         *     final (`409` `quiz_answered`). A closed poll answers `409` `poll_closed`. Members only; in a direct chat
-         *     with a block `403`. Every change sends `poll_updated` to the members of the chat.
+         *     final (`409` `quiz_answered`). A closed poll answers `409` `poll_closed`, a sealed poll of an encrypted chat
+         *     `409` `chat_encrypted`. Members only; in a direct chat with a block `403`. Every change sends `poll_updated`
+         *     to the members of the chat.
          */
         put: operations["votePoll"];
         post?: never;
@@ -2549,6 +2550,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/chats/{chat_id}/messages/{message_id}/poll/sealed-vote": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+                message_id: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Vote in a sealed poll of an encrypted chat, change the vote or take it back
+         * @description Stores the caller's vote ciphertext (encrypted by the app with the poll key; the server cannot read it).
+         *     One ciphertext per member: a new one replaces the old, `null` takes the vote back. A quiz takes one vote,
+         *     and it is final (`409` `quiz_answered`). A closed poll answers `409` `poll_closed`; a poll of a chat that is
+         *     not encrypted answers `409` `chat_not_encrypted`. Members only; in a direct chat with a block `403`. Every
+         *     change sends `poll_updated` (for anonymous polls in groups at most every 10 s per poll).
+         */
+        put: operations["voteSealedPoll"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chats/{chat_id}/messages/{message_id}/poll/sealed-votes": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+                message_id: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The vote ciphertexts of a sealed poll
+         * @description Votes changed after version `after` (all with `0`), ordered by `slot`. Only for a member who voted, the
+         *     creator, or anyone once the poll is closed; others get `visible: false` and no votes. Anonymous polls give
+         *     only `slot`, public polls `voter_id`. A taken-back vote comes as `ciphertext: null`.
+         */
+        get: operations["listSealedVotes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/chats/{chat_id}/messages/{message_id}/poll/voters": {
         parameters: {
             query?: never;
@@ -2567,7 +2630,8 @@ export interface paths {
         /**
          * Who voted for an option of a public poll
          * @description Only for polls with `anonymous: false`, and only when the caller sees the results (`PollOption.voter_count` is
-         *     not `null`); `403` otherwise. Newest vote first. Users appear as the caller may see them.
+         *     not `null`); `403` otherwise. Newest vote first. Users appear as the caller may see them. A sealed poll of an
+         *     encrypted chat answers `409` `chat_encrypted`: its voters come from `GET .../poll/sealed-votes`.
          */
         get: operations["listPollVoters"];
         put?: never;
@@ -7186,6 +7250,65 @@ export interface components {
             next_cursor: components["schemas"]["Cursor"];
         };
         /**
+         * @description The cleartext the server needs for a poll in an encrypted chat; question, options, answer mode and the quiz
+         *     answer stay inside the envelope. `close_at` must be 5 minutes to 30 days ahead. `reveal_key` goes with a quiz,
+         *     and a quiz needs it: the server gives it out under the results rule so the app can open the sealed answer.
+         */
+        SealedPollCreate: {
+            /** @default true */
+            anonymous: boolean;
+            /** @default false */
+            quiz: boolean;
+            close_at?: components["schemas"]["Timestamp"];
+            /** @description 32 random bytes as unpadded base64url. */
+            reveal_key?: string;
+        };
+        /**
+         * @description A poll of an encrypted chat as the requesting user sees it. `total_voters` and `reveal_key` are `null` until
+         *     that user voted, unless they created the poll or it is closed (`votes_visible`). The counts come from the
+         *     votes (`GET .../poll/sealed-votes`), which the app decrypts and counts.
+         */
+        SealedPoll: {
+            anonymous: boolean;
+            quiz: boolean;
+            close_at: components["schemas"]["Timestamp"] | null;
+            closed_at: components["schemas"]["Timestamp"] | null;
+            can_close: boolean;
+            /** @description Grows with every vote change and when the poll closes; fetch votes with `after` set to the version you have. */
+            version: number;
+            /** @description Members with a vote stored; a hint only, since apps drop votes they cannot count. */
+            total_voters: number | null;
+            /** @description The caller's own vote ciphertext; `null` when they have not voted. */
+            my_vote: string | null;
+            /** @description The quiz reveal key once the caller may see the results; `null` otherwise and for other polls. */
+            reveal_key: string | null;
+            votes_visible: boolean;
+        };
+        SealedVoteRequest: {
+            /**
+             * @description 80 bytes (16-byte IV, 32-byte AES-CTR ciphertext, 32-byte HMAC) as standard base64, padded or not; other
+             *     lengths answer `422`. `null` takes the vote back.
+             */
+            ciphertext: string | null;
+        };
+        SealedVote: {
+            /** @description Anonymous polls only. Stable for one voter in one poll and different across polls (16 bytes, unpadded base64url). */
+            slot?: string;
+            /** @description Public polls only. */
+            voter_id?: components["schemas"]["Id"];
+            /** @description The vote, unpadded base64; `null` when it was taken back. */
+            ciphertext: string | null;
+            version: number;
+        };
+        SealedVotesPage: {
+            /** @description `false` until the caller voted, unless they created the poll or it is closed; then `votes` is empty. */
+            visible: boolean;
+            version: number;
+            total_voters: number | null;
+            reveal_key: string | null;
+            votes: components["schemas"]["SealedVote"][];
+        };
+        /**
          * @description The message an app forwards into an encrypted chat by sending it again with `encrypted`. The caller must see
          *     it; the copy shows "Forwarded from" (`Message.forwarded_from`) like a forward by the server.
          */
@@ -7792,6 +7915,8 @@ export interface components {
             mentions_all?: boolean;
             /** @description The poll of a `poll` message as the requesting user sees it; absent for other types, when deleted and in chat-list previews. */
             poll?: components["schemas"]["Poll"];
+            /** @description The sealed poll of a `poll` message in an encrypted chat (since 2.1.0-alpha.76), instead of `poll`. */
+            sealed_poll?: components["schemas"]["SealedPoll"];
             /** @description The shared user of a `contact` message; absent for other types, when deleted and in chat-list previews. */
             contact?: components["schemas"]["ContactCard"];
             /** @description The place of a `location` message; absent for other types and when deleted. */
@@ -8038,6 +8163,11 @@ export interface components {
              *     operation; the WebSocket `message` event does not take them.
              */
             poll?: components["schemas"]["PollCreate"];
+            /**
+             * @description With `type: poll` and `encrypted` only: a poll in an encrypted chat. The poll itself is inside the
+             *     envelope; this is the cleartext the server needs.
+             */
+            sealed_poll?: components["schemas"]["SealedPollCreate"];
             /** @description The shared user of a `contact` message. */
             contact?: components["schemas"]["ContactCreate"];
             /** @description The place of a `location` message. */
@@ -13080,6 +13210,82 @@ export interface operations {
             426: components["responses"]["ClientOutdated"];
         };
     };
+    voteSealedPoll: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+                message_id: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SealedVoteRequest"];
+            };
+        };
+        responses: {
+            /** @description The sealed poll as the caller sees it after the vote */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SealedPoll"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            426: components["responses"]["ClientOutdated"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listSealedVotes: {
+        parameters: {
+            query?: {
+                after?: number;
+            };
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+                message_id: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The changed votes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SealedVotesPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            426: components["responses"]["ClientOutdated"];
+        };
+    };
     listPollVoters: {
         parameters: {
             query: {
@@ -13116,6 +13322,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             426: components["responses"]["ClientOutdated"];
         };
     };

@@ -2,6 +2,8 @@ import { useMemo, type MutableRefObject } from 'react';
 import { reactionContent } from '@/entities/message';
 import type { SocketSender } from '@/shared/api/realtime';
 import { encryptText } from '@/shared/lib/encryptedText';
+import { sealPoll } from '@/shared/e2eePolls';
+import type { components } from '@/shared/api/generated/schema';
 import { mentionedNames } from '@/shared/lib/mentions';
 import type { EntityId } from '@/shared/api/entityId';
 import type { OutgoingPayload } from './types';
@@ -13,7 +15,16 @@ export interface ChatEncryption {
 }
 
 export type SealContent = (body: string, content: Record<string, unknown>) => Promise<{ encrypted: unknown; franking_commitment: string }>;
-export type EncryptPayload = ((payload: OutgoingPayload) => Promise<OutgoingPayload>) & { upload?: EncryptedUpload; seal?: SealContent };
+type SendRequest = components['schemas']['SendMessageRequest'];
+export type SealedPollSend = Pick<SendRequest, 'encrypted' | 'franking_commitment' | 'sealed_poll'> & { type: 'poll' };
+export type EncryptPoll = (create: components['schemas']['PollCreate']) => Promise<SealedPollSend>;
+export type EncryptPayload = ((payload: OutgoingPayload) => Promise<OutgoingPayload>) & { upload?: EncryptedUpload; seal?: SealContent; poll?: EncryptPoll };
+
+const createPollEncryption = (chatId: string, memberIds: string[]): EncryptPoll => async (create) => {
+  const { content, sealedPoll } = await sealPoll(create);
+  const { envelope, frankingCommitment } = await encryptText({ chatId, memberIds, body: content.body, content: { ...content } });
+  return { type: 'poll', encrypted: envelope, franking_commitment: frankingCommitment, sealed_poll: sealedPoll };
+};
 
 const isTextEvent = (payload: OutgoingPayload) => (payload.type === 'message' || payload.type === 'edit') && typeof payload.content === 'string';
 const isPlainReaction = (payload: OutgoingPayload) => payload.type === 'reaction_add' && typeof payload.reaction === 'string' && !payload.encrypted;
@@ -40,7 +51,7 @@ export const createPayloadEncryption = ({ chatId, members }: ChatEncryption): En
     delete rest.media_content;
     return { ...rest, encrypted: envelope, franking_commitment: frankingCommitment, ...(mentions.length ? { mentions } : {}) };
   };
-  return Object.assign(encrypt, { upload: createEncryptedUpload(chatId, memberIds), seal });
+  return Object.assign(encrypt, { upload: createEncryptedUpload(chatId, memberIds), seal, poll: createPollEncryption(chatId, memberIds) });
 };
 
 export const withEncryption = (deliver: (payload: OutgoingPayload) => void, encrypt: EncryptPayload | undefined, onFailed: (id: EntityId) => void) => (

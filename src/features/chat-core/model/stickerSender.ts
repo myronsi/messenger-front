@@ -7,7 +7,7 @@ import type { components } from '@/shared/api/generated/schema';
 import {
   contactContent, locationContent, richFields, richSendBody, richSummary, stickerContent, type Message, type MessageSticker, type RichSend,
 } from '@/entities/message';
-import type { SealContent } from './encryptedSend';
+import type { EncryptPoll, SealContent } from './encryptedSend';
 import type { Sticker } from '@/entities/sticker';
 import { createOptimisticMessage } from './optimisticMessage';
 import { mergeIncomingMessage } from './messageUpdates';
@@ -24,6 +24,7 @@ interface StickerSenderOptions {
   notSent: () => string;
   richNotSent?: (send: RichSend) => string;
   seal?: () => SealContent | undefined;
+  encryptPoll?: EncryptPoll;
 }
 
 export const messageSticker = (sticker: Sticker): MessageSticker => ({
@@ -52,7 +53,7 @@ const privacyDetail = (error: unknown) => {
 };
 
 export const createStickerSender = ({
-  chatId, username, senderId, setMessages, takeReply, markMessageFailed, notSent, richNotSent, seal,
+  chatId, username, senderId, setMessages, takeReply, markMessageFailed, notSent, richNotSent, seal, encryptPoll,
 }: StickerSenderOptions) => {
   const deliver = async (tempId: EntityId, body: () => Promise<SendBody>, replyTo: EntityId | null | undefined, failure: () => string) => {
     try {
@@ -83,8 +84,10 @@ export const createStickerSender = ({
   };
 
   const postRich = (tempId: EntityId, send: RichSend, replyTo?: EntityId | null) => {
+    const failure = () => richNotSent?.(send) ?? notSent();
+    if (send.type === 'poll' && encryptPoll) return deliver(tempId, () => encryptPoll(send.poll), replyTo, failure);
     const sealer = seal?.();
-    return deliver(tempId, async () => (sealer ? sealedRich(sealer, send) : richSendBody(send)), replyTo, () => richNotSent?.(send) ?? notSent());
+    return deliver(tempId, async () => (sealer ? sealedRich(sealer, send) : richSendBody(send)), replyTo, failure);
   };
 
   const resend = (tempId: EntityId, message: Message) => {
