@@ -93,7 +93,7 @@ describe('useGroupManagement add participant', () => {
 
   it.each([
     [{}, 'This group is full (10,000 members)'],
-    [{ encrypted_since: '2026-12-01T00:00:00Z' }, 'Encrypted groups have up to 1,000 members'],
+    [{ encrypted_since: '2026-12-01T00:00:00Z' }, 'Encrypted groups have up to 500 members'],
     [{ encrypted_since: '2026-12-01T00:00:00Z', encrypted_until: '2026-12-02T00:00:00Z' }, 'This group is full (10,000 members)'],
   ])('says the group is full when the server answers limit_reached (%o)', async (encryption, message) => {
     authFetch.mockResolvedValue(new Response(JSON.stringify({ code: 'limit_reached', status: 409 }), { status: 409, headers: { 'Content-Type': 'application/problem+json' } }));

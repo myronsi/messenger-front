@@ -125,6 +125,6 @@ describe('GroupJoinCard for an end-to-end encrypted group', () => {
     join.mockReturnValue(failure(409, 'limit_reached'));
     renderCard({ preview: encrypted });
     fireEvent.click(screen.getByRole('button', { name: 'Join group' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Encrypted groups have up to 1,000 members');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Encrypted groups have up to 500 members');
   });
 });

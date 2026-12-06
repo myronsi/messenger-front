@@ -13,6 +13,7 @@ const REASON_TEXT = {
 const SwitchPreview = ({ view }: { view: SwitchView }) => {
   const t = useLanguage().translations.groupEncryption;
   if (view.kind === 'loading') return <p role="status" className="mb-4 text-sm text-muted-foreground">{t.loading}</p>;
+  if (view.kind === 'paused') return <p data-testid="group-encryption-refusal" className="mb-4 text-sm text-muted-foreground">{t.reasonPaused}</p>;
   if (view.kind === 'error') return <p role="alert" className="mb-4 text-sm text-destructive">{t.failed}</p>;
   if (view.refusal) return <p data-testid="group-encryption-refusal" className="mb-4 text-sm text-muted-foreground">{t[REASON_TEXT[view.refusal]]}</p>;
   const { member_count: members, not_ready_count: notReady } = view.preview;

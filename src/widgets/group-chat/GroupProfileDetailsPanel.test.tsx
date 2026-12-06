@@ -10,6 +10,7 @@ vi.mock('@/shared/contexts/LanguageContext', async () => {
 vi.mock('@/shared/api/goSocket', () => ({ isGoApi: () => true }));
 vi.mock('@/shared/lib/e2eeFlag', () => ({ isE2eeEnabled: () => true }));
 vi.mock('@/entities/message', () => ({ ProfileBio: ({ text }: { text: string }) => <p data-testid="profile-bio">{text}</p> }));
+vi.mock('@/features/chat-cleanup', () => ({ UnencryptedHistoryRow: () => <div data-testid="unencrypted-history-row" /> }));
 vi.mock('./GroupRoleHistoryRow', () => ({ default: ({ onOpen }: { onOpen: () => void }) => <button type="button" onClick={onOpen}>Role history</button> }));
 
 const model = (description: string, onDeleteGroup = vi.fn(), group_mode = 'group', extra: Record<string, unknown> = {}) => ({
@@ -97,5 +98,6 @@ describe('GroupProfileDetailsPanel', () => {
     expect(screen.getByRole('button', { name: /Invite links/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Public group/ })).not.toBeInTheDocument();
     expect(screen.getByTestId('group-encryption-row')).toHaveTextContent('On');
+    expect(screen.getByTestId('unencrypted-history-row')).toBeInTheDocument();
   });
 });

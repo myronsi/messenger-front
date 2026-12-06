@@ -10,7 +10,7 @@ The create dialog offers two group types when the build has end-to-end encryptio
 
 | Type | Sends | Notes |
 |---|---|---|
-| Encrypted (up to 1,000), pre-selected | `encrypted: true` | Needs history protection on this device, otherwise the option is disabled with a hint. People who have not finished setup get an invitation instead of being added (the server decides); the dialog says so once someone is picked. |
+| Encrypted (up to 500), pre-selected | `encrypted: true` | Needs history protection on this device, otherwise the option is disabled with a hint. People who have not finished setup get an invitation instead of being added (the server decides); the dialog says so once someone is picked. |
 | Large group (up to 10,000, not encrypted) | nothing | The server keeps the messages readable. |
 
 Channels never show the choice. Switching an existing group, the setup path for members without setup and the

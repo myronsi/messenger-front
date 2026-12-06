@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { isE2eeOnboardingStopped, setE2eeOnboarding } from '@/shared/lib/e2eeOnboarding';
 import { GroupEncryptionRow } from './GroupEncryptionRow';
 import { SetupNeededComposer } from './SetupNeededComposer';
 
@@ -17,22 +18,25 @@ vi.mock('../model/groupEncryptionApi', async (importOriginal) => ({
   switchToLargeGroup: api.switchOff,
 }));
 
-const refused = (code: string) => Object.assign(new Error('refused'), { status: 409, data: { code } });
+const refused = (code: string, status = 409) => Object.assign(new Error('refused'), { status, data: { code } });
 const onChanged = vi.fn();
 const openRow = (group: { encrypted_since?: string | null; encrypted_until?: string | null } = {}) => {
   render(<GroupEncryptionRow chatId="7" group={group} onChanged={onChanged} />);
   fireEvent.click(screen.getByTestId('group-encryption-row'));
 };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  setE2eeOnboarding('open');
+});
 
 describe('turning on encryption for an existing group', () => {
   it('shows the counts and the one-way warning, then switches', async () => {
-    api.preview.mockResolvedValue({ member_count: 1200, not_ready_count: 3, allowed: true });
+    api.preview.mockResolvedValue({ member_count: 480, not_ready_count: 3, allowed: true });
     api.turnOn.mockResolvedValue({ encrypted_since: '2026-12-06T10:00:00Z' });
     openRow();
     expect(screen.getByTestId('group-encryption-row')).toHaveTextContent('Off');
-    expect(await screen.findByTestId('group-encryption-members')).toHaveTextContent('Members: 1,200');
+    expect(await screen.findByTestId('group-encryption-members')).toHaveTextContent('Members: 480');
     expect(screen.getByTestId('group-encryption-not-ready')).toHaveTextContent('Not set up yet: 3.');
     expect(screen.getByText(/This can't be undone/)).toBeInTheDocument();
     expect(api.preview).toHaveBeenCalledWith('7');
@@ -43,7 +47,7 @@ describe('turning on encryption for an existing group', () => {
   });
 
   it.each([
-    ['limit_reached', 'Encryption works for groups of up to 1,000 members.'],
+    ['limit_reached', 'Encryption works for groups of up to 500 members.'],
     ['chat_public', 'Remove the public name first.'],
     ['conflict', 'switched to a large group'],
     ['e2ee_not_ready', 'Set up encryption on your account first.'],
@@ -67,6 +71,26 @@ describe('turning on encryption for an existing group', () => {
     openRow();
     fireEvent.click(await screen.findByRole('button', { name: 'Turn on' }));
     expect(await screen.findByTestId('group-encryption-refusal')).toHaveTextContent('Remove the public name first.');
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it('offers no switch while the operator has stopped encryption setup', () => {
+    setE2eeOnboarding('stopped');
+    openRow();
+    expect(screen.getByTestId('group-encryption-refusal')).toHaveTextContent('Encryption for groups is paused. Try again later.');
+    expect(screen.queryByRole('button', { name: 'Turn on' })).not.toBeInTheDocument();
+    expect(api.preview).not.toHaveBeenCalled();
+  });
+
+  it('turns a stop that arrives with the switch itself into the paused notice', async () => {
+    api.preview.mockResolvedValue({ member_count: 4, not_ready_count: 0, allowed: true });
+    api.turnOn.mockRejectedValue(refused('e2ee_onboarding_closed', 403));
+    openRow();
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn on' }));
+    expect(await screen.findByTestId('group-encryption-refusal')).toHaveTextContent('Encryption for groups is paused.');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Turn on' })).not.toBeInTheDocument();
+    expect(isE2eeOnboardingStopped()).toBe(true);
     expect(onChanged).not.toHaveBeenCalled();
   });
 });

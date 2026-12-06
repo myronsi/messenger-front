@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { isOnboardingClosed, useE2eeOnboardingStopped } from '@/shared/lib/e2eeOnboarding';
 import {
   previewGroupEncryption, refusalOf, switchToLargeGroup, turnOnGroupEncryption, type EncryptionPreview, type RefusalReason,
 } from './groupEncryptionApi';
@@ -12,6 +13,7 @@ export const encryptionStateOf = (group: { encrypted_since?: string | null; encr
 
 export type SwitchView =
   | { kind: 'loading' }
+  | { kind: 'paused' }
   | { kind: 'preview'; preview: EncryptionPreview; refusal: RefusalReason | null }
   | { kind: 'error' };
 
@@ -19,9 +21,10 @@ export const useEncryptionSwitch = (chatId: string, state: GroupEncryptionState,
   const [view, setView] = useState<SwitchView>({ kind: 'loading' });
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const paused = useE2eeOnboardingStopped() && state === 'off';
 
   useEffect(() => {
-    if (state !== 'off') return undefined;
+    if (state !== 'off' || paused) return undefined;
     let active = true;
     setView({ kind: 'loading' });
     void previewGroupEncryption(chatId).then(
@@ -29,7 +32,7 @@ export const useEncryptionSwitch = (chatId: string, state: GroupEncryptionState,
       () => { if (active) setView({ kind: 'error' }); },
     );
     return () => { active = false; };
-  }, [chatId, state]);
+  }, [chatId, state, paused]);
 
   const run = async (action: () => Promise<unknown>) => {
     setBusy(true);
@@ -39,6 +42,7 @@ export const useEncryptionSwitch = (chatId: string, state: GroupEncryptionState,
       onChanged();
       return true;
     } catch (error) {
+      if (isOnboardingClosed(error)) return false;
       const refusal = refusalOf(error);
       if (refusal) setView((current) => (current.kind === 'preview' ? { ...current, refusal } : current));
       if (!refusal || view.kind !== 'preview') setFailed(true);
@@ -49,7 +53,7 @@ export const useEncryptionSwitch = (chatId: string, state: GroupEncryptionState,
   };
 
   return {
-    view, busy, failed,
+    view: paused ? { kind: 'paused' } as const : view, busy, failed,
     turnOn: () => run(() => turnOnGroupEncryption(chatId)),
     switchOff: () => run(() => switchToLargeGroup(chatId)),
   };
