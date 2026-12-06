@@ -3,6 +3,7 @@ import type { CryptoRuntime } from './cryptoRuntime';
 import type { CryptoEngine } from './engine';
 import type { KeyApi } from './keyApi';
 import type { DecryptResult } from './roomCrypto';
+import { canonicalJson } from '@/shared/lib/canonicalJson';
 import { createFrankingKey, FRANKING_FIELD, frankingCommitment, isFrankingKey } from './franking';
 import { sendKeyRequests } from './sendKeyRequests';
 
@@ -69,7 +70,8 @@ export const encryptText = (runtime: Runtime, send: Send, chatId: string, member
     if (!isEnvelope(encrypted)) throw new Error('the crypto engine returned an unexpected envelope');
     const { algorithm, ciphertext, session_id: sessionId, sender_key: senderKey, device_id: deviceId } = encrypted;
     const envelope: Envelope = { algorithm, ciphertext, session_id: sessionId, sender_key: senderKey, device_id: deviceId };
-    return { envelope, frankingKey, frankingCommitment: await frankingCommitment(frankingKey, text.body) };
+    const committed = text.content ? canonicalJson(text.content) : text.body;
+    return { envelope, frankingKey, frankingCommitment: await frankingCommitment(frankingKey, committed) };
   },
 );
 
@@ -86,7 +88,8 @@ export const decryptEnvelope = (runtime: Runtime, send: Send, read: EnvelopeToRe
     const { [FRANKING_FIELD]: frankingKey, ...content } = result.content;
     const { body, msgtype } = content;
     if (typeof body !== 'string' || typeof msgtype !== 'string') return { kind: 'failed' };
-    const franking = isFrankingKey(frankingKey) ? { frankingKey, frankingCommitment: await frankingCommitment(frankingKey, body) } : {};
+    const committed = msgtype === 'm.text' ? body : canonicalJson(content);
+    const franking = isFrankingKey(frankingKey) ? { frankingKey, frankingCommitment: await frankingCommitment(frankingKey, committed) } : {};
     if (msgtype === 'm.text') return { kind: 'text', text: body, confirmed: result.confirmed, ...franking };
     return MEDIA_TYPES.has(msgtype) ? { kind: 'text', text: body, confirmed: result.confirmed, content, ...franking } : { kind: 'failed' };
   },

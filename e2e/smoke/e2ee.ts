@@ -104,3 +104,52 @@ export const deleteAccounts = async (people: Person[]) => {
     expect.soft(after?.status, 'GET /me after the account was deleted').not.toBe(200);
   }
 };
+
+export type FrankedEntry = { message_id: string; text?: string; content?: Record<string, unknown>; franking_key: string };
+
+const REPORT_URL = /\/messages\/[^/]+\/report$/;
+
+export const reportAsSpam = async (page: Page, text: string) => {
+  await bubble(page, text).click({ button: 'right' });
+  await page.getByRole('button', { name: 'Report', exact: true }).click();
+  await page.locator('label').filter({ has: page.getByRole('radio', { name: 'Spam' }) }).click();
+  const sent: { body?: { franked?: FrankedEntry[] } } = {};
+  await page.route(REPORT_URL, async (route) => {
+    if (route.request().method() === 'POST') sent.body = route.request().postDataJSON();
+    await route.continue();
+  });
+  const answer = page.waitForResponse((response) => REPORT_URL.test(response.url()) && response.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Send report', exact: true }).click();
+  const response = await answer;
+  return { status: response.status(), answer: await response.json().catch(() => null) as unknown, franked: sent.body?.franked ?? [] };
+};
+
+export type PickedFile = { name: string; mimeType: string; buffer: Buffer };
+
+export const expectAttachShown = async (page: Page) => {
+  await expect(page.getByRole('button', { name: 'Attach file', exact: true }), 'attach button in the encrypted chat').toBeVisible({ timeout: 15_000 });
+};
+
+export const attachAndSend = async (page: Page, files: PickedFile[], caption: string) => {
+  await page.getByTestId('message-file-input').setInputFiles(files);
+  await typeAndSend(page, caption);
+  await expect(bubble(page, caption)).toBeVisible({ timeout: 60_000 });
+  await expect(bubble(page, caption).getByTestId('file-transfer-status')).toHaveCount(0, { timeout: 60_000 });
+};
+
+export const drawPngs = async (page: Page, run: string, count: number): Promise<PickedFile[]> => {
+  const pngs = await page.evaluate((count) => Array.from({ length: count }, (_, index) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    canvas.height = 480;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = `hsl(${(index * 97) % 360} 70% 50%)`;
+    context.fillRect(0, 0, 640, 480);
+    for (let dot = 0; dot < 300; dot += 1) {
+      context.fillStyle = `hsl(${Math.random() * 360} 80% 60%)`;
+      context.fillRect(Math.random() * 640, Math.random() * 480, 16, 16);
+    }
+    return canvas.toDataURL('image/png').split(',')[1];
+  }), count);
+  return pngs.map((data, index) => ({ name: `m3-photo-${run}-${index}.png`, mimeType: 'image/png', buffer: Buffer.from(data, 'base64') }));
+};

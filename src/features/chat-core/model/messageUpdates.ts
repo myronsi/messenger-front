@@ -1,6 +1,6 @@
 import { isPersistedId } from '@/shared/api/entityId';
 import type { EntityId } from '@/shared/api/entityId';
-import { plainText, sortMessages, withCountChange, type FileMessageContent, type Message, type MessageAttachment, type ReactionInfo } from '@/entities/message';
+import { decryptedContent, plainText, sortMessages, withCountChange, type FileMessageContent, type Message, type MessageAttachment, type ReactionInfo } from '@/entities/message';
 import { resolveMediaUrl } from '@/shared/lib/resolveMediaUrl';
 import type { NewMessageEvent, PostStatsItem } from './socketEvents';
 
@@ -95,6 +95,11 @@ export const abandonUnsentMessages = (previous: Message[], releasedUploads: Set<
 };
 
 export const editableText = (message: Message) => plainText(message);
+
+export const mediaEdit = (message: Message) => {
+  const content = message.encrypted && message.type === 'file' ? decryptedContent(message) : null;
+  return content ? { media_content: content } : {};
+};
 
 export const applyMessageEdit = (
   previous: Message[], messageId: EntityId, content: Message['content'] | null, editedAt?: string, sealed?: Pick<Message, 'encrypted' | 'franking'>,

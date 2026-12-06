@@ -1,3 +1,4 @@
+import { isDrawing } from '@/shared/ui/drawing/model';
 import type { EncryptedFile } from './encryptedFile';
 import {
   MAX_ALBUM, MAX_DIMENSION, MSGTYPE, THUMBNAIL_LIMIT, UPLOAD_LIMITS, WAVEFORM_BARS,
@@ -59,7 +60,7 @@ const isInfo = (info: unknown, limit: number, files: Files) => {
   if (!optional(info.w, (w) => isCount(w, MAX_DIMENSION, 1)) || !optional(info.h, (h) => isCount(h, MAX_DIMENSION, 1))) return false;
   if (!optional(info.duration, (duration) => isCount(duration, Number.MAX_SAFE_INTEGER))) return false;
   if (!optional(info['io.messenger.filename'], (name) => isText(name)) || !optional(info['io.messenger.thumbhash'], (hash) => isText(hash, 64))) return false;
-  if (!optional(info['io.messenger.waveform'], isWaveform)) return false;
+  if (!optional(info['io.messenger.waveform'], isWaveform) || !optional(info['io.messenger.drawing'], isDrawing)) return false;
   if ((info.thumbnail_file === undefined) !== (info.thumbnail_info === undefined)) return false;
   if (info.thumbnail_file !== undefined && !(files.take(info.thumbnail_file, 'thumbnail') && isPartInfo(info.thumbnail_info))) return false;
   const display = info['io.messenger.display_file'];

@@ -77,4 +77,19 @@ describe('encrypted media content', () => {
     expect(mediaItems(one)).toEqual([one]);
     expect(mediaItems(albumContent([one, one]))).toHaveLength(2);
   });
+
+  it('takes a drawing on a photo only when it is a well-formed drawing', () => {
+    const image = { file: encryptedFile('a1'), name: 'a.webp', mimetype: 'image/webp', size: 10, w: 4, h: 3 };
+    const drawing = { version: 1, items: [{ type: 'stroke', color: '#ef4444', width: 0.01, points: [0.1, 0.2, 0.3, 0.4] },
+      { type: 'text', color: '#ffffff', x: 0.5, y: 0.5, size: 0.05, text: 'hi' }] };
+    const files = [declared('a1', 'image')];
+    expect(parseMediaContent(roundTrip(imageContent(image, '', drawing)), files)).not.toBeNull();
+    for (const bad of [
+      { ...drawing, version: 2 },
+      { version: 1, items: [{ type: 'stroke', color: 'url(https://example.com/x)', width: 0.01, points: [0.1, 0.2] }] },
+      { version: 1, items: [{ type: 'stroke', color: '#ffffff', width: 0.01, points: [0.1, 2] }] },
+      { version: 1, items: [{ type: 'text', color: '#ffffff', x: 0.5, y: 0.5, size: 0.05, text: 'x'.repeat(201) }] },
+      { version: 1, items: [{ type: 'image', color: '#ffffff' }] },
+    ]) expect(parseMediaContent(roundTrip(imageContent(image, '', bad)), files)).toBeNull();
+  });
 });

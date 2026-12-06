@@ -24,6 +24,8 @@ import { bubbleClass } from '../model/bubbleClass';
 import { hasRichContent } from '../model/richMessage';
 import { readDoubleTapReaction } from '../model/reactionUsage';
 import { importedSenderName } from '../model/importedMessages';
+import { useMessageEnvelope } from '../model/encryptedMessage';
+import { encryptedLayout } from '../model/encryptedMedia';
 import { AlertCircle, Check } from 'lucide-react';
 const PopRing: React.FC<{ isMine: boolean }> = ({ isMine }) => {
   const ref = useRef<HTMLSpanElement>(null);
@@ -94,7 +96,9 @@ const MessageItem: React.FC<MessageItemProps> = ({
   const mediaKey = message.sticker?.image_url ?? (typeof message.content === 'string' ? '' : message.content?.file_url ?? '');
   const [brokenMedia, setBrokenMedia] = useState<string | null>(null), mediaBroken = brokenMedia === mediaKey;
   const isSticker = !!message.sticker && !message.is_deleted && !mediaBroken;
-  const isImage = (isImageMessage || isSticker) && !mediaBroken, tinted = isMine && !isSticker;
+  const envelope = useMessageEnvelope(message.type === 'file' ? message : null);
+  const encryptedImage = useMemo(() => encryptedLayout(message, envelope), [message, envelope]);
+  const isImage = (isImageMessage || isSticker || !!encryptedImage) && !mediaBroken, tinted = isMine && !isSticker;
   const canSwipe = !!onSwipeReply && !onToggleSelect && isPersistedId(message.id) && !message.is_deleted && !interlocutorDeleted;
   const swipe = useSwipeAction(isMine ? -1 : 1, canSwipe ? () => onSwipeReply?.(message) : undefined);
   const reducedMotion = prefersReducedMotion();
@@ -125,7 +129,7 @@ const MessageItem: React.FC<MessageItemProps> = ({
   const reserveAvatarSpace = isGroup && !isMine;
   const showAvatar = reserveAvatarSpace && isLastInGroup && importedName === null;
   const showTail = isLastInGroup && !isImage;
-  const hasImageCaption = isImage && typeof message.content !== 'string' && !!message.content?.caption?.trim();
+  const hasImageCaption = isImage && (encryptedImage ? encryptedImage.caption : typeof message.content !== 'string' && !!message.content?.caption?.trim());
   const isText = !isSticker && !hasRichContent(message) && message.type !== 'file' && typeof message.content === 'string';
   const hasTime = isValidTimestamp(message.timestamp);
   const timeLabel = hasTime ? getMessageTime(message.timestamp) : '';
