@@ -1,5 +1,5 @@
 import { createRef } from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { en } from '@/shared/lang/en';
 import { envelopeOf, type Message } from '@/entities/message';
@@ -9,8 +9,10 @@ import ContextMenu from './ContextMenu';
 vi.mock('@/shared/contexts/LanguageContext', () => ({ useLanguage: () => ({ translations: en, language: 'en' }) }));
 vi.mock('@/shared/api/goSocket', () => ({ isGoApi: () => true }));
 vi.mock('@/entities/sticker', () => ({ makeStickerFrom: vi.fn() }));
+const reported = vi.hoisted(() => [] as unknown[]);
 vi.mock('@/entities/message', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/entities/message')>()),
+  requestContentReport: (request: unknown) => { reported.push(request); },
   useDeleteMessageForMeMutation: () => [vi.fn()],
   useGetPinnedMessagesQuery: () => ({ data: { items: [], next_cursor: null, count: 0 } }),
 }));
@@ -52,7 +54,7 @@ describe('ContextMenu in an encrypted chat', () => {
     expect(screen.getByRole('button', { name: 'Forward' })).toBeInTheDocument();
   });
 
-  it('offers Report for a stamped message whose commitment opens, and says why otherwise', async () => {
+  it('reports a stamped message with its text, and one without a stamp or with a wrong commitment as not verifiable', async () => {
     const franking = { commitment: 'c', tag: 't', key_id: 'k' };
     const theirs = { ...sealed, sender_id: '2', is_own: false };
     setEncryptedTextProvider({
@@ -65,12 +67,17 @@ describe('ContextMenu in an encrypted chat', () => {
     for (const item of [stamped, unstamped, bad]) await readEnvelope(envelopeOf(item)!);
 
     renderMenu(stamped, true, false);
-    expect(screen.getByRole('button', { name: 'Report' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Report (not verifiable)' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Report' }));
+    expect(reported.pop()).toEqual({
+      kind: 'message', chatId: '5', messageId: '12', name: 'Anna', franked: [{ message_id: '12', text: 'hi', franking_key: 'A'.repeat(43) }],
+    });
     cleanup();
     for (const item of [unstamped, bad]) {
       renderMenu(item, true, false);
       expect(screen.queryByRole('button', { name: 'Report' })).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: "This message can't be reported with its text" })).toBeDisabled();
+      fireEvent.click(screen.getByRole('button', { name: 'Report (not verifiable)' }));
+      expect(reported.pop()).toEqual({ kind: 'message', chatId: '5', messageId: item.id, name: 'Anna', unverifiable: true });
       cleanup();
     }
   });

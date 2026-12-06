@@ -107,10 +107,15 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
     const canPin = pinsOn && !!message && isPinnableMessage(message);
     const reportable = isGoApi() && !!message && !contextMenu.isMine && !message.is_own && isPersistedId(message.id)
       && !message.is_deleted && !message.system_event && !message.is_system;
-    const withoutText = reportable && !!message?.encrypted && !frankedOf(message);
-    const canReport = reportable && !withoutText;
-    const reportNotice: MenuAction[] = withoutText
-      ? [{ key: 'report-without-text', icon: Flag, label: translations.moderation.cantReportWithText, onClick: () => undefined, disabled: true }] : [];
+    const unverifiable = reportable && !!message?.encrypted && !frankedOf(message);
+    const canReport = reportable && !unverifiable;
+    const reportUnverifiable: MenuAction[] = unverifiable && message ? [{
+      key: 'report-unverifiable', icon: Flag, label: translations.moderation.reportUnverifiable,
+      onClick: () => {
+        closeMenu();
+        requestContentReport({ kind: 'message', chatId, messageId: message.id, name: message.sender, unverifiable: true });
+      },
+    }] : [];
 
     const pollActions = usePollMenuActions(chatId, message, () => closeMenu());
 
@@ -212,7 +217,7 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
           });
         } : undefined}
         onMakeSticker={stickerSource && isGoApi() ? () => { closeMenu(); makeStickerFrom(stickerSource, fileContent?.file_name); } : undefined}
-        extraActions={[...(message && messageActions ? [...pollActions, ...messageActions(message, closeMenu)] : pollActions), ...reportNotice]}
+        extraActions={[...(message && messageActions ? [...pollActions, ...messageActions(message, closeMenu)] : pollActions), ...reportUnverifiable]}
         audioActions={musicTrack ? {
           onPlayNext: () => { closeMenu(); queueNext(musicTrack, translations.audioPlayer.playingNext); },
           onAddToQueue: () => { closeMenu(); queueLast(musicTrack, translations.audioPlayer.addedToQueue); },
