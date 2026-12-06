@@ -1,6 +1,6 @@
 # Contents of encrypted chats
 
-What the app sends and shows for reactions, stickers, locations, contacts, pins and previews once a chat is end-to-end encrypted (F12). Text, files, photos and voice messages are covered by the E2EE milestones before it.
+What the app sends and shows for reactions, stickers, locations, contacts, pins and previews once a chat is end-to-end encrypted (F12). Text, files, photos and voice messages are covered by the E2EE milestones before it. Encrypted direct chats and encrypted groups behave the same way.
 
 ## What goes inside the envelope
 
