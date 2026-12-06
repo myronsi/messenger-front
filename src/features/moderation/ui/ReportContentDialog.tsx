@@ -19,12 +19,14 @@ export const ReportContentDialog = ({ request, onClose }: ReportContentDialogPro
   const [reason, setReason] = useState<ContentReportReason | null>(null);
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [refused, setRefused] = useState(false);
   const [reportMessage, messageState] = useReportMessageMutation();
   const [reportGroup, groupState] = useReportGroupMutation();
   const busy = messageState.isLoading || groupState.isLoading;
   const values = { name: request.name };
   const illegal = reason === 'illegal';
   const missingNote = illegal && !note.trim();
+  const withoutText = request.kind === 'message' && (!!request.unverifiable || refused);
   const title = fillTemplate(request.kind === 'message' ? t.reportMessageTitle : t.reportGroupTitle, values);
 
   const submit = async () => {
@@ -36,13 +38,16 @@ export const ReportContentDialog = ({ request, onClose }: ReportContentDialogPro
     setError(null);
     const body = { reason, note: note.trim() || null };
     try {
-      if (request.kind === 'message') await reportMessage({ chatId: request.chatId, messageId: request.messageId, franked: request.franked, ...body }).unwrap();
+      if (request.kind === 'message') {
+        await reportMessage({ chatId: request.chatId, messageId: request.messageId, ...(withoutText ? {} : { franked: request.franked }), ...body }).unwrap();
+      }
       else await reportGroup({ chatId: request.chatId, ...body }).unwrap();
       toast(t.sent);
       onClose();
     } catch (caught) {
       const status = statusOf(caught);
-      setError(status === 429 ? t.tooMany : refusedFranked(caught) ? t.reportUncheckable : status === 422 && illegal ? t.noteRequired : t.failed);
+      if (!withoutText && refusedFranked(caught)) setRefused(true);
+      else setError(status === 429 ? t.tooMany : status === 422 && illegal ? t.noteRequired : t.failed);
     }
   };
 
@@ -50,8 +55,8 @@ export const ReportContentDialog = ({ request, onClose }: ReportContentDialogPro
     <ActionDialog
       icon={<Flag />}
       title={title}
-      points={[fillTemplate(request.kind === 'message' ? t.reportMessageDescription : t.reportGroupDescription, values)]}
-      confirmText={t.submit}
+      points={[fillTemplate(request.kind === 'message' ? t.reportMessageDescription : t.reportGroupDescription, values), ...(withoutText ? [t.messageUnverifiable] : [])]}
+      confirmText={withoutText ? t.reportWithoutText : t.submit}
       cancelText={t.cancel}
       busy={busy}
       confirmDisabled={!reason || missingNote}

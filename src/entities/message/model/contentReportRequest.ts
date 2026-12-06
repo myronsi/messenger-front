@@ -4,7 +4,7 @@ import type { components } from '@/shared/api/generated/schema';
 import type { EnvelopeToRead } from '@/shared/lib/encryptedText';
 
 export type ContentReportRequest =
-  | { kind: 'message'; chatId: EntityId; messageId: EntityId; name: string; franked?: components['schemas']['FrankedMessage'][] }
+  | { kind: 'message'; chatId: EntityId; messageId: EntityId; name: string; franked?: components['schemas']['FrankedMessage'][]; unverifiable?: boolean }
   | { kind: 'group'; chatId: EntityId; name: string }
   | { kind: 'request'; requestId: EntityId; name: string; read?: EnvelopeToRead };
 

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { EntityId } from '@/shared/api/entityId';
+import { onAccountCleared } from '@/shared/auth/accountStorage';
 import { onDecryptedText } from '@/shared/lib/encryptedText';
 import { readImportHeader } from '@/shared/lib/importHeader';
 
@@ -27,6 +28,10 @@ export const forgetImportNames = () => {
   known.clear();
   notify();
 };
+
+export const hasImportNames = (importId: EntityId) => known.has(String(importId));
+
+onAccountCleared(forgetImportNames);
 
 export const importNameOf = (importId: EntityId, key: string | null | undefined, importerId: EntityId | null | undefined): string | null => {
   const entry = key ? known.get(String(importId)) : undefined;

@@ -35,18 +35,22 @@ interface ResumableOptions {
   bundle?: KeyBundleTarget;
   encrypted?: boolean;
   part?: components['schemas']['AttachmentPart'];
+  importId?: string;
   onProgress?: (percent: number) => void;
   signal?: AbortSignal;
 }
 
 const bundleFields = (bundle?: KeyBundleTarget) => (bundle ? { chat_id: bundle.chatId, recipient_id: bundle.recipientId } : {});
 
-const sessionRequest = (file: File, { kind, encrypted, part, bundle }: ResumableOptions) => (encrypted
-  ? {
-    purpose: bundle ? 'key_bundle' as const : 'message' as const, filename: 'file', size: file.size, kind: kind ?? 'file', encrypted: true,
-    ...(part ? { part } : {}), ...bundleFields(bundle),
-  }
-  : { purpose: 'message' as const, filename: file.name || 'file', size: file.size, ...(kind && kind !== 'voice' ? { kind } : {}) });
+const sessionRequest = (file: File, { kind, encrypted, part, bundle, importId }: ResumableOptions) => ({
+  ...(encrypted
+    ? {
+      purpose: bundle ? 'key_bundle' as const : 'message' as const, filename: 'file', size: file.size, kind: kind ?? 'file', encrypted: true,
+      ...(part ? { part } : {}), ...bundleFields(bundle),
+    }
+    : { purpose: 'message' as const, filename: file.name || 'file', size: file.size, ...(kind && kind !== 'voice' ? { kind } : {}) }),
+  ...(importId ? { import_id: importId } : {}),
+});
 
 export const resumableUpload = async (file: File, options: ResumableOptions = {}): Promise<Attachment> => {
   const { onProgress, signal } = options;

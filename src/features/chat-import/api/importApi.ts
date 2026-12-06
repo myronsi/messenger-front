@@ -2,6 +2,7 @@ import { apiClient } from '@/shared/api/client';
 import { messengerApi } from '@/shared/api/baseApi';
 import type { EntityId } from '@/shared/api/entityId';
 import { contractQuery } from '@/shared/api/queryResult';
+import { loadImportHeaders } from '../model/importHeaders';
 import type { AddImportMessagesRequest, ChatImport, ChatImportSender, SenderDecision, StartImportRequest } from './importTypes';
 
 const chat = (chatId: EntityId) => ({ chat_id: String(chatId) });
@@ -33,6 +34,10 @@ export const importApi = messengerApi.injectEndpoints({
       queryFn: async (chatId, { signal }) => {
         const result = await contractQuery(() => apiClient.GET('/chats/{chat_id}/imports', { params: { path: chat(chatId) }, signal }));
         return result.error ? { error: result.error } : { data: result.data.items };
+      },
+      async onQueryStarted(chatId, { queryFulfilled }) {
+        const result = await queryFulfilled.catch(() => null);
+        if (result) void loadImportHeaders(chatId, result.data);
       },
       providesTags: (_result, _error, chatId) => [chatTag(chatId)],
     }),
