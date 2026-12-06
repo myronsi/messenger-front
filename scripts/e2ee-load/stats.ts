@@ -107,7 +107,7 @@ export const markdown = (summary: RunSummary) => {
     `- PUT /to-device as this client saw it, network included: p50 ${ms(v.toDeviceP50Ms)} ms, p95 ${ms(v.toDeviceP95Ms)} ms, max ${ms(v.toDeviceMaxMs)} ms (pass mark p95 ${TO_DEVICE_P95_MS} ms, judged on the server's log): **${pass(v.toDevicePass)}**.`,
     `- Every message after the leave was decrypted by its recipient: **${v.allDecrypted ? 'yes' : 'NO'}**. Every sender used a new session after the leave: **${v.allRotated ? 'yes' : 'NO'}**. Requests answered 429 and sent again: ${v.retries}.`,
     '- Not measured here: the server log p95, inbox rows and drops, steal and CPU credits (host), the phone.',
-    '- The harness splits a one-time key claim into parts of at most 1,000 devices, because the server refuses more; the app sends one claim (see the Claims column of the first share).',
+    '- The app splits a one-time key claim into parts of at most 1,000 devices, because the server refuses more; the Claims column of the first share counts the parts.',
     '',
     '## Share after the leave',
     '',

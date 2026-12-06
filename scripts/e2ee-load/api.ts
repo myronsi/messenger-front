@@ -1,7 +1,6 @@
 import type { components } from '@/shared/api/generated/schema';
 import { ApiProblem } from '@/shared/api/problem';
 import { getTokenSession, getTokenSubject } from '@/shared/auth/tokenClaims';
-import { MAX_CLAIM_DEVICES, mergeClaims, splitClaim } from '@/features/e2ee/model/claimChunks';
 import type { KeyCall } from '@/features/e2ee/model/keyRequests';
 import type { E2eeSync } from '@/features/e2ee/model/syncTypes';
 
@@ -33,8 +32,6 @@ const parseBody = (text: string): unknown => {
     return text;
   }
 };
-
-export { MAX_CLAIM_DEVICES, mergeClaims, splitClaim };
 
 type DeviceMap = Record<string, Record<string, unknown>>;
 
@@ -142,11 +139,6 @@ export const createClient = (base: string, label: string, records: CallRecord[])
     },
     async send(keyCall: KeyCall) {
       const [method, path] = keyRoute(keyCall);
-      if (keyCall.kind === 'keys-claim' && devicesIn('keys-claim', keyCall.body) > MAX_CLAIM_DEVICES) {
-        const answers: string[] = [];
-        for (const part of splitClaim(keyCall.body)) answers.push((await rawCall(keyCall.kind, method, path, part)).text);
-        return mergeClaims(answers);
-      }
       const { text } = await rawCall(keyCall.kind, method, path, keyCall.body);
       return text || '{}';
     },
