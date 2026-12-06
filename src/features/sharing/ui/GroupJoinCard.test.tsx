@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'react';
+import { resetE2eeSetupState, setE2eeSetupState, startSetupToJoin } from '@/shared/lib/e2eeSetupState';
 import { toast } from '@/shared/ui/sonner';
 import { GroupJoinCard } from './GroupJoinCard';
 
@@ -25,7 +27,10 @@ const renderCard = (props: Partial<Parameters<typeof GroupJoinCard>[0]> = {}) =>
 );
 const failure = (status: number, code?: string) => ({ unwrap: () => Promise.reject({ status, data: code ? { code } : {} }) });
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  resetE2eeSetupState();
+});
 
 describe('GroupJoinCard', () => {
   it('shows the category and tags of a public channel', () => {
@@ -79,5 +84,47 @@ describe('GroupJoinCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Join group' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
     expect(screen.getByTestId('where')).toHaveTextContent('/join/x');
+  });
+});
+
+describe('GroupJoinCard for an end-to-end encrypted group', () => {
+  const encrypted = { group: { ...group, encrypted: true }, chat_id: null };
+  const finishSetup = () => act(() => {
+    startSetupToJoin();
+    setE2eeSetupState('done');
+  });
+
+  it('shows the encrypted badge', () => {
+    renderCard({ preview: encrypted });
+    expect(screen.getByTestId('encrypted-badge')).toHaveTextContent('End-to-end encrypted');
+  });
+
+  it('runs setup first when this device has none, then joins', async () => {
+    setE2eeSetupState('needed');
+    join.mockReturnValue({ unwrap: () => Promise.resolve({ id: '9', name: 'Hikers' }) });
+    renderCard({ preview: encrypted });
+    fireEvent.click(screen.getByRole('button', { name: 'Join group' }));
+    expect(join).not.toHaveBeenCalled();
+    finishSetup();
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/chat/9'));
+    expect(join).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for setup when the server answers e2ee_not_ready and retries after it', async () => {
+    join.mockReturnValueOnce(failure(409, 'e2ee_not_ready')).mockReturnValue({ unwrap: () => Promise.resolve({ id: '9', name: 'Hikers' }) });
+    renderCard({ preview: encrypted });
+    fireEvent.click(screen.getByRole('button', { name: 'Join group' }));
+    await waitFor(() => expect(join).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    finishSetup();
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/chat/9'));
+    expect(join).toHaveBeenCalledTimes(2);
+  });
+
+  it('names the encrypted member cap when the group is full', async () => {
+    join.mockReturnValue(failure(409, 'limit_reached'));
+    renderCard({ preview: encrypted });
+    fireEvent.click(screen.getByRole('button', { name: 'Join group' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Encrypted groups have up to 1,000 members');
   });
 });

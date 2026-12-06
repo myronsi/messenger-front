@@ -264,6 +264,8 @@ export interface Chat {
   pending_approval_request?: boolean;
   pending_request_id?: EntityId;
   pinned_message_count?: number;
+  encrypted_since?: string | null;
+  encrypted_until?: string | null;
 }
 
 export type PinScope = 'me' | 'everyone';

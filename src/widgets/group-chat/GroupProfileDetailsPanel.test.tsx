@@ -8,6 +8,7 @@ vi.mock('@/shared/contexts/LanguageContext', async () => {
   return { useLanguage: () => ({ language: 'en', translations: en }) };
 });
 vi.mock('@/shared/api/goSocket', () => ({ isGoApi: () => true }));
+vi.mock('@/shared/lib/e2eeFlag', () => ({ isE2eeEnabled: () => true }));
 vi.mock('@/entities/message', () => ({ ProfileBio: ({ text }: { text: string }) => <p data-testid="profile-bio">{text}</p> }));
 vi.mock('./GroupRoleHistoryRow', () => ({ default: ({ onOpen }: { onOpen: () => void }) => <button type="button" onClick={onOpen}>Role history</button> }));
 
@@ -77,5 +78,24 @@ describe('GroupProfileDetailsPanel', () => {
     expect(screen.getByRole('button', { name: 'Role history' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /delete channel/i })).toBeInTheDocument();
     expect(screen.getByTestId('channel-not-encrypted')).toBeInTheDocument();
+    expect(screen.queryByTestId('group-encryption-row')).not.toBeInTheDocument();
+  });
+
+  it('gives only the owner the encryption switch', () => {
+    const { unmount } = render(<GroupProfileDetailsPanel model={model('')} canDeleteGroup currentRole="owner"
+      onOpenRoleHistory={vi.fn()} onOpenSharing={vi.fn()} />);
+    expect(screen.getByTestId('group-encryption-row')).toHaveTextContent('End-to-end encryptionOff');
+    unmount();
+    render(<GroupProfileDetailsPanel model={model('')} canDeleteGroup={false} currentRole="admin"
+      onOpenRoleHistory={vi.fn()} onOpenSharing={vi.fn()} />);
+    expect(screen.queryByTestId('group-encryption-row')).not.toBeInTheDocument();
+  });
+
+  it('hides the public name row while the group is encrypted', () => {
+    render(<GroupProfileDetailsPanel model={model('', vi.fn(), 'group', { public_name: null, encrypted_since: '2026-12-01T00:00:00Z' })}
+      canDeleteGroup currentRole="owner" onOpenRoleHistory={vi.fn()} onOpenSharing={vi.fn()} />);
+    expect(screen.getByRole('button', { name: /Invite links/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Public group/ })).not.toBeInTheDocument();
+    expect(screen.getByTestId('group-encryption-row')).toHaveTextContent('On');
   });
 });

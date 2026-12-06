@@ -6,7 +6,7 @@ import { ProfileBio } from '@/entities/message';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { isGoApi } from '@/shared/api/goSocket';
 import { encryptionStateOf, GroupEncryptionRow } from '@/features/group-encryption';
-import { isE2eeEnabled } from '@/features/e2ee';
+import { isE2eeEnabled } from '@/shared/lib/e2eeFlag';
 import type { GroupTranslations } from './groupChatTypes';
 import type { GroupProfileDialogProps, GroupRole } from './GroupProfileTypes';
 import GroupRoleHistoryRow from './GroupRoleHistoryRow';
