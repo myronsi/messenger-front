@@ -39,7 +39,11 @@ export const stripWebPMetadata = (bytes: Uint8Array): Uint8Array<ArrayBuffer> =>
     at = next;
   }
   const out = new Uint8Array(kept.reduce((total, chunk) => total + chunk.length, 0));
-  kept.reduce((offset, chunk) => { out.set(chunk, offset); return offset + chunk.length; }, 0);
+  let offset = 0;
+  for (const chunk of kept) {
+    out.set(chunk, offset);
+    offset += chunk.length;
+  }
   const riff = out.length - CHUNK_HEADER;
   out.set([riff & 255, (riff >> 8) & 255, (riff >> 16) & 255, (riff >>> 24) & 255], 4);
   return out;
