@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { isE2eeEnabled } from '@/shared/lib/e2eeFlag';
+import { fillTemplate } from '@/shared/lib/fillTemplate';
 import { setEncryptedTextProvider } from '@/shared/lib/encryptedText';
 import { toast } from '@/shared/ui/sonner';
 import { loadE2eeSession } from '../model/runtimeLoader';
@@ -12,13 +13,16 @@ const INTEGRITY_TOAST_ID = 'e2ee-integrity-failed';
 
 const E2eeRuntime = () => {
   const { translations } = useLanguage();
-  const texts = useRef({ message: '', reload: '' });
-  texts.current = { message: translations.historyProtection.statusIntegrityFailed, reload: translations.updateReload };
+  const texts = useRef({ message: '', reload: '', sharing: '' });
+  texts.current = {
+    message: translations.historyProtection.statusIntegrityFailed, reload: translations.updateReload, sharing: translations.groupEncryption.sharingHistory,
+  };
 
   useEffect(() => {
     if (!isE2eeEnabled()) return undefined;
     let stop: (() => void) | null = null;
     let stopWatching: (() => void) | null = null;
+    let stopProgress: (() => void) | null = null;
     let cancelled = false;
     setEncryptedTextProvider(createTextProvider(loadE2eeSession));
     const stopAnswering = answerPushDecryption();
@@ -33,6 +37,11 @@ const E2eeRuntime = () => {
         });
       };
       stopWatching = session.runtime.subscribe(showIntegrityFailure);
+      stopProgress = session.subscribeHistoryProgress((chatId, percent) => {
+        const id = `e2ee-history-${chatId}`;
+        if (percent >= 100) toast.dismiss(id);
+        else toast.loading(fillTemplate(texts.current.sharing, { percent: String(Math.round(percent)) }), { id });
+      });
       stop = session.startE2eeSession();
       showIntegrityFailure();
     }).catch(() => undefined);
@@ -41,6 +50,7 @@ const E2eeRuntime = () => {
       setEncryptedTextProvider(null);
       stopAnswering();
       stopWatching?.();
+      stopProgress?.();
       stop?.();
     };
   }, []);
