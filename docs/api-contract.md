@@ -27,6 +27,8 @@ The frontend is built against the released contract package
   implements it. The smoke tests in CI start that backend version.
 - `scripts/backend-up.sh` starts Go release tags from their matching deployment bundle, including stores and
   migrations. It exports the v2 URL and pinned client contract to GitHub smoke jobs. Nightly tests use `go-master`; Python tags are rejected. No production credentials are used by these test stacks.
+  `BACKEND_ENV_<NAME>=<value>` in its environment sets `<NAME>` in the stack's `.env`, for example
+  `BACKEND_ENV_E2EE_SERVER_NAME=messenger-ci`. With E2EE on and no `E2EE_FRANKING_KEY`, it generates a franking key for that stack.
 
 ## Mock backend
 
