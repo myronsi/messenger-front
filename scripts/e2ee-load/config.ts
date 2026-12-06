@@ -17,6 +17,7 @@ export interface LoadConfig {
   label: string;
   out: string;
   http: HttpVersion;
+  gzip: boolean;
 }
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -66,5 +67,6 @@ export const loadConfig = (env: Record<string, string | undefined> = process.env
     label: env.E2EE_LOAD_LABEL?.trim() || 'run',
     out: env.E2EE_LOAD_OUT?.trim() || 'scripts/e2ee-load/out',
     http,
+    gzip: env.E2EE_LOAD_GZIP === '1',
   };
 };

@@ -39,6 +39,33 @@ describe('uploadCiphertext', () => {
     expect(formData.has('part')).toBe(false);
   });
 
+  it('sends a key bundle for one member of a group with its group and recipient before the file part', async () => {
+    const { uploadCiphertext } = await import('./encryptedUpload');
+    uploadWithProgress.mockResolvedValue({ id: 'a3' });
+    await uploadCiphertext(new Blob([new Uint8Array(8)]), { kind: 'file', bundle: { chatId: '77', recipientId: '1002' } });
+    const [{ formData }] = uploadWithProgress.mock.calls[0] as [{ formData: FormData }];
+    expect(formData.get('purpose')).toBe('key_bundle');
+    expect(formData.get('chat_id')).toBe('77');
+    expect(formData.get('recipient_id')).toBe('1002');
+    expect([...formData.keys()].pop()).toBe('file');
+  });
+
+  it('opens a large key bundle upload session with its group and recipient', async () => {
+    const { uploadCiphertext } = await import('./encryptedUpload');
+    const { RESUMABLE_FROM } = await import('./resumableUpload');
+    const size = RESUMABLE_FROM + 1;
+    const session = { id: 's2', size, chunk_size: size, received: 0, expires_at: '2026-12-06T00:00:00Z' };
+    authFetch.mockImplementation(async (url: string) => {
+      if (url.endsWith('/upload-sessions')) return json(session, 201);
+      if (url.includes('/chunks')) return json({ ...session, received: size });
+      return json({ id: 'a4', kind: 'file', encrypted: true }, 201);
+    });
+    await uploadCiphertext(new Blob([new Uint8Array(size)]), { kind: 'file', bundle: { chatId: '77', recipientId: '1002' } });
+    expect(JSON.parse(String(authFetch.mock.calls[0][1].body))).toEqual({
+      purpose: 'key_bundle', filename: 'file', size, kind: 'file', encrypted: true, chat_id: '77', recipient_id: '1002',
+    });
+  });
+
   it('sends a large file through an encrypted upload session and counts ciphertext bytes', async () => {
     const { uploadCiphertext } = await import('./encryptedUpload');
     const { RESUMABLE_FROM } = await import('./resumableUpload');

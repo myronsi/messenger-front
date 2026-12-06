@@ -5,16 +5,43 @@ import type { components } from './generated/schema';
 import { ApiProblem } from './problem';
 import { readSessionLimit, SessionLimitReached } from './sessionLimit';
 
-export const registerPasskey = async (body: components['schemas']['PasskeyRegistration']) => {
+type RegistrationOptions = Parameters<typeof startRegistration>[0]['optionsJSON'];
+
+export interface RegisteredPasskey {
+  credentialId: string;
+  prfEnabled: boolean;
+  prfOutput: Uint8Array<ArrayBuffer> | null;
+}
+
+const withPrf = (options: RegistrationOptions, salt: Uint8Array<ArrayBuffer>) => ({
+  ...options, extensions: { ...options.extensions, prf: { eval: { first: salt } } },
+}) as unknown as RegistrationOptions;
+
+const takePrfOutput = (first: BufferSource | undefined): Uint8Array<ArrayBuffer> | null => {
+  if (!first) return null;
+  const view = first instanceof ArrayBuffer
+    ? new Uint8Array(first)
+    : new Uint8Array(first.buffer as ArrayBuffer, first.byteOffset, first.byteLength);
+  const copy = new Uint8Array(view);
+  view.fill(0);
+  return copy;
+};
+
+export const registerPasskey = async (body: components['schemas']['PasskeyRegistration'], prfSalt?: Uint8Array<ArrayBuffer>): Promise<RegisteredPasskey> => {
   const options = await apiClient.POST('/auth/passkeys/register/options', { body });
   if (options.error || !options.data) throw new ApiProblem(options.response.status, options.error, 'Unable to add a passkey. Check your password and authentication code.');
-  const credential = await startRegistration({
-    optionsJSON: options.data.public_key as unknown as Parameters<typeof startRegistration>[0]['optionsJSON'],
-  });
+  const optionsJSON = options.data.public_key as unknown as RegistrationOptions;
+  const credential = await startRegistration({ optionsJSON: prfSalt ? withPrf(optionsJSON, prfSalt) : optionsJSON });
+  const { prf, ...extensions } = credential.clientExtensionResults as AuthenticationExtensionsClientOutputs;
+  const prfOutput = takePrfOutput(prf?.results?.first);
   const result = await apiClient.POST('/auth/passkeys/register/verify', {
-    body: { challenge_id: options.data.challenge_id, credential: { ...credential } },
+    body: { challenge_id: options.data.challenge_id, credential: { ...credential, clientExtensionResults: { ...extensions } } },
   });
-  if (result.error) throw new Error('The passkey could not be registered. Please try again.');
+  if (result.error) {
+    prfOutput?.fill(0);
+    throw new Error('The passkey could not be registered. Please try again.');
+  }
+  return { credentialId: credential.rawId, prfEnabled: prf?.enabled === true || prfOutput !== null, prfOutput };
 };
 
 export class PasskeyVerifyError extends Error {

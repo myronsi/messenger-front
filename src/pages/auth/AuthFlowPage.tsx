@@ -11,6 +11,7 @@ import {
   RegisterComponent,
 } from '@/features/auth';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
+import { createSignupProtection, isE2eeEnabled } from '@/features/e2ee';
 import { AuthShell, RecoveryNote } from './ui/AuthShell';
 
 interface AuthFlowPageProps {
@@ -24,6 +25,7 @@ const AuthFlowPage: React.FC<AuthFlowPageProps> = ({ onLoginSuccess }) => {
   const { translations } = useLanguage();
   const [identifier, setIdentifier] = useState('');
   const [registerStep, setRegisterStep] = useState<RegisterStep>('account');
+  const [signupProtection] = useState(() => (isE2eeEnabled() ? createSignupProtection() : undefined));
   const handleBackToLogin = () => navigate('/login', { state: authState });
   const handleChooser = () => navigate('/recover-username', { state: authState });
   const recoveryPaths: Record<RecoveryMethod, string> = { device: '/recover-device', key: '/recover-key', email: '/recover-email' };
@@ -49,7 +51,8 @@ const AuthFlowPage: React.FC<AuthFlowPageProps> = ({ onLoginSuccess }) => {
             />
           }
         />
-        <Route path="/register" element={<RegisterComponent onLoginSuccess={onLoginSuccess} onBackToLogin={handleBackToLogin} onStepChange={setRegisterStep} />} />
+        <Route path="/register" element={<RegisterComponent onLoginSuccess={onLoginSuccess} onBackToLogin={handleBackToLogin} onStepChange={setRegisterStep}
+          protection={signupProtection} />} />
         <Route path="/recover-username" element={<RecoveryChooser identifier={identifier} onIdentifierChange={setIdentifier}
           onBack={handleBackToLogin} onChoose={method => navigate(recoveryPaths[method], { state: authState })} />} />
         <Route path="/recover-key" element={<RecoveryKeyComponent onLoginSuccess={onLoginSuccess} onBackToLogin={handleBackToLogin}

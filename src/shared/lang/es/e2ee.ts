@@ -143,6 +143,12 @@ export const e2ee: typeof en = {
   },
   groupEncryption: {
     securing: "Protegiendo el mensaje para {count} miembros…",
+    loadingEarlier: "Cargando mensajes anteriores…",
+    loadingEarlierEncrypted: "Cargando mensajes cifrados anteriores…",
+    sharingHistory: "Compartiendo mensajes anteriores con un miembro nuevo… {percent} %",
+    linkHistory: "Los miembros nuevos por enlace ven los mensajes anteriores",
+    linkHistoryHint: "Quien se une con un enlace de invitación recibe las claves de los mensajes enviados antes de unirse.",
+    linkHistoryFailed: "No se pudo guardar el ajuste. Inténtalo de nuevo.",
     title: "Cifrado de extremo a extremo",
     stateOn: "Activado",
     stateOff: "Desactivado",

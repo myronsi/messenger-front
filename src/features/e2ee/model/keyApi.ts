@@ -3,6 +3,7 @@ import type { components } from '@/shared/api/generated/schema';
 import { problemCode, problemStatus } from '@/shared/api/problem';
 import { contractData } from '@/shared/api/tasks';
 import type { KeyCall } from './keyRequests';
+import { createToDeviceGzip, type ToDeviceGzip } from './toDeviceGzip';
 import type { E2eeSync } from './syncTypes';
 
 type Schemas = components['schemas'];
@@ -37,6 +38,21 @@ export const withRateRetry = async (request: () => Promise<ApiResult>, wait: (se
   }
 };
 
+const gzip = createToDeviceGzip();
+
+export const sendToDevice = async (call: Extract<KeyCall, { kind: 'to-device' }>, packer: ToDeviceGzip = gzip): Promise<ApiResult> => {
+  const params = { path: { event_type: call.eventType, txn_id: call.txnId } };
+  const body = parsed<Schemas['E2EEToDeviceRequest']>(call.body);
+  const packed = await packer.pack(call.body);
+  if (packed) {
+    const result = await apiClient.PUT('/e2ee/to-device/{event_type}/{txn_id}', {
+      params, body, bodySerializer: () => packed, headers: { 'Content-Encoding': 'gzip' },
+    });
+    if (!packer.refusedBy(result.response)) return result;
+  }
+  return apiClient.PUT('/e2ee/to-device/{event_type}/{txn_id}', { params, body });
+};
+
 const keyCall = (call: KeyCall): Promise<ApiResult> => {
   switch (call.kind) {
     case 'keys-upload':
@@ -50,10 +66,7 @@ const keyCall = (call: KeyCall): Promise<ApiResult> => {
     case 'signatures-upload':
       return apiClient.POST('/e2ee/keys/signatures/upload', { body: parsed<Schemas['E2EESignaturesUploadRequest']>(call.body) });
     case 'to-device':
-      return apiClient.PUT('/e2ee/to-device/{event_type}/{txn_id}', {
-        params: { path: { event_type: call.eventType, txn_id: call.txnId } },
-        body: parsed<Schemas['E2EEToDeviceRequest']>(call.body),
-      });
+      return sendToDevice(call);
     case 'backup-keys':
       return apiClient.PUT('/e2ee/room-keys/keys', {
         params: { query: { version: call.version } },
