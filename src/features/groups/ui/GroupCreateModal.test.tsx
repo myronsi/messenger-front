@@ -88,3 +88,47 @@ describe('GroupCreateModal', () => {
     expect(screen.getByLabelText(text.description)).toHaveAttribute('maxLength', '500');
   });
 });
+
+describe('GroupCreateModal group type (H2)', () => {
+  const option = (label: string) => screen.getAllByRole('radio').find((radio) => radio.closest('label')?.textContent?.includes(label)) as HTMLInputElement;
+  const named = async (onCreate: React.ComponentProps<typeof GroupCreateModal>['onCreate'], props: Partial<React.ComponentProps<typeof GroupCreateModal>> = {}) => {
+    render(<GroupCreateModal currentUsername="me" onClose={vi.fn()} onCreate={onCreate} {...props} />);
+    fireEvent.change(screen.getByPlaceholderText(text.groupNamePlaceholder), { target: { value: 'Book club' } });
+  };
+
+  it('pre-selects the encrypted type and says that people without setup get an invitation', async () => {
+    const onCreate = vi.fn();
+    await named(onCreate, { canEncrypt: true });
+    const encrypted = option(text.encryptedType);
+    expect(encrypted).toBeChecked();
+    expect(screen.queryByTestId('group-invite-hint')).toBeNull();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Mai/ }));
+    expect(screen.getByTestId('group-invite-hint')).toHaveTextContent(text.inviteHint);
+    fireEvent.click(screen.getByRole('button', { name: text.create }));
+    await waitFor(() => expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ participants: ['mailen'], encrypted: true })));
+
+    fireEvent.click(option(text.largeType));
+    expect(screen.queryByTestId('group-invite-hint')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: text.create }));
+    await waitFor(() => expect(onCreate).toHaveBeenLastCalledWith(expect.objectContaining({ encrypted: false })));
+  });
+
+  it('offers only the large group until this device has finished setup', async () => {
+    const onCreate = vi.fn();
+    await named(onCreate, { canEncrypt: false });
+    expect(option(text.encryptedType)).toBeDisabled();
+    expect(screen.getByText(text.setupFirst)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Mai/ }));
+    fireEvent.click(screen.getByRole('button', { name: text.create }));
+    await waitFor(() => expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ encrypted: false })));
+  });
+
+  it('shows no choice for channels or without end-to-end encryption', () => {
+    const { unmount } = render(<GroupCreateModal mode="channel" currentUsername="me" onClose={vi.fn()} onCreate={vi.fn()} />);
+    expect(screen.queryByTestId('group-type')).toBeNull();
+    unmount();
+    render(<GroupCreateModal currentUsername="me" onClose={vi.fn()} onCreate={vi.fn()} />);
+    expect(screen.queryByTestId('group-type')).toBeNull();
+  });
+});

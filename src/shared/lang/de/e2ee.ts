@@ -117,4 +117,7 @@ export const e2ee: typeof en = {
     failed: "Die Sitzung konnte nicht abgemeldet werden. Versuche es erneut.",
     alreadyEnded: "Diese Sitzung ist abgemeldet. Du bist noch über dem Limit, wähle also noch eine aus.",
   },
+  groupEncryption: {
+    securing: "Nachricht wird für {count} Mitglieder gesichert…",
+  },
 };

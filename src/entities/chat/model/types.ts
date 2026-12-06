@@ -166,6 +166,8 @@ export interface RawGroupDetails {
   sensitive_by_staff?: boolean;
   suspended?: boolean;
   public_name_locked?: boolean;
+  encrypted_since?: string | null;
+  encrypted_until?: string | null;
 }
 export interface GroupRoleLogUser { id: EntityId; username: string; display_name: string }
 export interface GroupRoleEvent { id: EntityId; actor: GroupRoleLogUser | null; target: GroupRoleLogUser; role: GroupRole; created_at: string }

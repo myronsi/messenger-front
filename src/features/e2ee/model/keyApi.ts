@@ -17,30 +17,52 @@ export const isE2eeUnavailable = (error: unknown) => problemStatus(error) === 50
 export const isReauthRequired = (error: unknown) => problemStatus(error) === 403 && problemCode(error) === 'reauth_required';
 export const isNotFound = (error: unknown) => problemStatus(error) === 404;
 
-export const sendKeyCall = async (call: KeyCall): Promise<string> => {
-  switch (call.kind) {
-    case 'keys-upload':
-      return answer(await apiClient.POST('/e2ee/keys/upload', { body: parsed<Schemas['E2EEKeysUploadRequest']>(call.body) }));
-    case 'keys-query':
-      return answer(await apiClient.POST('/e2ee/keys/query', { body: parsed<Schemas['E2EEKeysQueryRequest']>(call.body) }));
-    case 'keys-claim':
-      return answer(await apiClient.POST('/e2ee/keys/claim', { body: parsed<Schemas['E2EEKeysClaimRequest']>(call.body) }));
-    case 'signing-keys-upload':
-      return answer(await apiClient.POST('/e2ee/keys/device-signing/upload', { body: parsed<Schemas['E2EESigningKeysRequest']>(call.body) }));
-    case 'signatures-upload':
-      return answer(await apiClient.POST('/e2ee/keys/signatures/upload', { body: parsed<Schemas['E2EESignaturesUploadRequest']>(call.body) }));
-    case 'to-device':
-      return answer(await apiClient.PUT('/e2ee/to-device/{event_type}/{txn_id}', {
-        params: { path: { event_type: call.eventType, txn_id: call.txnId } },
-        body: parsed<Schemas['E2EEToDeviceRequest']>(call.body),
-      }));
-    case 'backup-keys':
-      return answer(await apiClient.PUT('/e2ee/room-keys/keys', {
-        params: { query: { version: call.version } },
-        body: parsed<Schemas['E2EEBackupKeys']>(call.body),
-      }));
+const RATE_RETRIES = 5;
+const MAX_RETRY_AFTER_S = 60;
+
+type ApiResult = { data?: unknown; error?: unknown; response: Response };
+
+const waitSeconds = (seconds: number) => new Promise<void>((resolve) => { setTimeout(resolve, seconds * 1000); });
+
+const retryAfterOf = (response: Response) => {
+  const seconds = Number(response.headers.get('Retry-After'));
+  return Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, MAX_RETRY_AFTER_S) : 1;
+};
+
+export const withRateRetry = async (request: () => Promise<ApiResult>, wait: (seconds: number) => Promise<void> = waitSeconds) => {
+  for (let attempt = 0; ; attempt += 1) {
+    const result = await request();
+    if (result.response.status !== 429 || attempt >= RATE_RETRIES) return result;
+    await wait(retryAfterOf(result.response));
   }
 };
+
+const keyCall = (call: KeyCall): Promise<ApiResult> => {
+  switch (call.kind) {
+    case 'keys-upload':
+      return apiClient.POST('/e2ee/keys/upload', { body: parsed<Schemas['E2EEKeysUploadRequest']>(call.body) });
+    case 'keys-query':
+      return apiClient.POST('/e2ee/keys/query', { body: parsed<Schemas['E2EEKeysQueryRequest']>(call.body) });
+    case 'keys-claim':
+      return apiClient.POST('/e2ee/keys/claim', { body: parsed<Schemas['E2EEKeysClaimRequest']>(call.body) });
+    case 'signing-keys-upload':
+      return apiClient.POST('/e2ee/keys/device-signing/upload', { body: parsed<Schemas['E2EESigningKeysRequest']>(call.body) });
+    case 'signatures-upload':
+      return apiClient.POST('/e2ee/keys/signatures/upload', { body: parsed<Schemas['E2EESignaturesUploadRequest']>(call.body) });
+    case 'to-device':
+      return apiClient.PUT('/e2ee/to-device/{event_type}/{txn_id}', {
+        params: { path: { event_type: call.eventType, txn_id: call.txnId } },
+        body: parsed<Schemas['E2EEToDeviceRequest']>(call.body),
+      });
+    case 'backup-keys':
+      return apiClient.PUT('/e2ee/room-keys/keys', {
+        params: { query: { version: call.version } },
+        body: parsed<Schemas['E2EEBackupKeys']>(call.body),
+      });
+  }
+};
+
+export const sendKeyCall = async (call: KeyCall): Promise<string> => answer(await withRateRetry(() => keyCall(call)));
 
 export const keyApi = {
   send: sendKeyCall,

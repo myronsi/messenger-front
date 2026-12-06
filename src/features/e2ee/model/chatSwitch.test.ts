@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { problem } from '../test/fakeKeyServer';
-import { switchDirectChat, type SwitchDeps } from './chatSwitch';
+import { resetSwitchBackoff, switchDirectChat, SwitchRateLimited, type SwitchDeps } from './chatSwitch';
 
 const deps = (status: string, protection: { crossSigning: boolean; backup: boolean }, encryptChat: SwitchDeps['encryptChat']): SwitchDeps => ({
   runtime: {
@@ -17,6 +17,8 @@ const deps = (status: string, protection: { crossSigning: boolean; backup: boole
 });
 
 describe('switching a direct chat', () => {
+  afterEach(() => resetSwitchBackoff());
+
   it('asks the server once this device has finished setup', async () => {
     const encryptChat = vi.fn(async () => '2026-12-05T10:00:00Z');
 
@@ -36,8 +38,28 @@ describe('switching a direct chat', () => {
   it('waits when the other member is not ready and stops when the server has no E2EE', async () => {
     const ready = { crossSigning: true, backup: true };
     await expect(switchDirectChat(deps('ready', ready, async () => { throw problem(409, 'e2ee_not_ready'); }), 'chat-1')).resolves.toEqual({ kind: 'not-ready' });
-    await expect(switchDirectChat(deps('ready', ready, async () => { throw problem(501, 'internal_error'); }), 'chat-1')).resolves.toEqual({ kind: 'unavailable' });
-    await expect(switchDirectChat(deps('ready', ready, async () => { throw problem(500, 'internal_error'); }), 'chat-1')).rejects.toBeDefined();
+    await expect(switchDirectChat(deps('ready', ready, async () => { throw problem(501, 'internal_error'); }), 'chat-2')).resolves.toEqual({ kind: 'unavailable' });
+    await expect(switchDirectChat(deps('ready', ready, async () => { throw problem(500, 'internal_error'); }), 'chat-3')).rejects.toBeDefined();
+  });
+
+  it('stops asking for a chat after a 409 and waits for Retry-After after a 429 (L23)', async () => {
+    const ready = { crossSigning: true, backup: true };
+    const refused = vi.fn(async (): Promise<string> => { throw problem(409, 'e2ee_not_ready'); });
+    let clock = 1_000;
+    const limited = vi.fn(async (): Promise<string> => { throw new SwitchRateLimited(30_000); });
+    const now = () => clock;
+
+    await switchDirectChat(deps('ready', ready, refused), 'chat-1');
+    await switchDirectChat(deps('ready', ready, refused), 'chat-1');
+    expect(refused).toHaveBeenCalledTimes(1);
+
+    await switchDirectChat({ ...deps('ready', ready, limited), now }, 'chat-2');
+    clock += 29_999;
+    await switchDirectChat({ ...deps('ready', ready, limited), now }, 'chat-2');
+    expect(limited).toHaveBeenCalledTimes(1);
+    clock += 1;
+    const switched = vi.fn(async () => '2026-12-06T10:00:00Z');
+    await expect(switchDirectChat({ ...deps('ready', ready, switched), now }, 'chat-2')).resolves.toMatchObject({ kind: 'switched' });
   });
 
   it('switches Saved Messages on a later open when the first one met e2ee_not_ready, without an error in between', async () => {

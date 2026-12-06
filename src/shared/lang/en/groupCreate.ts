@@ -18,5 +18,12 @@ export const groupCreate = {
     removePhoto: "Remove photo",
     removePerson: "Remove {name}",
     close: "Close",
+    groupType: "Group type",
+    encryptedType: "Encrypted (up to 1,000)",
+    encryptedHint: "Only members can read the messages.",
+    inviteHint: "People who haven't set up encryption get an invitation instead of being added.",
+    largeType: "Large group (up to 10,000, not encrypted)",
+    largeHint: "The server stores the messages readable.",
+    setupFirst: "Turn on history protection in Settings to create an encrypted group.",
   },
 };

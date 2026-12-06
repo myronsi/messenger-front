@@ -13,17 +13,19 @@ export interface GroupCreatePayload {
   avatarFile: File | null;
   setRejectedParticipants: (rejected: Record<string, string>) => void;
   mode?: GroupMode;
+  encrypted?: boolean;
 }
 
 interface UseGroupCreateFormOptions {
   currentUsername: string;
   mode?: GroupMode;
+  canEncrypt?: boolean | null;
   onCreate: (payload: GroupCreatePayload) => Promise<void> | void;
 }
 
 export const getAvatarSrc = (avatarUrl?: string | null, fallback = DEFAULT_AVATAR) => resolveMediaUrl(avatarUrl, fallback);
 
-export const useGroupCreateForm = ({ currentUsername, onCreate, mode = 'group' }: UseGroupCreateFormOptions) => {
+export const useGroupCreateForm = ({ currentUsername, onCreate, mode = 'group', canEncrypt }: UseGroupCreateFormOptions) => {
   const { translations } = useLanguage();
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const [groupName, setGroupName] = useState('');
@@ -36,6 +38,9 @@ export const useGroupCreateForm = ({ currentUsername, onCreate, mode = 'group' }
   const [rejectedParticipants, setRejectedParticipants] = useState<Record<string, string>>({});
   const [createError, setCreateError] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [encryptedChoice, setEncrypted] = useState<boolean | null>(null);
+  const encryptionChoice = mode === 'group' && canEncrypt !== undefined;
+  const encrypted = encryptionChoice && canEncrypt === true && (encryptedChoice ?? true);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(searchTerm.trim()), 250);
@@ -143,6 +148,7 @@ export const useGroupCreateForm = ({ currentUsername, onCreate, mode = 'group' }
         avatarFile,
         setRejectedParticipants,
         mode,
+        ...(encryptionChoice ? { encrypted } : {}),
       });
     } catch (error) {
       const errorMessage = error instanceof Error
@@ -157,7 +163,7 @@ export const useGroupCreateForm = ({ currentUsername, onCreate, mode = 'group' }
   };
 
   return {
-    avatarFile, avatarInputRef, avatarPreview, createError, debouncedSearch, description,
+    avatarFile, avatarInputRef, avatarPreview, createError, debouncedSearch, description, encrypted, encryptionChoice, setEncrypted,
     groupName, handleAvatarChange, handleCreate, handleRemoveAvatar, handleRemoveUser,
     handleSelectUser, isCreating, isSearching, recentContacts, rejectedParticipants, searchResults,
     searchTerm, selectedUsers, selectedUsernames, setDescription, setGroupName,
