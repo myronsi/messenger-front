@@ -52,7 +52,7 @@ it('removes its history entry when the selection is closed another way', () => {
 
 it('leaves desktop history alone', () => {
   vi.stubGlobal('innerWidth', 1280);
-  window.matchMedia = vi.fn().mockReturnValue({ matches: false }) as typeof window.matchMedia;
+  vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: false }));
   const { view } = setup(false);
   view.rerender({ active: true });
   expect(view.result.current.location.state).toEqual({ chatName: 'alice' });
