@@ -66,8 +66,7 @@ const MessageInput = forwardRef<HTMLTextAreaElement, MessageInputProps>(({
   onCancelReplyOrEdit,
   chatId,
   disableVoice = false, voiceVideoBlocked = false,
-  isSending = false,
-  disabled = false,
+  isSending = false, disabled = false,
   onVoiceUploadStart, onVoiceUploadProgress, onVoiceUploadError, onVoiceUploadComplete, mentions,
 }, ref) => {
   const { translations } = useLanguage();
