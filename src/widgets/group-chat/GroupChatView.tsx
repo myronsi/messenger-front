@@ -9,7 +9,7 @@ import { fillTemplate } from '@/shared/lib/fillTemplate';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
 import { MessageList } from '@/features/message-list';
-import { ImageDrawingProvider } from '@/features/image-drawing';
+import { encryptedDrawingSender, ImageDrawingProvider } from '@/features/image-drawing';
 import { MessageComposer } from '@/features/message-composer';
 import { useStableCallback } from '@/shared/lib/useStableCallback';
 import { ContextMenu, ReactionMenu, Modal, ForwardMessageDialog, SelectionBar, MessageDeleteHost, useMessageSelection, useReplyAction } from '@/features/message-actions';
@@ -89,7 +89,8 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
       {suspended && <ChannelSuspendedBanner className="mx-3 mt-2 shrink-0" />}
       {!isSearchOpen && changedMembers.map((member) => <ContactVerification key={member.id} userId={member.id} name={member.name} banner />)}
       <MessagePins chatId={chatId} onJump={jumpToSearchResult} hideBar={isSearchOpen} context={{ kind: 'group', role: groupDetails?.current_user_role, channel }} />
-      <ImageDrawingProvider chatId={chatId} enabled={isPersistedId(chatId) && !encrypted} onSent={settleOptimisticUpload}>
+      <ImageDrawingProvider chatId={chatId} enabled={isPersistedId(chatId) && (!encrypted || !!encryptedUpload)} onSent={settleOptimisticUpload}
+        send={encrypted && encryptedUpload ? encryptedDrawingSender(encryptedUpload) : undefined}>
       <PostCommentsContext.Provider value={comments.handlers}>
       <MessageList
         chatId={chatId}
@@ -162,7 +163,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
           onVoiceUploadProgress={updateOptimisticUploadProgress}
           onVoiceUploadError={markOptimisticUploadFailed}
           onVoiceUploadComplete={settleOptimisticUpload}
-          singleFile={encrypted} voiceUpload={encryptedUpload}
+          voiceUpload={encryptedUpload}
           mentions={groupDetails ? {
             members: groupDetails.participants,
             canMentionAll: !channel && (groupDetails.current_user_role === 'owner' || groupDetails.current_user_role === 'admin'),
