@@ -33,6 +33,12 @@ describe('AttachMenu', () => {
     expect(pickFile).toHaveBeenCalledTimes(1);
   });
 
+  it('offers only the kinds the chat allows', () => {
+    render(<AttachMenu chatId="5" disabled={false} onPickFile={vi.fn()} onSendRich={vi.fn()} kinds={['poll']} />);
+    open();
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Photo or file', 'Poll']);
+  });
+
   it('stays closed while the composer is disabled', () => {
     render(<AttachMenu chatId="5" disabled onPickFile={vi.fn()} onSendRich={vi.fn()} />);
     open();

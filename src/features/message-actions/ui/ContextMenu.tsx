@@ -94,7 +94,8 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
     const message = messages.find((m) => m.id === contextMenu.messageId);
     const isFile = message?.type === 'file';
     const fileContent = message && typeof message.content !== 'string' ? message.content : null;
-    const canEdit = !!message && !message.import && !message.forwarded_from && !message.sticker && !message.poll && !message.contact && !message.location
+    const canEdit = !!message && !message.import && !message.forwarded_from && !message.sticker && !message.poll && !message.sealed_poll
+      && !message.contact && !message.location
       && (message.type === 'message' || (isFile && fileContent?.file_type !== 'voice')) && (message.encrypted ? message.type === 'message' && decryptedText(message) !== null : !encryptedChat);
     const stickerSource = fileContent && !fileContent.album?.length ? stickerSourceOf(fileContent) : null;
     const canDelete = message ? (canDeleteMessage ? canDeleteMessage(message) : contextMenu.isMine) : contextMenu.isMine;

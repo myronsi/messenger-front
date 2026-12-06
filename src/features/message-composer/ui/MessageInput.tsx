@@ -3,7 +3,7 @@ import { isMobileComposer, isMobileKeyboardOpen } from '@/shared/lib/composerFoc
 import React, { useCallback, useRef, forwardRef, useState, useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Upload } from 'lucide-react';
-import type { Message, RichSend } from '@/entities/message';
+import type { AttachKind, Message, RichSend } from '@/entities/message';
 import { useTypingStatus } from '@/entities/typing';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { UPLOAD_ACCEPT } from '@/shared/lib/uploadValidation';
@@ -36,6 +36,7 @@ interface MessageInputProps {
   onSendMessage: () => void;
   onSendSticker?: (sticker: Sticker) => void;
   onSendRich?: (send: RichSend) => void;
+  richKinds?: AttachKind[];
   onFileUpload: (file: File | File[], caption?: string, drawings?: (Drawing | undefined)[]) => void;
   onCancelReplyOrEdit: () => void;
   chatId: EntityId;
@@ -60,7 +61,7 @@ const sendsOnEnter = () => !window.matchMedia?.('(pointer: coarse)').matches;
 
 const MessageInput = forwardRef<HTMLTextAreaElement, MessageInputProps>(({
   messageInput, setMessageInput, replyTo, editingMessage,
-  onSendMessage, onSendSticker, onSendRich,
+  onSendMessage, onSendSticker, onSendRich, richKinds,
   onFileUpload, textOnly = false, singleFile = false, voiceUpload,
   onCancelReplyOrEdit,
   chatId,
@@ -247,7 +248,7 @@ const MessageInput = forwardRef<HTMLTextAreaElement, MessageInputProps>(({
         <div className="flex items-end gap-2">
           <div className="relative flex min-w-0 flex-1 items-end gap-2 rounded-[28px] border border-border/60 bg-background/95 px-2 py-2 md:bg-background/70 md:backdrop-blur-md">
             {!isRecording && !voicePreview && !textOnly && (
-              <AttachMenu chatId={chatId} onPickFile={() => fileInputRef.current?.click()} onSendRich={isGoApi() ? onSendRich : undefined}
+              <AttachMenu chatId={chatId} onPickFile={() => fileInputRef.current?.click()} onSendRich={isGoApi() ? onSendRich : undefined} kinds={richKinds}
                 title={isEditing ? translations.attachDisabledWhileEditing : voiceVideoBlocked ? translations.voiceVideoBlocked : undefined}
                 disabled={isDisabled || isRecording || isStarting || isEditing} />
             )}

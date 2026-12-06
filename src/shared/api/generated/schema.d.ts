@@ -1569,12 +1569,17 @@ export interface paths {
          *     A sticker (`purpose: sticker`) that is already a 512×512 WebP within the sticker limits is stored the same
          *     way, and its smaller copies follow in the background; until then they are served from the original.
          *
-         *     `encrypted: true` (only `purpose: message`, for chats with end-to-end encryption, `docs/e2ee-media.md`): the
+         *     `encrypted: true` (`purpose: message` or `key_bundle`, for chats with end-to-end encryption, `docs/e2ee-media.md`): the
          *     file is ciphertext the server never reads. It is stored as `application/octet-stream` with no file name, no
          *     thumbnail, display copy, placeholder or optimized copy, and the multipart file name and content type are
          *     ignored. `kind` is required and is only what the sender declares; `part` marks an encrypted `thumbnail` (at
          *     most 1 MiB) or `display` copy of another file. The size limit is that of the declared kind. Encrypted
          *     thumbnails and display copies have their own limit of 120 per minute (burst 40).
+         *
+         *     `purpose: key_bundle` (`docs/e2ee-keys.md`): the room keys of an end-to-end encrypted group for one other
+         *     member. Needs `encrypted: true`, `kind: file`, `chat_id` and `recipient_id`, sent before the file part; at
+         *     most 100 MiB and 30 bundles per hour (burst 10). `403` when the group is not encrypted now, is a channel, or
+         *     the caller or the recipient is not a member. A bundle is deleted after 30 days.
          */
         post: operations["uploadAttachment"];
         delete?: never;
@@ -1600,7 +1605,8 @@ export interface paths {
         /**
          * Download an attachment
          * @description Only the uploader and members of a chat in which a message using the attachment is visible to them can
-         *     download it. The answer is the file, or a `302` redirect to a short-lived signed URL of the object
+         *     download it. A key bundle (`purpose: key_bundle`) only its uploader and its recipient, while both are members
+         *     of its group, and for 30 days. The answer is the file, or a `302` redirect to a short-lived signed URL of the object
          *     storage. Images, audio and video are sent `inline`; everything else as a download
          *     (`Content-Disposition: attachment`, `application/octet-stream`), always with
          *     `X-Content-Type-Options: nosniff`. An encrypted attachment (`encrypted: true`) is always sent as a download
@@ -1670,8 +1676,9 @@ export interface paths {
          * @description For large files: the client sends the file in chunks of `chunk_size` bytes with
          *     `PUT /upload-sessions/{upload_id}/chunks`, can ask how much arrived with `GET`, and finishes with
          *     `POST /upload-sessions/{upload_id}/complete`, which checks the file like `POST /attachments`. Sessions
-         *     without progress for 24 hours are deleted. At most 5 open sessions per user. `encrypted`, `kind` and `part`
-         *     work as in `POST /attachments`.
+         *     without progress for 24 hours are deleted. At most 5 open sessions per user. `encrypted`, `kind`, `part`,
+         *     `chat_id` and `recipient_id` work as in `POST /attachments`; a key bundle's group and recipient are checked
+         *     again on `complete`.
          */
         post: operations["createUploadSession"];
         delete?: never;
@@ -2052,15 +2059,50 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Switch a direct chat to end-to-end encryption
-         * @description Either member may switch a direct chat once both members are ready: both uploaded cross-signing keys and
-         *     both have a key backup version. The switch is one-way. It sets `encrypted_since`, writes a system line
-         *     `encryption_enabled` and sends `chat_list_update` to both members. From then on the chat takes only
-         *     encrypted text (`SendMessageRequest.encrypted`); other sends answer `409 chat_encrypted`. Switching a chat
-         *     that is already encrypted answers `200` with the chat unchanged. Answers `501` while the server has no
-         *     `E2EE_SERVER_NAME`.
+         * Switch a direct chat or a group to end-to-end encryption
+         * @description A direct chat: either member may switch it once both members are ready: both uploaded cross-signing keys
+         *     and both have a key backup version. It sends `chat_list_update` to both members.
+         *
+         *     A group (`docs/e2ee-groups.md`): only the owner, who must be ready. The group must not be a channel, must
+         *     have at most 1,000 members, must have no public name and must never have been switched off. Members who
+         *     are not ready stay members: each gets `e2ee_setup_needed` (event and push) and `Group.my_history_pending`.
+         *     It sends `group_updated`. Check first with `GET /chats/{chat_id}/encryption/preview`.
+         *
+         *     The switch sets `encrypted_since` and writes a system line `encryption_enabled`. From then on the chat
+         *     takes only encrypted messages (`SendMessageRequest.encrypted`); other sends answer `409 chat_encrypted`.
+         *     Switching a chat that is already encrypted answers `200` with the chat unchanged. Answers `501` while the
+         *     server has no `E2EE_SERVER_NAME`.
          */
         post: operations["encryptChat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chats/{chat_id}/encryption/preview": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What switching the chat to end-to-end encryption would do
+         * @description For the confirmation screen before `POST /chats/{chat_id}/encryption`: the member count, how many members
+         *     have not finished setup, and whether the switch is allowed now. For a group only the owner may ask (`403`).
+         *     Answers `501` while the server has no `E2EE_SERVER_NAME`.
+         */
+        get: operations["previewChatEncryption"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2466,8 +2508,9 @@ export interface paths {
          * Vote in a poll, change the vote or take it back
          * @description Replaces the caller's vote with `options` (indexes into `Poll.options`). An empty list takes the vote back.
          *     More than one option needs `multiple_answers` (`422`). A quiz takes one option, and its first answer is
-         *     final (`409` `quiz_answered`). A closed poll answers `409` `poll_closed`. Members only; in a direct chat
-         *     with a block `403`. Every change sends `poll_updated` to the members of the chat.
+         *     final (`409` `quiz_answered`). A closed poll answers `409` `poll_closed`, a sealed poll of an encrypted chat
+         *     `409` `chat_encrypted`. Members only; in a direct chat with a block `403`. Every change sends `poll_updated`
+         *     to the members of the chat.
          */
         put: operations["votePoll"];
         post?: never;
@@ -2507,6 +2550,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/chats/{chat_id}/messages/{message_id}/poll/sealed-vote": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+                message_id: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Vote in a sealed poll of an encrypted chat, change the vote or take it back
+         * @description Stores the caller's vote ciphertext (encrypted by the app with the poll key; the server cannot read it).
+         *     One ciphertext per member: a new one replaces the old, `null` takes the vote back. A quiz takes one vote,
+         *     and it is final (`409` `quiz_answered`). A closed poll answers `409` `poll_closed`; a poll of a chat that is
+         *     not encrypted answers `409` `chat_not_encrypted`. Members only; in a direct chat with a block `403`. Every
+         *     change sends `poll_updated` (for anonymous polls in groups at most every 10 s per poll).
+         */
+        put: operations["voteSealedPoll"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chats/{chat_id}/messages/{message_id}/poll/sealed-votes": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+                message_id: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The vote ciphertexts of a sealed poll
+         * @description Votes changed after version `after` (all with `0`), ordered by `slot`. Only for a member who voted, the
+         *     creator, or anyone once the poll is closed; others get `visible: false` and no votes. Anonymous polls give
+         *     only `slot`, public polls `voter_id`. A taken-back vote comes as `ciphertext: null`.
+         */
+        get: operations["listSealedVotes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/chats/{chat_id}/messages/{message_id}/poll/voters": {
         parameters: {
             query?: never;
@@ -2525,9 +2630,40 @@ export interface paths {
         /**
          * Who voted for an option of a public poll
          * @description Only for polls with `anonymous: false`, and only when the caller sees the results (`PollOption.voter_count` is
-         *     not `null`); `403` otherwise. Newest vote first. Users appear as the caller may see them.
+         *     not `null`); `403` otherwise. Newest vote first. Users appear as the caller may see them. A sealed poll of an
+         *     encrypted chat answers `409` `chat_encrypted`: its voters come from `GET .../poll/sealed-votes`.
          */
         get: operations["listPollVoters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/chats/{chat_id}/messages/{message_id}/reactions": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+                message_id: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The encrypted reactions of a message
+         * @description Members only. Messages carry their first 50 encrypted reactions (`Message.encrypted_reactions`) and
+         *     `reaction_total`; this pages through all of them, ordered by user and then reaction. `404` when the caller
+         *     cannot see the message.
+         */
+        get: operations["listEncryptedReactions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2945,7 +3081,10 @@ export interface paths {
         /**
          * Create a group
          * @description Members whose `group_invites` setting requires approval get an approval request instead of being added.
-         *     If any of them does not allow invitations from the caller at all, nothing is created (`403`).
+         *     If any of them does not allow invitations from the caller at all, nothing is created (`403`). With
+         *     `encrypted`, members who have not finished end-to-end encryption setup get an invitation instead too, and
+         *     the group holds at most 1,000 members (`docs/e2ee-groups.md`); `409 e2ee_not_ready` while the caller has not
+         *     finished setup.
          */
         post: operations["createGroup"];
         delete?: never;
@@ -3071,7 +3210,9 @@ export interface paths {
         put?: never;
         /**
          * Add a participant
-         * @description `409` `limit_reached` when the group already has 10,000 members; `409` `conflict` when the user is a member already.
+         * @description `409` `limit_reached` when the group already has 10,000 members (1,000 while end-to-end encrypted); `409`
+         *     `conflict` when the user is a member already. A user who has not finished end-to-end encryption setup gets
+         *     an invitation to an encrypted group instead of being added.
          */
         post: operations["addGroupParticipant"];
         delete?: never;
@@ -3159,6 +3300,123 @@ export interface paths {
          * @description The owner has to transfer ownership first.
          */
         post: operations["leaveGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/groups/{chat_id}/encryption/disable": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch an encrypted group back to plain messages
+         * @description Owner only (`403` otherwise). Sets `encrypted_until`, writes a system line `encryption_disabled`, clears
+         *     every open history request and sends `group_updated`. Older encrypted messages stay encrypted; new ones are
+         *     plain (`409 chat_not_encrypted` for envelopes). The group can never be encrypted again, but it may get a
+         *     public name and up to 10,000 members. Switching off again answers `200` unchanged; a group that was never
+         *     encrypted answers `409 conflict`.
+         */
+        post: operations["disableGroupEncryption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/groups/{chat_id}/history-requests": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Members waiting for the keys of older messages
+         * @description Owner and admins only (`403` otherwise). Members who were not ready when the group was encrypted and are
+         *     ready now. An app shares the room keys of older messages with each of them, then calls
+         *     `POST /groups/{chat_id}/history-requests/{user_id}/done`.
+         */
+        get: operations["listGroupHistoryRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/groups/{chat_id}/history-requests/{user_id}/done": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a history request as answered
+         * @description Owner and admins only (`403` otherwise). Clears `my_history_pending` of the member once and sends
+         *     `group_updated`; a second call, or a member without an open request, answers `409 conflict`.
+         */
+        post: operations["completeGroupHistoryRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/groups/{chat_id}/member-ids": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * All member ids of an encrypted group
+         * @description Members only. The ids of all members, sorted, for sharing room keys. Send the `ETag` of the last answer in
+         *     `If-None-Match`: `304` while the members are the same. `409 conflict` for a group that is not encrypted now.
+         */
+        get: operations["listGroupMemberIds"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3313,7 +3571,7 @@ export interface paths {
          *     `/@name`, unless banned. The name shares one name space with usernames, ignoring case: a name in use is
          *     `409` `already_exists`, a reserved name `422`. The old name is free at once. Accounts at `limited` or above
          *     get `403` `account_restricted` (`share_group`). A channel whose public name moderation removed
-         *     (`public_name_locked`) gets `403`.
+         *     (`public_name_locked`) gets `403`. An end-to-end encrypted group gets `409` `chat_encrypted`.
          */
         put: operations["setGroupPublicName"];
         post?: never;
@@ -3520,7 +3778,9 @@ export interface paths {
          * @description Joins directly and posts a `member_joined` system message (not in a channel). A member gets the chat back
          *     without a change. `404` for an unknown, revoked, expired or used-up link; `403` `forbidden` when banned from
          *     the group; `403` `account_restricted` (`join_by_link`) at `restricted` or above; `409` `limit_reached` when
-         *     the group already has 10,000 members. At most 20 joins by link or public name per hour (`429`).
+         *     the group already has 10,000 members (1,000 while end-to-end encrypted); `409` `e2ee_not_ready` for an
+         *     encrypted group while the caller has not finished end-to-end encryption setup. At most 20 joins by link or
+         *     public name per hour (`429`).
          */
         post: operations["joinByInvite"];
         delete?: never;
@@ -5681,7 +5941,8 @@ export interface paths {
         /**
          * Device and cross-signing keys of users
          * @description Matrix `POST /keys/query` shape. Only the caller's own keys and those of people who share a direct chat with the
-         *     caller (message requests included) are returned; blocks in either direction hide them. Anyone else looks like a
+         *     caller (message requests included) or an end-to-end encrypted group (not a channel, not switched off) are
+         *     returned; blocks in either direction hide them. Anyone else looks like a
          *     user without keys. `user_signing_keys` holds only the caller's own key. No device names or other session details.
          */
         post: operations["queryE2EEKeys"];
@@ -5792,8 +6053,8 @@ export interface paths {
          * Send messages to single devices
          * @description Matrix `PUT /sendToDevice` shape. Event types start with `m.`, `org.matrix.` or `io.messenger.`. The reach rule
          *     of `queryE2EEKeys` applies; messages to anyone else are dropped without an error. `*` means every device of
-         *     that user. Each inbox holds at most 1,000 messages or 8 MiB, and at most 200 of them from one other user;
-         *     messages over these limits are dropped. Every device that received something gets `e2ee_sync`.
+         *     that user. Each inbox holds at most 10,000 messages or 64 MiB, and at most 200 of them from one other user;
+         *     messages over these limits are dropped. At most 120 requests per minute (burst 120) per user. Every device that received something gets `e2ee_sync`.
          */
         put: operations["sendE2EEToDevice"];
         post?: never;
@@ -6228,7 +6489,7 @@ export interface components {
          *     codes must be treated like `internal_error`.
          * @enum {string}
          */
-        ErrorCode: "invalid_request" | "validation_failed" | "unauthenticated" | "invalid_credentials" | "two_factor_required" | "invalid_two_factor_code" | "token_expired" | "forbidden" | "not_found" | "conflict" | "already_exists" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "client_outdated" | "device_proof_stale" | "invalid_client_version" | "blocked_by_user" | "approval_required" | "user_verification_required" | "session_too_new" | "calls_unavailable" | "calls_not_allowed" | "call_identity_required" | "call_full" | "call_ended" | "already_in_call" | "stale_epoch" | "limit_reached" | "reauth_required" | "chat_encrypted" | "chat_not_encrypted" | "e2ee_not_ready" | "session_limit_reached" | "account_restricted" | "poll_closed" | "quiz_answered" | "internal_error";
+        ErrorCode: "invalid_request" | "validation_failed" | "unauthenticated" | "invalid_credentials" | "two_factor_required" | "invalid_two_factor_code" | "token_expired" | "forbidden" | "not_found" | "conflict" | "already_exists" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "client_outdated" | "device_proof_stale" | "invalid_client_version" | "blocked_by_user" | "approval_required" | "user_verification_required" | "session_too_new" | "calls_unavailable" | "calls_not_allowed" | "call_identity_required" | "call_full" | "call_ended" | "already_in_call" | "stale_epoch" | "limit_reached" | "reauth_required" | "chat_encrypted" | "chat_not_encrypted" | "e2ee_not_ready" | "chat_public" | "session_limit_reached" | "account_restricted" | "poll_closed" | "quiz_answered" | "internal_error";
         /** @description RFC 9457 problem details. `426 Upgrade Required` (`client_outdated`) uses the same format. */
         Problem: {
             /**
@@ -6972,6 +7233,89 @@ export interface components {
             /** @description Shown artist, filled in the same way. */
             artist?: string | null;
         };
+        /**
+         * @description A reaction in a chat with end-to-end encryption: the emoji is inside the envelope (a Megolm `m.reaction`
+         *     event); only the reacted message id stays readable for the server.
+         */
+        EncryptedReaction: {
+            reaction_id: components["schemas"]["Id"];
+            user_id: components["schemas"]["Id"];
+            encrypted: components["schemas"]["E2EEEnvelope"];
+            /** @description The server's stamp when the reaction was sent with `franking_commitment`; absent otherwise. */
+            franking?: components["schemas"]["E2EEFranking"];
+            created_at: components["schemas"]["Timestamp"];
+        };
+        EncryptedReactionPage: {
+            items: components["schemas"]["EncryptedReaction"][];
+            next_cursor: components["schemas"]["Cursor"];
+        };
+        /**
+         * @description The cleartext the server needs for a poll in an encrypted chat; question, options, answer mode and the quiz
+         *     answer stay inside the envelope. `close_at` must be 5 minutes to 30 days ahead. `reveal_key` goes with a quiz,
+         *     and a quiz needs it: the server gives it out under the results rule so the app can open the sealed answer.
+         */
+        SealedPollCreate: {
+            /** @default true */
+            anonymous: boolean;
+            /** @default false */
+            quiz: boolean;
+            close_at?: components["schemas"]["Timestamp"];
+            /** @description 32 random bytes as unpadded base64url. */
+            reveal_key?: string;
+        };
+        /**
+         * @description A poll of an encrypted chat as the requesting user sees it. `total_voters` and `reveal_key` are `null` until
+         *     that user voted, unless they created the poll or it is closed (`votes_visible`). The counts come from the
+         *     votes (`GET .../poll/sealed-votes`), which the app decrypts and counts.
+         */
+        SealedPoll: {
+            anonymous: boolean;
+            quiz: boolean;
+            close_at: components["schemas"]["Timestamp"] | null;
+            closed_at: components["schemas"]["Timestamp"] | null;
+            can_close: boolean;
+            /** @description Grows with every vote change and when the poll closes; fetch votes with `after` set to the version you have. */
+            version: number;
+            /** @description Members with a vote stored; a hint only, since apps drop votes they cannot count. */
+            total_voters: number | null;
+            /** @description The caller's own vote ciphertext; `null` when they have not voted. */
+            my_vote: string | null;
+            /** @description The quiz reveal key once the caller may see the results; `null` otherwise and for other polls. */
+            reveal_key: string | null;
+            votes_visible: boolean;
+        };
+        SealedVoteRequest: {
+            /**
+             * @description 80 bytes (16-byte IV, 32-byte AES-CTR ciphertext, 32-byte HMAC) as standard base64, padded or not; other
+             *     lengths answer `422`. `null` takes the vote back.
+             */
+            ciphertext: string | null;
+        };
+        SealedVote: {
+            /** @description Anonymous polls only. Stable for one voter in one poll and different across polls (16 bytes, unpadded base64url). */
+            slot?: string;
+            /** @description Public polls only. */
+            voter_id?: components["schemas"]["Id"];
+            /** @description The vote, unpadded base64; `null` when it was taken back. */
+            ciphertext: string | null;
+            version: number;
+        };
+        SealedVotesPage: {
+            /** @description `false` until the caller voted, unless they created the poll or it is closed; then `votes` is empty. */
+            visible: boolean;
+            version: number;
+            total_voters: number | null;
+            reveal_key: string | null;
+            votes: components["schemas"]["SealedVote"][];
+        };
+        /**
+         * @description The message an app forwards into an encrypted chat by sending it again with `encrypted`. The caller must see
+         *     it; the copy shows "Forwarded from" (`Message.forwarded_from`) like a forward by the server.
+         */
+        ForwardSource: {
+            chat_id: components["schemas"]["Id"];
+            message_id: components["schemas"]["Id"];
+        };
         UserPage: {
             items: components["schemas"]["User"][];
             next_cursor: components["schemas"]["Cursor"];
@@ -7020,9 +7364,12 @@ export interface components {
          *     `chat_wallpaper`: a still image (JPEG, PNG, WebP or HEIC) of at most 10 MB; no GIF or video. Use it with
          *     `PUT /me/wallpapers/default` or `PUT /chats/{chat_id}/wallpaper`. Its uploader can load it, and the other
          *     person of a direct chat once it was set there for both.
+         *
+         *     `key_bundle`: encrypted room keys of an end-to-end encrypted group for one other member, with `chat_id` and
+         *     `recipient_id` (see `uploadAttachment`).
          * @enum {string}
          */
-        UploadPurpose: "message" | "avatar" | "sticker" | "profile_music" | "profile_background" | "emoji" | "chat_wallpaper";
+        UploadPurpose: "message" | "avatar" | "sticker" | "profile_music" | "profile_background" | "emoji" | "chat_wallpaper" | "key_bundle";
         UploadAttachmentRequest: {
             /** Format: binary */
             file: string;
@@ -7034,6 +7381,13 @@ export interface components {
              */
             encrypted?: boolean;
             part?: components["schemas"]["AttachmentPart"];
+            /**
+             * @description `purpose: key_bundle` only: the end-to-end encrypted group the bundle is for. Both the caller and
+             *     `recipient_id` must be members of it.
+             */
+            chat_id?: components["schemas"]["Id"];
+            /** @description `purpose: key_bundle` only: the one member who may download the bundle besides the caller. */
+            recipient_id?: components["schemas"]["Id"];
             /** @description Length of a voice message */
             duration_ms?: number;
             /** @description Amplitude samples (0-255) of a voice message */
@@ -7132,6 +7486,13 @@ export interface components {
             /** @description See `uploadAttachment`. */
             encrypted?: boolean;
             part?: components["schemas"]["AttachmentPart"];
+            /**
+             * @description `purpose: key_bundle` only: the end-to-end encrypted group the bundle is for. Both the caller and
+             *     `recipient_id` must be members of it.
+             */
+            chat_id?: components["schemas"]["Id"];
+            /** @description `purpose: key_bundle` only: the one member who may download the bundle besides the caller. */
+            recipient_id?: components["schemas"]["Id"];
             /** @description Ignored with `encrypted`; send a neutral name. */
             filename: string;
             /**
@@ -7411,7 +7772,11 @@ export interface components {
             content: string | null;
             attachment: components["schemas"]["Attachment"] | null;
             is_deleted: boolean;
-            /** @description The envelope of an encrypted message, which the client decrypts for the quote; absent otherwise. */
+            /**
+             * @deprecated
+             * @description Deprecated since 2.1.0-alpha.75 and still set: the quoted message's envelope (up to 24 KiB). It will be
+             *     removed in a later version (L15); apps should find the quoted message by `id` and decrypt it.
+             */
             encrypted?: components["schemas"]["E2EEEnvelope"];
             /** @description `true` when moderation removed the answered message. Absent otherwise. */
             removed_by_moderation?: boolean;
@@ -7490,6 +7855,19 @@ export interface components {
              */
             reactions: components["schemas"]["Reaction"][];
             /**
+             * @description Chats that were ever end-to-end encrypted only: the first 50 encrypted reactions, ordered by user and then
+             *     reaction. `GET /chats/{chat_id}/messages/{message_id}/reactions` pages through the rest. Absent elsewhere
+             *     and when deleted.
+             */
+            encrypted_reactions?: components["schemas"]["EncryptedReaction"][];
+            /** @description With `encrypted_reactions` only - how many encrypted reactions the message has. */
+            reaction_total?: number;
+            /**
+             * @description Chat-list previews (`Chat.last_message`) only: `true` when the envelope is over 3 KiB and therefore left
+             *     out (`encrypted` absent); the app loads the message. Absent otherwise.
+             */
+            encrypted_truncated?: boolean;
+            /**
              * @description Channels only (`null` elsewhere): how many subscribers reacted with each emoji, most first. Nobody sees
              *     who reacted. `post_stats` events update it.
              */
@@ -7537,6 +7915,8 @@ export interface components {
             mentions_all?: boolean;
             /** @description The poll of a `poll` message as the requesting user sees it; absent for other types, when deleted and in chat-list previews. */
             poll?: components["schemas"]["Poll"];
+            /** @description The sealed poll of a `poll` message in an encrypted chat (since 2.1.0-alpha.76), instead of `poll`. */
+            sealed_poll?: components["schemas"]["SealedPoll"];
             /** @description The shared user of a `contact` message; absent for other types, when deleted and in chat-list previews. */
             contact?: components["schemas"]["ContactCard"];
             /** @description The place of a `location` message; absent for other types and when deleted. */
@@ -7652,7 +8032,7 @@ export interface components {
             height: number | null;
         };
         /** @enum {string} */
-        SystemEventKind: "group_created" | "member_added" | "member_joined" | "member_removed" | "member_left" | "call" | "message_pinned" | "message_unpinned" | "history_imported" | "history_import_ended" | "imported_note" | "group_renamed" | "group_avatar_changed" | "owner_transferred" | "chat_wallpaper_set" | "encryption_enabled";
+        SystemEventKind: "group_created" | "member_added" | "member_joined" | "member_removed" | "member_left" | "call" | "message_pinned" | "message_unpinned" | "history_imported" | "history_import_ended" | "imported_note" | "group_renamed" | "group_avatar_changed" | "owner_transferred" | "chat_wallpaper_set" | "encryption_enabled" | "encryption_disabled";
         /**
          * @description What a `system` message records; set on system messages only, whose `content` is then `null`. The names
          *     are the display names at the time of the event. `target` fields are set for `member_added`,
@@ -7663,6 +8043,7 @@ export interface components {
          *     for both people of a direct chat.
          *     `history_imported` opens and `history_import_ended` closes an imported history; both carry `import`, and
          *     `actor` is the importer. `imported_note` is a line of the export that is not a message; its text is `text`.
+         *     `encryption_enabled` and `encryption_disabled`: `actor` switched end-to-end encryption on or off.
          */
         SystemEvent: {
             kind: components["schemas"]["SystemEventKind"];
@@ -7670,6 +8051,11 @@ export interface components {
             actor_name: string;
             target_id?: components["schemas"]["Id"];
             target_name?: string;
+            /**
+             * @description `member_added` and `member_joined` of an end-to-end encrypted group: who brought the member in (the adder,
+             *     the inviter whose invitation was accepted, or the creator of the invite link). Absent for public joins.
+             */
+            invited_by?: components["schemas"]["Id"];
             call?: components["schemas"]["CallSummary"];
             /** @description The pinned or unpinned message. */
             message_id?: components["schemas"]["Id"];
@@ -7738,8 +8124,9 @@ export interface components {
             /**
              * @description The only way to send to an encrypted chat, and refused (`409 chat_not_encrypted`) in other chats. With
              *     `type: text`, or with `type: file` or `voice` and the message's encrypted uploads (`attachment_id` or
-             *     `attachment_ids`, plus `attachment_parts`); never with `content`, sticker, drawings, poll, contact or
-             *     location. `reply_to` works as usual. In an encrypted chat a request without it answers
+             *     `attachment_ids`, plus `attachment_parts`), or with `type: sticker` and the cleartext `sticker_id` (the
+             *     pack checks apply; `content` stays empty); never with `content`, drawings, poll, contact or location.
+             *     `reply_to` works as usual, and `forwarded_from` marks an app forward. In an encrypted chat a request without it answers
              *     `409 chat_encrypted`, and so does an envelope with a plain upload; an encrypted upload in another chat
              *     answers `409 chat_not_encrypted`. An album holds only declared `image` and `video` files, a voice
              *     message one declared `voice` or `audio` file.
@@ -7760,6 +8147,13 @@ export interface components {
             mentions?: components["schemas"]["Id"][];
             /** @description With `encrypted` only, in groups only, and only for owners and admins, as `@all` in text. */
             mentions_all?: boolean;
+            /**
+             * @description With `encrypted` only: the message this send forwards. The caller must see it (`404` otherwise). Its
+             *     attachments may then be listed in `attachment_ids` and `attachment_parts` besides the caller's own
+             *     uploads. Each copy is one send. `POST /messages/{message_id}/forward` still refuses encrypted messages
+             *     and chats (`409 chat_encrypted`).
+             */
+            forwarded_from?: components["schemas"]["ForwardSource"];
             /** @enum {string} */
             type: "text" | "file" | "voice" | "sticker" | "poll" | "contact" | "location";
             content?: string | null;
@@ -7769,6 +8163,11 @@ export interface components {
              *     operation; the WebSocket `message` event does not take them.
              */
             poll?: components["schemas"]["PollCreate"];
+            /**
+             * @description With `type: poll` and `encrypted` only: a poll in an encrypted chat. The poll itself is inside the
+             *     envelope; this is the cleartext the server needs.
+             */
+            sealed_poll?: components["schemas"]["SealedPollCreate"];
             /** @description The shared user of a `contact` message. */
             contact?: components["schemas"]["ContactCreate"];
             /** @description The place of a `location` message. */
@@ -7876,6 +8275,12 @@ export interface components {
              *     for a chat without it. Messages after this time are envelopes.
              */
             encrypted_since?: string | null;
+            /**
+             * Format: date-time
+             * @description Groups only - when the owner switched end-to-end encryption off (`docs/e2ee-groups.md`). Messages between
+             *     `encrypted_since` and this time are envelopes; later ones are plain.
+             */
+            encrypted_until?: string | null;
             /** @description Display name of the peer or the group */
             name: string;
             avatar_url: string | null;
@@ -8133,12 +8538,42 @@ export interface components {
             created_at: components["schemas"]["Timestamp"];
             /** @description The group's public name (`/@name`); `null` for a private group. */
             public_name: components["schemas"]["PublicName"] | null;
+            /**
+             * @description The group is end-to-end encrypted now (`docs/e2ee-groups.md`): `encrypted_since` is set and
+             *     `encrypted_until` is not.
+             */
+            encrypted?: boolean;
+            /**
+             * Format: date-time
+             * @description When the group switched to end-to-end encryption; `null` or absent for a group without it.
+             */
+            encrypted_since?: string | null;
+            /**
+             * Format: date-time
+             * @description When the owner switched end-to-end encryption off again; messages after it are plain.
+             */
+            encrypted_until?: string | null;
+            /**
+             * @description The caller had not finished end-to-end encryption setup when the group was encrypted and waits for an
+             *     owner or admin to share the keys of older messages.
+             */
+            my_history_pending?: boolean;
+            /**
+             * @description Encrypted groups - whether people who join by invite link get the keys of older messages. Off by default;
+             *     owner and admins change it.
+             */
+            history_for_link_joins?: boolean;
         };
         CreateGroupRequest: {
             name: string;
             description?: string | null;
             /** @description `channel` creates a channel. Defaults to `group`; it cannot be changed later. */
             mode?: components["schemas"]["GroupMode"];
+            /**
+             * @description Create the group end-to-end encrypted (`docs/e2ee-groups.md`). The caller must be ready
+             *     (`409 e2ee_not_ready`); members who are not ready get an invitation instead. `422` with `mode: channel`.
+             */
+            encrypted?: boolean;
             member_ids: components["schemas"]["Id"][];
         };
         UpdateGroupRequest: {
@@ -8164,6 +8599,23 @@ export interface components {
             sensitive?: boolean;
             /** @description Channels only - whether the channel may be recommended to people who do not follow it. On by default; only the owner changes it. */
             recommendable?: boolean;
+            /** @description Groups only - whether people who join an encrypted group by invite link get the keys of older messages. Owner and admins. */
+            history_for_link_joins?: boolean;
+        };
+        EncryptionPreview: {
+            member_count: number;
+            /** @description Members who have not finished end-to-end encryption setup (no cross-signing key or no key backup). */
+            not_ready_count: number;
+            allowed: boolean;
+            /**
+             * @description Why the switch is not allowed now; absent when `allowed`. The same codes as the `409` of
+             *     `POST /chats/{chat_id}/encryption`. Unknown values must be treated like `conflict`.
+             * @enum {string}
+             */
+            reason?: "limit_reached" | "chat_public" | "e2ee_not_ready" | "conflict";
+        };
+        UserIdList: {
+            user_ids: components["schemas"]["Id"][];
         };
         /**
          * @description The fixed list of channel categories. Unknown values must be treated like `other`.
@@ -8237,6 +8689,8 @@ export interface components {
             /** @description A public avatar URL (`/api/v2/public/names/…/avatar` or `/api/v2/public/invites/…/avatar`), or `null`. */
             avatar_url: string | null;
             member_count: number;
+            /** @description The group is end-to-end encrypted; joining needs a finished setup (`409 e2ee_not_ready`). */
+            encrypted?: boolean;
         };
         /**
          * @description Unknown values must be treated like `unavailable`.
@@ -11269,6 +11723,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
             426: components["responses"]["ClientOutdated"];
             429: components["responses"]["TooManyRequests"];
         };
@@ -11413,6 +11868,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["ValidationFailed"];
             426: components["responses"]["ClientOutdated"];
             429: components["responses"]["TooManyRequests"];
         };
@@ -12024,10 +12480,12 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             /**
-             * @description `e2ee_not_ready` when a member has not finished setup; `conflict` for a group or channel, which cannot
-             *     be switched in this version.
+             * @description `e2ee_not_ready` when a member of a direct chat, or the owner of a group, has not finished setup;
+             *     `limit_reached` for a group of more than 1,000 members; `chat_public` for a group with a public name;
+             *     `conflict` for a channel or a group that was switched off.
              */
             409: {
                 headers: {
@@ -12039,6 +12497,46 @@ export interface operations {
             };
             426: components["responses"]["ClientOutdated"];
             429: components["responses"]["TooManyRequests"];
+            /** @description The server has no `E2EE_SERVER_NAME` */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    previewChatEncryption: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EncryptionPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["ClientOutdated"];
             /** @description The server has no `E2EE_SERVER_NAME` */
             501: {
                 headers: {
@@ -12712,6 +13210,82 @@ export interface operations {
             426: components["responses"]["ClientOutdated"];
         };
     };
+    voteSealedPoll: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+                message_id: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SealedVoteRequest"];
+            };
+        };
+        responses: {
+            /** @description The sealed poll as the caller sees it after the vote */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SealedPoll"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            426: components["responses"]["ClientOutdated"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listSealedVotes: {
+        parameters: {
+            query?: {
+                after?: number;
+            };
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+                message_id: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The changed votes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SealedVotesPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            426: components["responses"]["ClientOutdated"];
+        };
+    };
     listPollVoters: {
         parameters: {
             query: {
@@ -12742,6 +13316,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            426: components["responses"]["ClientOutdated"];
+        };
+    };
+    listEncryptedReactions: {
+        parameters: {
+            query?: {
+                /** @description Page size */
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque `next_cursor` of the previous page */
+                after?: components["parameters"]["After"];
+            };
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+                message_id: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Encrypted reactions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EncryptedReactionPage"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -13350,6 +13963,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
             426: components["responses"]["ClientOutdated"];
             429: components["responses"]["TooManyRequests"];
@@ -13801,6 +14415,140 @@ export interface operations {
                 content?: never;
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            426: components["responses"]["ClientOutdated"];
+        };
+    };
+    disableGroupEncryption: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The group */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Group"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            426: components["responses"]["ClientOutdated"];
+        };
+    };
+    listGroupHistoryRequests: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The waiting members */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserIdList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            426: components["responses"]["ClientOutdated"];
+        };
+    };
+    completeGroupHistoryRequest: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            426: components["responses"]["ClientOutdated"];
+        };
+    };
+    listGroupMemberIds: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                chat_id: components["parameters"]["ChatId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The member ids */
+            200: {
+                headers: {
+                    /** @description Changes when a member joins or leaves. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserIdList"];
+                };
+            };
+            /** @description Not modified; the response's `ETag` matches `If-None-Match`. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];

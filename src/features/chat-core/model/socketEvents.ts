@@ -2,7 +2,7 @@ import type { EntityId } from '@/shared/api/entityId';
 import { isPersistedId } from '@/shared/api/entityId';
 import type {
   FileMessageContent, ForwardedFrom, Message, MessageAttachment, MessagePoll, MessageSticker, ReactionCountInfo, ReactionInfo, ReadReceiptInfo, RichFields,
-  SystemEventInfo,
+  SealedPoll, SystemEventInfo,
 } from '@/entities/message';
 
 export interface NewMessageEvent extends Omit<RichFields, 'outgoing'> {
@@ -138,7 +138,8 @@ export interface GroupInviteEvent {
 export interface PollUpdatedEvent {
   type: 'poll_updated';
   message_id: EntityId;
-  poll: MessagePoll;
+  poll?: MessagePoll;
+  sealed_poll?: SealedPoll;
 }
 
 export interface PollCountsEvent {
