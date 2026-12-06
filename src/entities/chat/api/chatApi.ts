@@ -136,7 +136,7 @@ export const chatApi = messengerApi.injectEndpoints({
 
     clearChatHistory: builder.mutation<void, { chatId: EntityId; scope: 'me' | 'everyone' }>({
       queryFn: ({ chatId, scope }, { signal }) => apiTask(async () => {
-        contractData(await apiClient.POST('/chats/{chat_id}/clear', { params: { path: { chat_id: String(chatId) } }, body: { scope }, signal }));
+        contractData(await apiClient.POST('/chats/{chat_id}/clear', { params: { path: { chat_id: String(chatId) } }, body: { scope, up_to: 'newest' }, signal }));
       }),
       invalidatesTags: ['Chat', 'Message'],
     }),
