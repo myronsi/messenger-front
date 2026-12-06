@@ -3083,6 +3083,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/requests/{request_id}/report": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                request_id: components["parameters"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a message request
+         * @description Sends a pending direct-message request in the caller's Requests folder to moderation, so its first message
+         *     can be reported before the chat exists. Only the recipient of a pending `direct_message` request may report
+         *     it; any other request, an answered one or a group invitation is `404`. The report keeps a copy of the
+         *     request's message (requester, time, text) with the requester as the reported person; moderators see only
+         *     this copy, it stays when the request is rejected later, and it is deleted after 6 months. Reason, note,
+         *     one report per reporter and request, and the shared limit of 20 a day (`429`) work as for message reports.
+         *
+         *     For an encrypted request (`ApprovalRequest.preview_encrypted`) the server has no text: the recipient sends
+         *     it with `franked`, which the server checks against the franking commitment stored with the request; only
+         *     checked text reaches moderation, marked as verified (`docs/e2ee-chats.md`). A text that does not check out
+         *     is `422` (field `franked`); without `franked` moderation sees that the message was encrypted. A plain
+         *     request sends its `preview` without `franked` (`422` with it).
+         *
+         *     `reject: true` also rejects the request after the report is saved, like `POST /requests/{request_id}/reject`.
+         *     A request answered in the meantime is `409`; the report is saved anyway.
+         */
+        post: operations["reportRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/groups": {
         parameters: {
             query?: never;
@@ -7767,6 +7808,30 @@ export interface components {
             /** @description Which server key made the tag */
             key_id: string;
         };
+        RequestReportRequest: {
+            reason: components["schemas"]["ContentReportReason"];
+            /**
+             * @description Details for moderation, never shown to the requester. Required for `illegal`: why the content is illegal,
+             *     for example which law it breaks.
+             */
+            note?: string | null;
+            franked?: components["schemas"]["FrankedRequest"];
+            /**
+             * @description Also reject the request once the report is saved.
+             * @default false
+             */
+            reject: boolean;
+        };
+        /**
+         * @description The decrypted first message of an encrypted request and its franking key. The first message of a request is
+         *     always text.
+         */
+        FrankedRequest: {
+            /** @description The decrypted text, exactly as the requester committed to it. */
+            text: string;
+            /** @description The 32-byte franking key from inside the ciphertext, unpadded base64. */
+            franking_key: string;
+        };
         /** @description `text` for a `text` message, `content` for a `file` or `voice` message. */
         FrankedMessage: {
             message_id: components["schemas"]["Id"];
@@ -8085,6 +8150,11 @@ export interface components {
              *     the inviter whose invitation was accepted, or the creator of the invite link). Absent for public joins.
              */
             invited_by?: components["schemas"]["Id"];
+            /**
+             * @description `member_joined` only: `true` when the member joined through an invite link (`invited_by` is then the creator
+             *     of the link). Absent for an accepted invitation and for public joins.
+             */
+            joined_by_link?: boolean;
             call?: components["schemas"]["CallSummary"];
             /** @description The pinned or unpinned message. */
             message_id?: components["schemas"]["Id"];
@@ -13976,6 +14046,42 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             426: components["responses"]["ClientOutdated"];
+        };
+    };
+    reportRequest: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Version of the client app, for logs and the per-client metric. */
+                "X-Client-Version"?: components["parameters"]["ClientVersion"];
+                /** @description Contract version the client was built with (`API_VERSION` of `@myronsi/messenger-api`). A different MAJOR or a version below `min_client_api_version` is answered with `426`; a malformed value with `400` (`invalid_client_version`). */
+                "X-Client-Api-Version"?: components["parameters"]["ClientApiVersion"];
+            };
+            path: {
+                request_id: components["parameters"]["RequestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Reported (and rejected with `reject`) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            426: components["responses"]["ClientOutdated"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     listGroups: {
