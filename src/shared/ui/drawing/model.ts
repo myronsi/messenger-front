@@ -63,3 +63,21 @@ export const hitsItem = (item: DrawingItem, x: number, y: number, aspect: number
   }
   return false;
 };
+
+const COLOR = /^#[0-9a-fA-F]{6}$/;
+const isUnit = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
+
+const isDrawingItem = (value: unknown): value is DrawingItem => {
+  if (typeof value !== 'object' || value === null) return false;
+  const { type, color, width, points, x, y, size, text } = value as Partial<DrawingItem>;
+  if (typeof color !== 'string' || !COLOR.test(color)) return false;
+  if (type === 'stroke') return isUnit(width) && Array.isArray(points) && points.length % 2 === 0 && points.every(isUnit);
+  return type === 'text' && isUnit(x) && isUnit(y) && isUnit(size) && typeof text === 'string' && text.length <= MAX_DRAWING_TEXT;
+};
+
+export const isDrawing = (value: unknown): value is Drawing => {
+  if (typeof value !== 'object' || value === null) return false;
+  const { version, items } = value as Partial<Drawing>;
+  return version === DRAWING_VERSION && Array.isArray(items) && items.length <= MAX_DRAWING_ITEMS && items.every(isDrawingItem)
+    && coordinateCount(items) <= MAX_DRAWING_COORDINATES;
+};

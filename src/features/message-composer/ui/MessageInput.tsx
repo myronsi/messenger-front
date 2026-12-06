@@ -21,6 +21,7 @@ import VoicePreviewBar from './VoicePreviewBar';
 import SelectedFiles from './SelectedFiles';
 import { useFileDrop } from '../model/useFileDrop';
 import { useFileDrawings } from '../model/useFileDrawings';
+import { useVideoCopies } from '../model/useVideoCopies';
 import { addToSelection, canAddToSelection, planUploads } from '../model/fileSelection';
 import type { Drawing } from '@/shared/ui/drawing';
 import type { Sticker } from '@/entities/sticker';
@@ -50,7 +51,6 @@ interface MessageInputProps {
   onVoiceUploadComplete?: (messageId: EntityId, created?: unknown) => void;
   mentions?: ComposerMentions;
   textOnly?: boolean;
-  singleFile?: boolean;
   noPolls?: boolean;
   voiceUpload?: VoiceUpload;
 }
@@ -62,7 +62,7 @@ const sendsOnEnter = () => !window.matchMedia?.('(pointer: coarse)').matches;
 const MessageInput = forwardRef<HTMLTextAreaElement, MessageInputProps>(({
   messageInput, setMessageInput, replyTo, editingMessage,
   onSendMessage, onSendSticker, onSendRich,
-  onFileUpload, textOnly = false, singleFile = false, noPolls = false, voiceUpload,
+  onFileUpload, textOnly = false, noPolls = false, voiceUpload,
   onCancelReplyOrEdit,
   chatId,
   disableVoice = false, voiceVideoBlocked = false,
@@ -79,7 +79,14 @@ const MessageInput = forwardRef<HTMLTextAreaElement, MessageInputProps>(({
   const [emojiDock, setEmojiDock] = useState<HTMLDivElement | null>(null);
   const selectedFilesRef = useLatestRef(selectedFiles);
   const fileDrawings = useFileDrawings(selectedFiles);
-  const albumsEnabled = isGoApi() && !singleFile;
+  const uploadSelected = () => {
+    planUploads(selectedFiles, messageInput, fileDrawings.drawingsOf).forEach((upload) => onFileUpload(upload.file, upload.caption, upload.drawings));
+    setSelectedFiles([]);
+    setMessageInput('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+  const videoCopies = useVideoCopies(selectedFiles, !!voiceUpload, uploadSelected);
+  const albumsEnabled = isGoApi();
   const isDisabled = disabled || isSending;
   const voiceOff = disableVoice || voiceVideoBlocked;
   const isEditing = !!editingMessage;
@@ -130,14 +137,8 @@ const MessageInput = forwardRef<HTMLTextAreaElement, MessageInputProps>(({
       setErrorMessage((translations.messageTooLong || 'Message is too long: {count} of {max} characters.').replace('{count}', String(length)).replace('{max}', String(MAX_MESSAGE_LENGTH)));
       return;
     }
-    if (hasSelectedFile) {
-      planUploads(selectedFiles, messageInput, fileDrawings.drawingsOf).forEach((upload) => onFileUpload(upload.file, upload.caption, upload.drawings));
-      setSelectedFiles([]);
-      setMessageInput('');
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    } else {
-      onSendMessage();
-    }
+    if (hasSelectedFile) videoCopies.whenReady();
+    else onSendMessage();
     requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
   };
 
@@ -243,7 +244,7 @@ const MessageInput = forwardRef<HTMLTextAreaElement, MessageInputProps>(({
             onAdd={() => fileInputRef.current?.click()}
             onRemove={(index) => setSelectedFiles(current => current.filter((_, item) => item !== index))}
             onReplace={(index, file) => setSelectedFiles(current => current.map((item, at) => (at === index ? file : item)))}
-            drawings={fileDrawings.drawings} onDrawingChange={isGoApi() ? fileDrawings.setDrawing : undefined} />
+            drawings={fileDrawings.drawings} onDrawingChange={isGoApi() ? fileDrawings.setDrawing : undefined} copies={videoCopies} />
         )}</ComposerReveal>
         <div className="flex items-end gap-2">
           <div className="relative flex min-w-0 flex-1 items-end gap-2 rounded-[28px] border border-border/60 bg-background/95 px-2 py-2 md:bg-background/70 md:backdrop-blur-md">

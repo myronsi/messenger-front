@@ -8,10 +8,11 @@ interface ImageDrawingProviderProps {
   chatId: EntityId;
   enabled: boolean;
   onSent?: (clientTempId: string, created: unknown) => void;
+  send?: (target: ImageDrawingTarget, drawing: Drawing) => Promise<{ clientTempId: string; created: unknown }>;
   children: ReactNode;
 }
 
-export function ImageDrawingProvider({ chatId, enabled, onSent, children }: ImageDrawingProviderProps) {
+export function ImageDrawingProvider({ chatId, enabled, onSent, send: sendDrawing, children }: ImageDrawingProviderProps) {
   const { translations: t } = useLanguage();
   const [target, setTarget] = useState<ImageDrawingTarget | null>(null);
   const [busy, setBusy] = useState(false);
@@ -28,7 +29,7 @@ export function ImageDrawingProvider({ chatId, enabled, onSent, children }: Imag
     setBusy(true);
     setError(null);
     try {
-      const { clientTempId, created } = await sendImageDrawing(chatId, target, drawing);
+      const { clientTempId, created } = await (sendDrawing ? sendDrawing(target, drawing) : sendImageDrawing(chatId, target, drawing));
       onSent?.(clientTempId, created);
       setTarget(null);
       target.onSent?.();

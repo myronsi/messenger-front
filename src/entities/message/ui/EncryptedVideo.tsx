@@ -8,7 +8,7 @@ import { VideoPlayBadge } from '@/shared/ui/VideoPlayBadge';
 import { formatAudioTime } from '../model/audioMessageHelpers';
 import { seconds } from '../model/encryptedAudio';
 import type { EncryptedAttachment } from '../model/encryptedMedia';
-import { canPlayVideo, decryptVideo, useEncryptedPoster } from '../model/encryptedVideo';
+import { canPlayVideo, decryptVideo, playbackSource, useEncryptedPoster } from '../model/encryptedVideo';
 import { fillPercent } from '../model/fillPercent';
 import { DownloadButton } from './DownloadButton';
 import { ProgressCircle } from './UploadProgress';
@@ -31,9 +31,10 @@ const MAX_ASPECT = 16 / 9;
 
 export const EncryptedVideo: React.FC<EncryptedVideoProps> = ({ item, url, attachments }) => {
   const { translations } = useLanguage();
-  const { mimetype, size, w, h, duration } = item.info;
+  const { w, h, duration } = item.info;
   const name = item.info['io.messenger.filename'] || translations.videoMessagePreview;
-  const [state, setState] = useState<State>(() => (canPlayVideo(mimetype) ? { kind: 'idle' } : { kind: 'unplayable' }));
+  const source = playbackSource(item, url, attachments);
+  const [state, setState] = useState<State>(() => (canPlayVideo(source.mimetype) ? { kind: 'idle' } : { kind: 'unplayable' }));
   const poster = useEncryptedPoster(item, attachments);
   const controllerRef = useRef<AbortController | null>(null);
   const sourceRef = useRef<string | null>(null);
@@ -59,7 +60,7 @@ export const EncryptedVideo: React.FC<EncryptedVideoProps> = ({ item, url, attac
     controllerRef.current = controller;
     setState({ kind: 'loading', progress: 0 });
     try {
-      const blob = await decryptVideo(url, item.file, mimetype, size, (progress) => {
+      const blob = await decryptVideo(source.url, source.file, source.mimetype, source.size, (progress) => {
         if (controllerRef.current === controller) setState({ kind: 'loading', progress });
       }, controller.signal);
       if (controllerRef.current !== controller) return;

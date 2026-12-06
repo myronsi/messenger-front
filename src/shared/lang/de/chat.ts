@@ -27,6 +27,7 @@ export const chat = {
   markAsRead: "Als gelesen markieren",
   noMessagesYet: "Noch keine Nachrichten",
   photoMessage: "Foto",
+  albumMessage: "Album",
   voiceMessagePreview: "Sprachnachricht",
   videoMessagePreview: "Video",
   audioMessagePreview: "Audio",
