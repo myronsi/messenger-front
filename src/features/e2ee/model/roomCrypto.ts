@@ -1,5 +1,5 @@
 import {
-  CollectStrategy, DecryptionErrorCode, DecryptionSettings, EncryptionSettings, RoomId, ShieldStateCode, TrustRequirement, UserId,
+  CollectStrategy, DecryptionErrorCode, DecryptionSettings, EncryptionSettings, HistoryVisibility, RoomId, ShieldStateCode, TrustRequirement, UserId,
 } from '@matrix-org/matrix-sdk-crypto-wasm';
 import type { OlmMachine } from '@matrix-org/matrix-sdk-crypto-wasm';
 import { toKeyRequest, type KeyRequest, type OutgoingKeyRequest } from './keyRequests';
@@ -31,6 +31,7 @@ export type BackupRooms = Record<string, { sessions: Record<string, BackupSessio
 export interface RoomCrypto {
   missingSessions(userIds: string[]): Promise<KeyRequest | null>;
   shareRoomKey(roomId: string, userIds: string[]): Promise<KeyRequest[]>;
+  changedIdentities(userIds: string[]): Promise<string[]>;
   encrypt(roomId: string, content: string): Promise<string>;
   decrypt(roomId: string, event: EncryptedEvent): Promise<DecryptResult>;
   importBackup(rooms: BackupRooms): Promise<number>;
@@ -46,6 +47,25 @@ const errorCode = (error: unknown) => {
 
 const userIds = (ids: string[]) => ids.map((id) => new UserId(id));
 
+const IDENTITY_CHANGE = 'users that were verified have changed their identity';
+
+const IDENTITY_CHANGED = 'A verified member changed their identity.';
+
+export class IdentityChanged extends Error {
+  constructor() { super(IDENTITY_CHANGED); }
+}
+
+export const isIdentityChanged = (error: unknown) => error instanceof Error && error.message === IDENTITY_CHANGED;
+
+const isIdentityChange = (error: unknown) => (error instanceof Error ? error.message : String(error)).includes(IDENTITY_CHANGE);
+
+export const encryptionSettings = () => {
+  const settings = new EncryptionSettings();
+  settings.sharingStrategy = CollectStrategy.identityBasedStrategy();
+  settings.historyVisibility = HistoryVisibility.Shared;
+  return settings;
+};
+
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const sessionText = (data: Record<string, unknown>) => {
@@ -59,10 +79,19 @@ export const createRoomCrypto = (machine: OlmMachine): RoomCrypto => ({
     return request ? toKeyRequest(request) : null;
   },
   async shareRoomKey(roomId, ids) {
-    const settings = new EncryptionSettings();
-    settings.sharingStrategy = CollectStrategy.identityBasedStrategy();
-    const requests = await machine.shareRoomKey(new RoomId(roomId), userIds(ids), settings);
+    const requests = await machine.shareRoomKey(new RoomId(roomId), userIds(ids), encryptionSettings()).catch((error: unknown) => {
+      throw isIdentityChange(error) ? new IdentityChanged() : error;
+    });
     return requests.map((request) => toKeyRequest(request as OutgoingKeyRequest)).filter((request): request is KeyRequest => request !== null);
+  },
+  async changedIdentities(ids) {
+    const changed: string[] = [];
+    for (const id of ids) {
+      const identity = await machine.getIdentity(new UserId(id));
+      if (identity && !('trustsOurOwnDevice' in identity) && identity.hasVerificationViolation()) changed.push(id);
+      identity?.free();
+    }
+    return changed;
   },
   async encrypt(roomId, content) {
     return machine.encryptRoomEvent(new RoomId(roomId), ROOM_MESSAGE, content);

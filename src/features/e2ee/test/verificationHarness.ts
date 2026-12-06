@@ -1,5 +1,5 @@
 import { initAsync } from '@matrix-org/matrix-sdk-crypto-wasm';
-import { afterEach, beforeAll } from 'vitest';
+import { afterEach, beforeAll, expect, vi } from 'vitest';
 import { createRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
 import { protectHistory } from '../model/setup';
 import { createVerificationFlow, type VerificationFlow } from '../model/verificationFlow';
@@ -47,4 +47,31 @@ export const ownDevices = async (flowOf: FlowOf) => {
   const newFlow = flowOf(fresh);
   const pump = () => [old, fresh].forEach((owner) => owner.runtime.requestSync());
   return { server, old, fresh, oldFlow, newFlow, pump };
+};
+
+const localOf = (matrixId: string) => matrixId.slice(1, matrixId.indexOf(':'));
+
+export const verifyContact = async (flowOf: FlowOf, verifier: Device, contact: Device, contactId: string, verifierId: string) => {
+  const verifierFlow = flowOf(verifier);
+  const contactFlow = flowOf(contact);
+  const pump = () => [verifier, contact].forEach((owner) => owner.runtime.requestSync());
+  await contactFlow.contactTrust(localOf(verifierId));
+  const [id] = await verifierFlow.verifyUser(localOf(contactId));
+  await vi.waitFor(() => {
+    pump();
+    expect(contactFlow.current().some((view) => !view.weStarted && view.stage === 'requested')).toBe(true);
+  }, WAIT);
+  const answerId = contactFlow.current().find((view) => !view.weStarted)?.id ?? '';
+  await contactFlow.accept(answerId);
+  await vi.waitFor(() => {
+    pump();
+    expect([stageOf(verifierFlow, id), stageOf(contactFlow, answerId)]).toEqual(['emoji', 'emoji']);
+  }, WAIT);
+  await verifierFlow.confirm(id);
+  await contactFlow.confirm(answerId);
+  await vi.waitFor(async () => {
+    pump();
+    expect(await verifierFlow.contactTrust(localOf(contactId))).toBe('verified');
+  }, WAIT);
+  return verifierFlow;
 };

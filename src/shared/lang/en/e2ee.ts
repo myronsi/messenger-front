@@ -115,4 +115,7 @@ export const e2ee = {
     failed: "The session could not be signed out. Try again.",
     alreadyEnded: "That session is signed out. You're still over the limit, so choose one more.",
   },
+  groupEncryption: {
+    securing: "Securing message for {count} members…",
+  },
 };
