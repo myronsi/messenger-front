@@ -3,6 +3,7 @@ export { isE2eeEnabled } from '@/shared/lib/e2eeFlag';
 export { HistoryProtectionSettings } from './ui/HistoryProtectionSettings';
 export { ContactVerification } from './ui/ContactVerification';
 export { clearSetupMarker } from './model/setupMarker';
+export { createSignupProtection } from './model/signupProtection';
 export { useChatEncryption } from './model/useChatEncryption';
 export { findHistoryUnlock, removeHistoryUnlock, type PasskeyUnlock } from './model/historyUnlocks';
 export { useGroupKeys } from './model/useGroupKeys';
