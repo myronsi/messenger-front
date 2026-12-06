@@ -38,9 +38,13 @@ export const createPayloadEncryption = ({ chatId, members, mentionAll = false, o
     const named = new Set(mentionedNames(body));
     const mentions = list.filter((member) => member.username && named.has(member.username.toLowerCase())).map((member) => member.id);
     const memberIds = list.map((member) => member.id);
-    const { envelope, frankingCommitment } = await whileSecuring(chatId, memberIds.length, () => encryptText({ chatId, memberIds, body }));
+    const media = payload.type === 'edit' ? payload.media_content as Record<string, unknown> | undefined : undefined;
+    const { envelope, frankingCommitment } = await whileSecuring(
+      chatId, memberIds.length, () => encryptText({ chatId, memberIds, body, ...(media ? { content: { ...media, body } } : {}) }),
+    );
     const rest = { ...payload };
     delete rest.content;
+    delete rest.media_content;
     return {
       ...rest, encrypted: envelope, franking_commitment: frankingCommitment, ...(mentions.length ? { mentions } : {}),
       ...(mentionAll && named.has(MENTION_ALL) ? { mentions_all: true } : {}),
@@ -53,7 +57,8 @@ export const createPayloadEncryption = ({ chatId, members, mentionAll = false, o
 export const withEncryption = (deliver: (payload: OutgoingPayload) => void, encrypt: EncryptPayload | undefined, onFailed: (id: EntityId) => void) => (
   (payload: OutgoingPayload) => {
     if (!encrypt || !isTextEvent(payload)) {
-      deliver(payload);
+      if (payload.media_content) onFailed((payload.client_temp_id ?? payload.message_id) as EntityId);
+      else deliver(payload);
       return;
     }
     void encrypt(payload).then(deliver, () => onFailed((payload.client_temp_id ?? payload.message_id) as EntityId));

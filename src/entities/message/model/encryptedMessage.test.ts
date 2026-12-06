@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { readEnvelope, resetEncryptedTextCache, setEncryptedTextProvider, type EnvelopeToRead } from '@/shared/lib/encryptedText';
-import { envelopeOf, frankedAround } from './encryptedMessage';
+import { encryptedEditable, encryptedPreview, envelopeOf, frankedAround, frankedOf } from './encryptedMessage';
 import type { Message } from './types';
 
 const key = (id: number) => String.fromCharCode(65 + (id % 26)).repeat(43);
@@ -47,5 +47,44 @@ describe('franked messages around a report', () => {
   it('gives nothing for a message that is not in the list', async () => {
     readable(new Set());
     expect(frankedAround([message(1)], '9')).toEqual([]);
+  });
+});
+
+describe('encrypted media messages', () => {
+  const content = {
+    msgtype: 'io.messenger.album', body: 'trip',
+    items: ['a1', 'a2'].map((url) => ({
+      msgtype: 'm.image', body: '', info: { mimetype: 'image/webp', size: 10, w: 4, h: 3, 'io.messenger.filename': `${url}.webp` },
+      file: { url, key: { kty: 'oct', alg: 'A256CTR', key_ops: ['encrypt', 'decrypt'], ext: true, k: key(1) }, iv: 'AAAAAAAAAAAAAAAAAAAAAA', hashes: { sha256: key(2) }, v: 'v2' },
+    })),
+  };
+  const album = message(20, {
+    type: 'file',
+    content: {
+      file_url: '/api/v2/attachments/a1/content', file_name: '', file_type: 'application/octet-stream', file_size: 10,
+      album: ['a1', 'a2'].map((id) => ({ attachment_id: id, kind: 'image', file_url: `/api/v2/attachments/${id}/content`, file_name: '', file_type: '', file_size: 10 })),
+    },
+  } as Partial<Message>);
+
+  const decrypted = () => setEncryptedTextProvider({
+    ownUserId: () => 'anna',
+    encrypt: async () => { throw new Error('not used'); },
+    read: async () => ({ kind: 'text', text: 'trip', confirmed: true, frankingKey: key(20), frankingCommitment: 'c', content }),
+    subscribe: () => () => undefined,
+  });
+
+  it('reports a media message with its whole content, so the server can check the file keys', async () => {
+    decrypted();
+    await prime([album]);
+    expect(frankedOf(album)).toEqual({ message_id: '20', content, franking_key: key(20) });
+  });
+
+  it('labels a decrypted album in previews and lets its sender edit the caption', async () => {
+    decrypted();
+    await prime([album]);
+    const state = { kind: 'text' as const, text: 'trip', confirmed: true, content };
+    expect(encryptedPreview(album, state, { photoMessage: 'Photo', albumMessage: 'Album', fileMessagePreview: 'File' } as never)).toBe('Album · trip');
+    expect(encryptedEditable(album)).toBe(true);
+    expect(encryptedEditable(message(21, { type: 'file' }))).toBe(false);
   });
 });
