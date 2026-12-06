@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
-  attachAndSend, bubble, callApi, deleteAccounts, drawPngs, expectAttachShown, notDecrypted, reopenChat, signedUp, switchedChat, type HistoryItem,
+  attachAndSend, bubble, callApi, deleteAccounts, drawPngs, expectAttachShown, notDecrypted, reopenChat, signedUp, signedUpWithoutProtection, switchedChat,
+  type HistoryItem,
 } from './e2ee';
 import { FAKE_MEDIA_ARGS } from './callHelpers';
 import { pageAccessToken } from './helpers';
@@ -100,7 +101,7 @@ test.describe('E2EE milestone 3 media on a backend with encrypted uploads', () =
     test.skip(process.env.E2E_E2EE_FILES !== '1', 'Needs encrypted files in the front (F6a); set E2E_E2EE_FILES=1');
     test.setTimeout(300_000);
     const anna = await signedUp(browser, 'e2ee_anna');
-    const ben = await signedUp(browser, 'e2ee_ben');
+    const ben = await signedUpWithoutProtection(browser, 'e2ee_ben');
     const run = Date.now().toString(36);
     const marker = `m3 smoke file body ${run}`;
     const file = { name: `m3-smoke-${run}.txt`, mimeType: 'text/plain', buffer: Buffer.from(`${marker}\n`.repeat(200)) };
@@ -158,7 +159,7 @@ test.describe('E2EE milestone 3 media on a backend with encrypted uploads', () =
     test.skip(process.env.E2E_E2EE_PHOTOS !== '1', 'Needs encrypted photos and albums in the front (F6b); set E2E_E2EE_PHOTOS=1');
     test.setTimeout(300_000);
     const anna = await signedUp(browser, 'e2ee_anna');
-    const ben = await signedUp(browser, 'e2ee_ben');
+    const ben = await signedUpWithoutProtection(browser, 'e2ee_ben');
     const run = Date.now().toString(36);
     const photoCaption = `photo caption ${run}`;
     const albumCaption = `album caption ${run}`;
@@ -217,7 +218,7 @@ test.describe('E2EE milestone 3 media on a backend with encrypted uploads', () =
   test('a voice message recorded in an encrypted chat plays on the other side after a reload, and the server stores only ciphertext', async ({ browser }) => {
     test.skip(process.env.E2E_E2EE_VOICE !== '1', 'Needs encrypted voice messages in the front (F7); set E2E_E2EE_VOICE=1');
     test.setTimeout(300_000);
-    const [anna, ben] = [await signedUp(browser, 'e2ee_anna'), await signedUp(browser, 'e2ee_ben')];
+    const [anna, ben] = [await signedUp(browser, 'e2ee_anna'), await signedUpWithoutProtection(browser, 'e2ee_ben')];
     try {
       const chatId = await switchedChat(anna, ben, `hello before the switch ${Date.now().toString(36)}`);
       await anna.context.grantPermissions(['microphone']);

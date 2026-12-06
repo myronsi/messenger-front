@@ -1,5 +1,5 @@
 import { expect, test, type Response } from '@playwright/test';
-import { bubble, deleteAccounts, encryptionLine, reopenChat, signedUp, turnOnHistoryProtection } from './e2ee';
+import { bubble, deleteAccounts, encryptionLine, reopenChat, signedUp, signedUpWithoutProtection, turnOnHistoryProtection } from './e2ee';
 import { acceptChatRequestIfPresent, openChatFromList, openPreviewChat, sendMessage } from './helpers';
 
 const OLDER = 'Messages above this line are not end-to-end encrypted.';
@@ -12,7 +12,7 @@ test.describe('E2EE old history clear on a backend with E2EE on', () => {
   test('deleting the older messages for everyone removes the plain history and the other side sees the line change', async ({ browser }) => {
     test.setTimeout(300_000);
     const anna = await signedUp(browser, 'e2ee_anna');
-    const ben = await signedUp(browser, 'e2ee_ben');
+    const ben = await signedUpWithoutProtection(browser, 'e2ee_ben');
     const plain = `plain before the switch ${Date.now().toString(36)}`;
     try {
       await turnOnHistoryProtection(anna.page, anna.user);

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  attachAndSend, bubble, callApi, deleteAccounts, drawPngs, expectAttachShown, newEncryptedChat, notDecrypted, signedUp,
+  attachAndSend, bubble, callApi, deleteAccounts, drawPngs, expectAttachShown, newEncryptedChat, notDecrypted, signedUp, signedUpWithoutProtection,
   switchedChat, turnOnHistoryProtection, type HistoryItem, type Person,
 } from './e2ee';
 import { openChatFromList } from './helpers';
@@ -26,7 +26,7 @@ test.describe('E2EE forwards between encrypted chats', () => {
   test('a photo forwarded from one encrypted chat to another shows decoded with "Forwarded from", without a new upload', async ({ browser }) => {
     test.setTimeout(360_000);
     const anna = await signedUp(browser, 'e2ee_anna');
-    const ben = await signedUp(browser, 'e2ee_ben');
+    const ben = await signedUpWithoutProtection(browser, 'e2ee_ben');
     const cleo = await signedUp(browser, 'e2ee_cleo');
     const run = Date.now().toString(36);
     const caption = `forwarded photo ${run}`;
