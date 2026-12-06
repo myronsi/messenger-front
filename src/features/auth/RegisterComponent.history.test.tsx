@@ -16,8 +16,10 @@ vi.mock('./components/PasskeyOffer', () => ({
   ),
 }));
 vi.mock('@/shared/ui/RecoveryKeyReceipt', () => ({
-  RecoveryKeyReceipt: ({ onContinue, recoveryKey, note, fileNote }: { onContinue: () => void; recoveryKey: string; note?: string; fileNote?: string }) => <>
-    <output data-testid="shown-key" data-file-note={fileNote ?? ''}>{recoveryKey}</output>
+  RecoveryKeyReceipt: ({ onContinue, recoveryKey, note, fileNote, required }: {
+    onContinue: () => void; recoveryKey: string; note?: string; fileNote?: string; required?: boolean;
+  }) => <>
+    <output data-testid="shown-key" data-file-note={fileNote ?? ''} data-required={String(Boolean(required))}>{recoveryKey}</output>
     {note && <p>{note}</p>}
     <button type="button" onClick={onContinue}>I saved it</button>
   </>,
@@ -39,7 +41,7 @@ afterEach(() => {
 });
 
 describe('RegisterComponent with history protection', () => {
-  it('makes the recovery key on the device and starts history protection with it', async () => {
+  it('makes the recovery key on the device, requires saving it and starts history protection only after that', async () => {
     const fetchMock = vi.fn(() => reply(201, { access_token: 'token' }));
     vi.stubGlobal('fetch', fetchMock);
     const started: Uint8Array[] = [];
@@ -54,12 +56,14 @@ describe('RegisterComponent with history protection', () => {
     const parsed = parseRecoveryKey(shown.textContent ?? '');
     expect(parsed?.kind).toBe('device');
     const key = parsed?.kind === 'device' ? parsed.key : new Uint8Array(0);
-    expect(started).toEqual([key]);
+    expect(shown).toHaveAttribute('data-required', 'true');
+    expect(protection.start).not.toHaveBeenCalled();
     expect(body.recovery_verifier).toBe(await deriveRecoveryVerifier(key));
     const note = 'This key also unlocks your protected message history. It is not sent to the server.';
     expect(screen.getByText(note)).toBeInTheDocument();
     expect(shown).toHaveAttribute('data-file-note', note);
     fireEvent.click(screen.getByRole('button', { name: 'I saved it' }));
+    expect(started).toEqual([key]);
     expect(screen.getByRole('button', { name: 'Not now' })).toHaveAttribute('data-history', 'true');
   });
 
@@ -67,10 +71,12 @@ describe('RegisterComponent with history protection', () => {
     vi.stubGlobal('fetch', vi.fn(() => reply(201, { access_token: 'token', recovery_key: 'AAAABBBBCCCCDDDDEEEEFFFFGGGGHHHH' })));
     const protection: SignupProtection = { start: vi.fn(), passkeySalt: () => new Uint8Array(32), addPasskey: vi.fn() };
     signUp(protection);
-    expect(await screen.findByTestId('shown-key')).toHaveTextContent('AAAABBBBCCCCDDDDEEEEFFFFGGGGHHHH');
-    expect(protection.start).not.toHaveBeenCalled();
+    const shown = await screen.findByTestId('shown-key');
+    expect(shown).toHaveTextContent('AAAABBBBCCCCDDDDEEEEFFFFGGGGHHHH');
+    expect(shown).toHaveAttribute('data-required', 'false');
     expect(screen.queryByText(/also unlocks your protected message history/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'I saved it' }));
+    expect(protection.start).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Not now' })).toHaveAttribute('data-history', 'false');
   });
 });
