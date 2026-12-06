@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Search, Send } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Search, Send, X } from 'lucide-react';
 import type { EntityId } from '@/shared/api/entityId';
 import { asApiError } from '@/shared/lib/apiError';
 import { isMobileComposer } from '@/shared/lib/composerFocus';
@@ -14,6 +14,9 @@ import { plainEmoji } from '@/shared/lib/customEmoji';
 import { Dialog, DialogContent, DialogTitle } from '@/shared/ui/dialog';
 import { Button } from '@/shared/ui/button';
 import { toast } from '@/shared/ui/sonner';
+import { needsApp, type ForwardSource } from '../model/appForward';
+import type { FailureReason } from '../model/forwardTargets';
+import { useAppForward, type FailedTarget } from '../model/useAppForward';
 import { forwardTargetLimit } from '../model/useMessageSelection';
 import { useForwardTargets, type ForwardTarget } from '../model/useForwardTargets';
 import { ForwardTargetRow } from './ForwardTargetRow';
@@ -22,6 +25,7 @@ interface ForwardMessageDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   message: Pick<Message, 'id'> | null;
+  source?: ForwardSource | null;
   bulk?: { chatId: EntityId; messageIds: EntityId[] } | null;
   username: string;
   onForwarded?: () => void;
@@ -37,7 +41,12 @@ const withName = (template: string, name: string) => {
 
 const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
-const ForwardMessageDialog: React.FC<ForwardMessageDialogProps> = ({ open, onOpenChange, message, bulk, username, onForwarded }) => {
+const REASON_KEYS = {
+  refused: 'forwardReasonRefused', limited: 'forwardReasonLimited', unreadable: 'forwardReasonUnreadable',
+  unsupported: 'forwardReasonUnsupported', cancelled: 'forwardReasonCancelled', failed: 'forwardReasonFailed',
+} as const satisfies Record<FailureReason, string>;
+
+const ForwardMessageDialog: React.FC<ForwardMessageDialogProps> = ({ open, onOpenChange, message, source, bulk, username, onForwarded }) => {
   const { translations: t } = useLanguage();
   const isMobile = useIsMobile();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -48,10 +57,17 @@ const ForwardMessageDialog: React.FC<ForwardMessageDialogProps> = ({ open, onOpe
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [forwardMessage, { isLoading: isForwardingOne }] = useForwardMessageMutation();
   const [forwardMessages, { isLoading: isForwardingMany }] = useForwardMessagesMutation();
-  const sending = isForwardingOne || isForwardingMany;
+  const appSource = !bulk && source && message && String(source.message.id) === String(message.id) ? source : null;
+  const serverForward = useCallback(
+    (sourceMessageId: EntityId, targetChatIds: EntityId[]) => forwardMessage({ sourceMessageId, targetChatIds }).unwrap(),
+    [forwardMessage],
+  );
+  const app = useAppForward(appSource, serverForward);
+  const { reset: resetApp } = app;
+  const sending = isForwardingOne || isForwardingMany || app.running;
   const { data: me } = useGetCurrentUserQuery(undefined, { skip: !open });
   const { getLastMessagePreview, getLastMessageTime } = useChatFormatters(me?.id);
-  const { targets, isLoading } = useForwardTargets(open, username, query, t);
+  const { targets, all, isLoading } = useForwardTargets(open, username, query, t, !!appSource);
   const maxTargets = forwardTargetLimit(bulk ? bulk.messageIds.length : 1);
   const atLimit = selected.length >= maxTargets;
   useBackToClose(open && selected.length > 0, () => setSelected([]), 'forward-pick');
@@ -62,7 +78,8 @@ const ForwardMessageDialog: React.FC<ForwardMessageDialogProps> = ({ open, onOpe
     setSelected([]);
     setHighlight(0);
     setStatusMessage(null);
-  }, [open]);
+    resetApp();
+  }, [open, resetApp]);
 
   useEffect(() => { setHighlight(0); }, [query]);
 
@@ -70,9 +87,36 @@ const ForwardMessageDialog: React.FC<ForwardMessageDialogProps> = ({ open, onOpe
     listRef.current?.querySelectorAll('[data-testid="forward-target"]')[highlight]?.scrollIntoView?.({ block: 'nearest' });
   }, [highlight]);
 
+  const nameOf = (id: EntityId) => all.find((target) => String(target.id) === String(id))?.name ?? '';
+
+  const finish = (ids: EntityId[], name?: string) => {
+    toast(ids.length === 1 && name ? withName(t.forwardedTo, name) : fillTemplate(t.forwardedToChats, { count: String(ids.length) }));
+    onForwarded?.();
+    onOpenChange(false);
+  };
+
+  const failedText = (failed: FailedTarget[]) => fillTemplate(t.forwardFailedTargets, {
+    chats: failed.map((failure) => `${plainEmoji(nameOf(failure.id))} (${t[REASON_KEYS[failure.reason]]})`).join(', '),
+  });
+
+  const sendByApp = async (ids: EntityId[], name?: string) => {
+    const chosen = ids.flatMap((id) => all.filter((target) => String(target.id) === String(id)));
+    const failed = await app.run(chosen.map((target) => ({ id: target.id, encrypted: target.encrypted, memberIds: target.memberIds })));
+    if (!failed.length) {
+      finish(ids, name);
+      return;
+    }
+    setSelected(failed.map((failure) => failure.id));
+    setStatusMessage(failedText(failed));
+  };
+
   const send = async (ids: EntityId[], name?: string) => {
     if ((!message && !bulk) || !ids.length || sending) return;
     setStatusMessage(null);
+    if (appSource && all.some((target) => ids.some((id) => String(id) === String(target.id)) && needsApp(appSource, target))) {
+      await sendByApp(ids, name);
+      return;
+    }
     try {
       if (bulk) {
         await forwardMessages({ chatId: bulk.chatId, messageIds: bulk.messageIds, targetChatIds: ids }).unwrap();
@@ -83,9 +127,7 @@ const ForwardMessageDialog: React.FC<ForwardMessageDialogProps> = ({ open, onOpe
           return;
         }
       }
-      toast(ids.length === 1 && name ? withName(t.forwardedTo, name) : fillTemplate(t.forwardedToChats, { count: String(ids.length) }));
-      onForwarded?.();
-      onOpenChange(false);
+      finish(ids, name);
     } catch (caught) {
       setStatusMessage(asApiError(caught)?.data?.detail || t.failedToForwardMessage);
     }
@@ -160,6 +202,18 @@ const ForwardMessageDialog: React.FC<ForwardMessageDialogProps> = ({ open, onOpe
         <div className="shrink-0 border-t border-border px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {atLimit && <p className="mb-2 text-xs text-muted-foreground">{fillTemplate(t.forwardTargetLimit, { max: String(maxTargets) })}</p>}
           {statusMessage && <p role="alert" className="mb-2 text-sm text-destructive">{statusMessage}</p>}
+          {Object.entries(app.states).map(([id, state]) => (state.status === 'sending' && app.cancellable(id) ? (
+            <div key={id} data-testid="forward-progress" className="mb-2 flex items-center gap-2 text-sm">
+              <span className="min-w-0 flex-1 truncate">
+                {fillTemplate(t.forwardSendingTo, { name: plainEmoji(nameOf(id)), percent: String(state.progress) })}
+              </span>
+              <progress className="h-1.5 w-24" max={100} value={state.progress} />
+              <button type="button" onClick={() => app.cancel(id)} aria-label={fillTemplate(t.forwardCancelTarget, { name: plainEmoji(nameOf(id)) })}
+                className="rounded-full p-1 hover:bg-accent">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          ) : null))}
           {selected.length ? (
             <div key="send" className="motion-forward-footer flex justify-end gap-2">
               <Button type="button" variant="ghost" disabled={sending} onClick={() => setSelected([])}>{t.cancel}</Button>

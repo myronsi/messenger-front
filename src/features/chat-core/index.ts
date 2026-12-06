@@ -11,3 +11,4 @@ export { appendMessageFiles, createLocalFileContent, getLocalUploadFileType } fr
 export { parseServerEvent, type ServerEvent } from './model/socketEvents';
 export type { ChatTransport, ErrorModal } from './model/types';
 export { createPayloadEncryption, type EncryptPayload } from './model/encryptedSend';
+export { encryptItem } from './model/encryptedUpload';

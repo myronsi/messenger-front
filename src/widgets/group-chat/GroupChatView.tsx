@@ -261,6 +261,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
           if (!open) setForwardMessage(null);
         }}
         message={forwardMessage}
+        source={forwardMessage ? { chatId, message: forwardMessage } : null}
         username={username}
       />
     </div>

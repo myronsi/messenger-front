@@ -201,7 +201,7 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
         onDelete={handleDelete}
         {...(!isFile && { onCopy: handleCopy })}
         onReply={onReply ? handleReply : undefined}
-        onForward={onForward && message && !message.encrypted && !encryptedChat ? handleForward : undefined}
+        onForward={onForward && message ? handleForward : undefined}
         onTogglePin={canPin && message ? () => { closeMenu(); requestPinChange({ chatId, message, pin }); } : undefined}
         pinned={!!pin}
         onNotMine={message && contextMenu.isMine && isConfirmedImport(message) ? () => { closeMenu(); requestImportAction({ kind: 'notMine', chatId, message }); } : undefined}

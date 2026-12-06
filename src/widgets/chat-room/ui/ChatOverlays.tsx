@@ -96,6 +96,7 @@ const ChatOverlays: React.FC<ChatOverlaysProps> = ({
       open={!!forwardMessage}
       onOpenChange={(open) => { if (!open) onForward(null); }}
       message={forwardMessage}
+      source={forwardMessage ? { chatId, message: forwardMessage } : null}
       username={username}
     />
     <SelectionBar

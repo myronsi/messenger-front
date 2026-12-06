@@ -38,18 +38,18 @@ describe('ContextMenu in an encrypted chat', () => {
     expect(screen.getByRole('button', { name: 'Forward' })).toBeInTheDocument();
   });
 
-  it('offers neither for a message from before the switch', () => {
+  it('offers forward but not edit for a message from before the switch', () => {
     renderMenu(plain, true);
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Forward' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Forward' })).toBeInTheDocument();
   });
 
-  it('offers edit but not forward for its own encrypted text', async () => {
+  it('offers edit and forward for its own encrypted text', async () => {
     setEncryptedTextProvider({ ownUserId: () => '1', encrypt: async () => ({ envelope, frankingKey: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', frankingCommitment: 'c' }), read: async () => ({ kind: 'waiting' }), subscribe: () => () => undefined });
     await encryptText({ chatId: '5', memberIds: ['2'], body: 'secret' });
     renderMenu(sealed, true);
     expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Forward' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Forward' })).toBeInTheDocument();
   });
 
   it('offers Report for a stamped message whose commitment opens, and says why otherwise', async () => {
