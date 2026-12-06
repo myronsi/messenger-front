@@ -76,6 +76,7 @@ const table = (rows: SendNumbers[]) => [
 export interface RunSummary {
   label: string;
   host: string;
+  http?: string;
   startedAt: string;
   members: number;
   removed: string;
@@ -111,7 +112,7 @@ export const markdown = (summary: RunSummary) => {
   return [
     `# E2EE load run "${summary.label}"`,
     '',
-    `${summary.startedAt}, API host ${summary.host}. Group of ${summary.members} members before the leave, ${summary.afterLeave.length} senders. Sender setup took ${ms(summary.setupMs)} ms in all. The owner removed member ${summary.removed} in ${ms(summary.removeMs)} ms.`,
+    `${summary.startedAt}, API host ${summary.host}${summary.http ? ` over HTTP/${summary.http}` : ''}. Group of ${summary.members} members before the leave, ${summary.afterLeave.length} senders. Sender setup took ${ms(summary.setupMs)} ms in all. The owner removed member ${summary.removed} in ${ms(summary.removeMs)} ms.`,
     '',
     '## H4, client side',
     '',
