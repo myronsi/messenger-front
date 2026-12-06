@@ -186,6 +186,7 @@ export const attachAndSend = async (page: Page, files: PickedFile[], caption: st
   await typeAndSend(page, caption);
   await expect(bubble(page, caption)).toBeVisible({ timeout: 60_000 });
   await expect(bubble(page, caption).getByTestId('file-transfer-status')).toHaveCount(0, { timeout: 60_000 });
+  await expect(bubble(page, caption), 'the sent message is stored, not the local copy').toHaveAttribute('data-message-id', /^[1-9]\d*$/, { timeout: 60_000 });
 };
 
 export const drawPngs = async (page: Page, run: string, count: number): Promise<PickedFile[]> => {
