@@ -2,6 +2,7 @@ import { getApiBaseUrl } from '@/shared/api/config';
 import { authFetch, getAccessToken, subscribeToAccessToken } from '@/shared/auth/session';
 import { getTokenSubject } from '@/shared/auth/tokenClaims';
 import { isOffline } from '@/shared/lib/network';
+import { isLowDataMode } from '@/shared/lib/lowDataMode';
 import { enforceStorageCapSoon, getOfflineDb } from '@/shared/offline';
 
 const LEGACY_STORE_PREFIX = 'media-v1';
@@ -235,7 +236,7 @@ export const acquireMedia = (url: string) => {
 const copying = new Set<string>();
 
 export const keepOfflineCopy = (url?: string | null) => {
-  if (!url || !isStorable(url) || copying.has(url)) return;
+  if (!url || isLowDataMode() || !isStorable(url) || copying.has(url)) return;
   copying.add(url);
   void (async () => {
     if ((await readStored(url).catch(() => null))?.fresh) return;
@@ -247,7 +248,7 @@ export const keepOfflineCopy = (url?: string | null) => {
 };
 
 export const preloadMedia = (url?: string | null) => {
-  if (!url || !isProtectedMedia(url)) return () => undefined;
+  if (!url || isLowDataMode() || !isProtectedMedia(url)) return () => undefined;
   const entry = load(url, 'low');
   entry.promise.catch(() => undefined);
   return () => {
