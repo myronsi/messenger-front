@@ -98,6 +98,8 @@ export interface ApprovalRequest {
   responded_at?: string | null;
   requester: User | null;
   group?: ApprovalRequestGroup | null;
+  preview_encrypted?: components['schemas']['E2EEEnvelope'];
+  chat_id?: EntityId;
 }
 
 export interface ApprovalRequestInboxResponse {
@@ -111,6 +113,18 @@ export interface CreateChatResponse {
   approval_required?: boolean;
   already_pending?: boolean;
   request_id?: EntityId;
+  user_id?: EntityId;
+  encrypted?: boolean;
+  reserved_chat_id?: EntityId;
+}
+
+export type InitialEncrypted = components['schemas']['InitialEncrypted'];
+
+export interface CreateChatArgs {
+  user1: string;
+  user2: string;
+  initial_message?: string;
+  initial_encrypted?: InitialEncrypted;
 }
 
 export interface MarkChatReadRequest {

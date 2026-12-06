@@ -3,6 +3,7 @@ import type { EntityId } from '@/shared/api/entityId';
 import type { components } from '@/shared/api/generated/schema';
 import { resumableUpload, shouldResume } from '@/shared/api/resumableUpload';
 import { UploadError, uploadWithProgress } from '@/shared/api/uploadWithProgress';
+import type { SealedItem, SealItem } from '@/shared/e2eeMedia/itemSealer';
 import { compressImageForUpload } from '@/shared/lib/compressImage';
 import { getExtension, UPLOAD_LIMIT_BYTES, validateUploadFile } from '@/shared/lib/uploadValidation';
 import type { SkipReason } from './importRequest';
@@ -10,7 +11,7 @@ import type { ParsedAttachment } from './types';
 
 type Attachment = components['schemas']['Attachment'];
 
-export type UploadOutcome = { id: EntityId } | { skipped: SkipReason };
+export type UploadOutcome = { id: EntityId; item?: SealedItem } | { skipped: SkipReason };
 
 const SHRINKABLE = ['jpg', 'jpeg', 'png', 'webp'];
 const MAX_SHRINKABLE_BYTES = 100 * 1024 * 1024;
@@ -28,6 +29,19 @@ export const precheck = (attachment: ParsedAttachment): SkipReason | null => {
 };
 
 const SKIP_STATUS: Record<number, SkipReason> = { 413: 'fileTooLarge', 415: 'fileUnsupported' };
+
+const statusOf = (error: unknown) => (error instanceof UploadError ? error.status : Number((error as { status?: unknown } | null)?.status));
+
+export const sealedImportUpload = (seal: SealItem): typeof uploadImportFile => async (file, attachment, importId, signal) => {
+  try {
+    const item = await seal(file, attachment.kind === 'voice', { importId: String(importId), signal });
+    return { id: item.content.file.url, item };
+  } catch (error) {
+    const reason = SKIP_STATUS[statusOf(error)];
+    if (reason) return { skipped: reason };
+    throw error;
+  }
+};
 
 const fitted = async (file: File, attachment: ParsedAttachment) => (
   file.size > UPLOAD_LIMIT_BYTES.image && shrinkable(attachment) ? compressImageForUpload(file) : file
@@ -47,7 +61,7 @@ export const uploadImportFile = async (original: File, attachment: ParsedAttachm
     const url = `${String(getApiBaseUrl()).replace(/\/$/, '')}/attachments?import_id=${encodeURIComponent(String(importId))}`;
     return { id: (await uploadWithProgress<Attachment>({ url, formData: form, signal })).id };
   } catch (error) {
-    const status = error instanceof UploadError ? error.status : Number((error as { status?: unknown } | null)?.status);
+    const status = statusOf(error);
     if (SKIP_STATUS[status]) return { skipped: SKIP_STATUS[status] };
     throw error;
   }

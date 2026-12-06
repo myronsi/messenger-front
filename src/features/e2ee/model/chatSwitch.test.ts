@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { isE2eeOnboardingStopped, setE2eeOnboarding } from '@/shared/lib/e2eeOnboarding';
 import { problem } from '../test/fakeKeyServer';
 import { resetSwitchBackoff, switchDirectChat, SwitchRateLimited, type SwitchDeps } from './chatSwitch';
 
@@ -17,7 +18,7 @@ const deps = (status: string, protection: { crossSigning: boolean; backup: boole
 });
 
 describe('switching a direct chat', () => {
-  afterEach(() => resetSwitchBackoff());
+  afterEach(() => { resetSwitchBackoff(); setE2eeOnboarding('open'); });
 
   it('asks the server once this device has finished setup', async () => {
     const encryptChat = vi.fn(async () => '2026-12-05T10:00:00Z');
@@ -60,5 +61,29 @@ describe('switching a direct chat', () => {
     clock += 1;
     const switched = vi.fn(async () => '2026-12-06T10:00:00Z');
     await expect(switchDirectChat({ ...deps('ready', ready, switched), now }, 'chat-2')).resolves.toMatchObject({ kind: 'switched' });
+  });
+
+  it('switches Saved Messages on an open after the next start when the first one met e2ee_not_ready, without an error in between', async () => {
+    const ready = { crossSigning: true, backup: true };
+    const encryptChat = vi.fn()
+      .mockRejectedValueOnce(problem(409, 'e2ee_not_ready'))
+      .mockResolvedValueOnce('2026-12-06T09:00:00Z');
+
+    await expect(switchDirectChat(deps('ready', ready, encryptChat), 'saved-1')).resolves.toEqual({ kind: 'not-ready' });
+    await expect(switchDirectChat(deps('ready', ready, encryptChat), 'saved-1')).resolves.toEqual({ kind: 'not-ready' });
+    expect(encryptChat).toHaveBeenCalledOnce();
+    resetSwitchBackoff();
+    await expect(switchDirectChat(deps('ready', ready, encryptChat), 'saved-1'))
+      .resolves.toEqual({ kind: 'switched', encryptedSince: '2026-12-06T09:00:00Z' });
+    expect(encryptChat).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not switch while setup is paused and stops at once on 403 e2ee_onboarding_closed', async () => {
+    const ready = { crossSigning: true, backup: true };
+    const closed = vi.fn(async (): Promise<string> => { throw problem(403, 'e2ee_onboarding_closed'); });
+    await expect(switchDirectChat(deps('ready', ready, closed), 'chat-1')).resolves.toEqual({ kind: 'not-ready' });
+    expect(isE2eeOnboardingStopped()).toBe(true);
+    await switchDirectChat(deps('ready', ready, closed), 'chat-2');
+    expect(closed).toHaveBeenCalledTimes(1);
   });
 });

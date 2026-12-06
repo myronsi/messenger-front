@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { forgetImportNames, rememberImportNames } from '@/entities/message';
 import { en } from '@/shared/lang/en';
 import type { ChatImport } from '../api/importTypes';
 import { ImportConfirmBanner } from './ImportConfirmBanner';
@@ -32,6 +33,18 @@ beforeEach(() => {
 });
 
 describe('ImportConfirmBanner', () => {
+  it('names a sender of an encrypted import from the decrypted header, and answers by its key', async () => {
+    const sealed = chatImport('pending');
+    state.imports = [{ ...sealed, encrypted: true, senders: sealed.senders.map((sender, index) => ({ ...sender, key: `key${index}`, name: null })) }];
+    render(<ImportConfirmBanner chat={chat} />);
+    expect(screen.getByTestId('import-confirm-banner')).toHaveTextContent(`are from “${en.chatImport.banner.unknownSender}”`);
+    act(() => rememberImportNames('9', '1', { key1: 'Bob K.' }));
+    expect(screen.getByTestId('import-confirm-banner')).toHaveTextContent('1,502 are from “Bob K.”. Are these yours?');
+    fireEvent.click(screen.getByRole('button', { name: en.chatImport.banner.yes }));
+    await vi.waitFor(() => expect(state.decide).toHaveBeenCalledWith({ importId: '9', chatId: '7', key: 'key1', decision: 'confirm' }));
+    forgetImportNames();
+  });
+
   it('asks the assigned member whether the messages are theirs', () => {
     state.imports = [chatImport('pending')];
     render(<ImportConfirmBanner chat={chat} />);

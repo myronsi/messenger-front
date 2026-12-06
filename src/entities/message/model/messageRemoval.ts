@@ -5,5 +5,6 @@ export * from './pinnedMessages';
 export * from './pinRequests';
 export * from '../api/pinApi';
 export * from './importedMessages';
+export * from './importNames';
 export * from './importSourceName';
 export * from './importTypes';

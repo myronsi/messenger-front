@@ -28,6 +28,8 @@ export const chatImport = {
       busy: 'You already have an import running in another chat. Finish or remove it first.',
       otherTab: 'An import is already running in another tab or window. Wait until it is done.',
       wrongFile: 'This is not the file the import started with.',
+      encryptionUnavailable: 'This chat is end-to-end encrypted, and encryption is not ready on this device yet. Finish the setup or try again in a moment.',
+      refused: 'The server refused messages {from} to {to}, so the import stopped there.',
     },
     preview: {
       messages: '{count} messages',
@@ -66,6 +68,7 @@ export const chatImport = {
     },
     done: '{count} messages imported.',
     stickerPack: 'Imported stickers',
+    encryptedHeader: 'History imported from {source}. People in it: {names}.',
     resume: {
       title: 'Continue the import?',
       hint: 'The import of “{name}” stopped at message {index} of {total}. Choose the same export again to continue. Without progress for 24 hours it is removed.',
@@ -140,6 +143,7 @@ export const chatImport = {
       yes: 'Yes, these are mine',
       no: 'No',
       failed: 'Your answer could not be saved. Try again.',
+      unknownSender: 'a sender of the import',
     },
     notMine: 'Not my messages',
     notMineTitle: 'Unlink these messages?',

@@ -1,4 +1,5 @@
 import type { EntityId } from '@/shared/api/entityId';
+import type { Sealing } from './sealedImport';
 import type { ImportSource } from './types';
 
 const KEY = 'chat-import:pending';
@@ -11,6 +12,7 @@ export interface ResumeRecord {
   total: number;
   fileKey: string;
   uploaded: Record<string, EntityId>;
+  sealing?: Sealing;
 }
 
 export const fileKeyOf = (files: readonly File[]) => files

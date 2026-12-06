@@ -11,11 +11,12 @@ export type AttachmentPart = components['schemas']['AttachmentPart'];
 export interface CiphertextUpload {
   kind: DeclaredKind;
   part?: AttachmentPart;
+  importId?: string;
   onProgress?: (percent: number) => void;
   signal?: AbortSignal;
 }
 
-export const uploadCiphertext = async (ciphertext: Blob, { kind, part, onProgress, signal }: CiphertextUpload): Promise<Attachment> => {
+export const uploadCiphertext = async (ciphertext: Blob, { kind, part, importId, onProgress, signal }: CiphertextUpload): Promise<Attachment> => {
   const file = new File([ciphertext], 'file', { type: 'application/octet-stream' });
   if (file.size > RESUMABLE_FROM) return resumableUpload(file, { kind, part, encrypted: true, onProgress, signal });
   const formData = new FormData();
@@ -24,5 +25,6 @@ export const uploadCiphertext = async (ciphertext: Blob, { kind, part, onProgres
   formData.set('kind', kind);
   formData.set('encrypted', 'true');
   if (part) formData.set('part', part);
-  return uploadWithProgress<Attachment>({ url: apiUrl('/attachments'), formData, onProgress, signal });
+  const url = apiUrl(importId ? `/attachments?import_id=${encodeURIComponent(importId)}` : '/attachments');
+  return uploadWithProgress<Attachment>({ url, formData, onProgress, signal });
 };

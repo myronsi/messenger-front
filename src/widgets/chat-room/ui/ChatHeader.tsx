@@ -1,5 +1,5 @@
 import { AuthenticatedImage } from '@/shared/ui/AuthenticatedImage';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { ArrowLeft, Search } from 'lucide-react';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { usePresenceLabel } from '@/shared/utils/presenceFormatters';
@@ -15,6 +15,7 @@ import { useGetUserByUsernameQuery } from '@/entities/user';
 import { RestrictedAccountLabel } from '@/features/moderation';
 import { ChatHeaderMenu } from './ChatHeaderMenu';
 import { ImportConfirmBanner, ImportStatusBanner } from '@/features/chat-import';
+import { DeleteOlderHost } from '@/features/chat-cleanup';
 
 interface ChatHeaderProps {
   chatId?: EntityId;
@@ -44,6 +45,9 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
   const { data: peer } = useGetUserByUsernameQuery(chatName, { skip: saved || interlocutorDeleted || !chatName });
   const isMobile = useIsMobile();
   const persistedChatId = chatId !== undefined && isPersistedId(chatId) ? chatId : undefined;
+  const olderTarget = useMemo(() => (persistedChatId === undefined ? null : {
+    chatId: persistedChatId, name: displayName, isGroup: false, isSaved: saved, canClearForEveryone: !saved,
+  }), [persistedChatId, displayName, saved]);
 
   return (
     <>
@@ -88,6 +92,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
         </div>
       </div>
       <AudioPlayerBar />
+      <DeleteOlderHost target={olderTarget} />
       {!interlocutorDeleted && <OngoingCallBanner chatId={chatId} />}
       {persistedChatId !== undefined && peer?.id && <ImportStatusBanner
         chat={{ chatId: persistedChatId, name: displayName, isGroup: false, peer: { id: peer.id, username: chatName, displayName } }} />}

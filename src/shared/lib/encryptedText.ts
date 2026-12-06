@@ -17,6 +17,7 @@ export interface TextToEncrypt {
   memberIds: string[];
   body: string;
   content?: Record<string, unknown>;
+  keepOwn?: boolean;
 }
 
 export interface SealedText {
@@ -26,7 +27,10 @@ export interface SealedText {
 }
 
 export type EnvelopeText =
-  | { kind: 'text'; text: string; confirmed: boolean; frankingKey?: string; frankingCommitment?: string; content?: Record<string, unknown> }
+  | {
+    kind: 'text'; text: string; confirmed: boolean; frankingKey?: string; frankingCommitment?: string;
+    content?: Record<string, unknown>; header?: Record<string, unknown>;
+  }
   | { kind: 'reading' }
   | { kind: 'waiting' }
   | { kind: 'unverified' }
@@ -37,10 +41,11 @@ export interface EncryptedTextProvider {
   ownUserId(): string | null;
   encrypt(text: TextToEncrypt): Promise<SealedText>;
   read(read: EnvelopeToRead): Promise<Exclude<EnvelopeText, { kind: 'reading' | 'unavailable' }>>;
+  setRotation?(chatId: string, messages: number | null): void;
   subscribe(listener: () => void): () => void;
 }
 
-export type DecryptedTextListener = (read: EnvelopeToRead, text: string) => void;
+export type DecryptedTextListener = (read: EnvelopeToRead, text: string, header?: Record<string, unknown>) => void;
 
 const READING: EnvelopeText = { kind: 'reading' };
 const UNAVAILABLE: EnvelopeText = { kind: 'unavailable' };
@@ -111,7 +116,9 @@ const want = (key: string, read: EnvelopeToRead) => {
 const finished = (key: string, read: EnvelopeToRead, result: EnvelopeText) => {
   if (!settled(result)) return;
   wanted.delete(key);
-  if (result.kind === 'text') textListeners.forEach((listener) => listener(read, result.text));
+  if (result.kind !== 'text') return;
+  const { text, header } = result;
+  textListeners.forEach((listener) => (header ? listener(read, text, header) : listener(read, text)));
 };
 
 const retryUnsettled = () => {
@@ -140,10 +147,12 @@ export class EncryptionUnavailable extends Error {
 
 export const encryptionUserId = () => provider?.ownUserId() ?? null;
 
+export const setKeyRotation = (chatId: string, messages: number | null) => provider?.setRotation?.(chatId, messages);
+
 export const encryptText = async (text: TextToEncrypt) => {
   if (!provider) throw new EncryptionUnavailable();
   const { envelope, frankingKey, frankingCommitment } = await provider.encrypt(text);
-  const own = provider.ownUserId();
+  const own = text.keepOwn === false ? null : provider.ownUserId();
   if (own) ownSends.set(ownKeyOf({ chatId: text.chatId, senderId: own, envelope }), {
     kind: 'text', text: text.body, confirmed: true, frankingKey, frankingCommitment, ...(text.content ? { content: text.content } : {}),
   });
@@ -180,6 +189,10 @@ export const readEnvelope = async (read: EnvelopeToRead): Promise<EnvelopeText> 
   notify();
   return result;
 };
+
+export const peekEnvelope = async (read: EnvelopeToRead): Promise<EnvelopeText> => (
+  provider ? provider.read(read).catch(() => ({ kind: 'waiting' }) as const) : UNAVAILABLE
+);
 
 export const envelopeText = (read: EnvelopeToRead): EnvelopeText => {
   const key = keyOf(read);

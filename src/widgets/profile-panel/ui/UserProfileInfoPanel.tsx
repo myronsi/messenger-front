@@ -25,10 +25,11 @@ interface UserProfileInfoPanelProps {
   birthday?: Birthday | null;
   music?: ProfileMusic | null;
   ownerName?: string;
+  encryption?: React.ReactNode;
 }
 
 const UserProfileInfoPanel: React.FC<UserProfileInfoPanelProps> = ({
-  userId, actionError, isCurrentUser, onOpenGroup, bio, birthday, music, ownerName = '',
+  userId, actionError, isCurrentUser, onOpenGroup, bio, birthday, music, ownerName = '', encryption,
 }) => {
   const { translations, language } = useLanguage();
   const today = isBirthdayToday(birthday);
@@ -56,6 +57,7 @@ const UserProfileInfoPanel: React.FC<UserProfileInfoPanelProps> = ({
       {music && <ProfileMusicCard music={music} ownerName={ownerName} />}
       <UserProfileConnections userId={userId} />
       {userId != null && !isCurrentUser && <ContactVerification userId={String(userId)} name={ownerName} />}
+      {!isCurrentUser && encryption}
       {groups.length > 0 && (
         <section data-testid="profile-common-groups">
           <p className="text-sm text-muted-foreground">{translations.profileRework.mutualGroups}</p>

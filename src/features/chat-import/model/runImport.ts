@@ -1,4 +1,5 @@
 import type { EntityId } from '@/shared/api/entityId';
+import { sealItem, type SealItem } from '@/shared/e2eeMedia/itemSealer';
 import { importCalls } from '../api/importApi';
 import { importStickerCalls } from '../api/importStickerCalls';
 import type { ChatImport } from '../api/importTypes';
@@ -7,7 +8,8 @@ import { errorStatus } from './importErrors';
 import { importTimer } from './importTimings';
 import { importedMessage } from './importRequest';
 import type { StickerCalls } from './importStickers';
-import { uploadImportFile } from './uploadImportFile';
+import { createSealer, type Sealing } from './sealedImport';
+import { sealedImportUpload, uploadImportFile } from './uploadImportFile';
 import { isTransient, MAX_RETRIES, retryDelay } from './uploadRetry';
 import { IMPORT_BATCH_SIZE, type ParsedChat, type ParsedNotice } from './types';
 
@@ -26,6 +28,7 @@ export interface RunDeps {
   readFile: (path: string) => Promise<File>;
   wait: (ms: number) => Promise<void>;
   stickers?: StickerCalls;
+  sealItem?: SealItem;
 }
 
 export interface RunOptions {
@@ -35,13 +38,19 @@ export interface RunOptions {
   uploaded: Record<string, EntityId>;
   noticeText: (notice: ParsedNotice) => string;
   stickerPackTitle?: string;
+  sealing?: Sealing;
   onProgress: (progress: ImportProgress) => void;
   onUploaded: (uploaded: Record<string, EntityId>) => void;
   signal?: AbortSignal;
 }
 
+export interface RefusedRange {
+  from: number;
+  to: number;
+}
+
 export class ImportRunError extends Error {
-  constructor(readonly code: 'stopped' | 'cancelled') {
+  constructor(readonly code: 'stopped' | 'cancelled' | 'refused', readonly refused?: RefusedRange) {
     super(code);
   }
 }
@@ -72,8 +81,14 @@ export const runImport = async (options: RunOptions, deps: RunDeps | RunDeps['re
     report();
   };
   const timer = importTimer();
-  const files = createImportFiles({ ...options, onWait, onStep: () => report(), timer }, resolved);
-  const context = { attachmentIds: files.ids, skipped: files.skipped, noticeText: options.noticeText };
+  const sealer = options.sealing ? createSealer(options.sealing) : null;
+  const fileDeps = sealer ? { ...resolved, upload: sealedImportUpload(resolved.sealItem ?? sealItem), stickers: undefined } : resolved;
+  const files = createImportFiles({
+    ...options, ...(sealer ? { stickerPackTitle: undefined, uploaded: {} } : {}), onWait, onStep: () => report(), timer,
+  }, fileDeps);
+  const context = { attachmentIds: files.ids, skipped: files.skipped, noticeText: options.noticeText, importId: options.importId, items: files.items };
+  const shown = sealer ? 0 : 1;
+  const refused = (count: number) => new ImportRunError('refused', { from: Math.max(1, index + shown), to: Math.max(1, index + count - 1 + shown) });
   const retry = { wait: resolved.wait, signal: options.signal, onWait };
   report = (phase = 'importing') => options.onProgress({
     phase, done: Math.min(index, total), total, filesDone: files.done(), filesTotal: files.total, waitingSeconds,
@@ -87,23 +102,27 @@ export const runImport = async (options: RunOptions, deps: RunDeps | RunDeps['re
         throw options.signal?.aborted ? new ImportRunError('cancelled') : error;
       });
       files.save();
-      const messages = window.map((message) => importedMessage(message, context));
+      const messages = sealer ? await timer('seal', () => sealer.batch(window, context)) : window.map((message) => importedMessage(message, context));
       const result = await timer('send', () => resolved.calls.addMessages(options.importId, { from_index: index, messages }, options.signal));
+      const status = result.error ? errorStatus(result.error) : null;
       if (!result.error) {
         failures = 0;
         transient = 0;
         index = Math.max(result.data.next_index, index + 1);
-      } else if (errorStatus(result.error) === 409 && failures < RETRIES) {
+        sealer?.accepted(index);
+      } else if (status === 409 && failures < RETRIES) {
         failures += 1;
         const current = await resolved.calls.get(options.importId, options.signal);
         if (current.error) throw new ImportRunError('stopped');
         index = current.data.next_index;
+      } else if (status === 413 && sealer?.shrink(messages)) {
+        transient = 0;
       } else if (isTransient(result.error) && transient < MAX_RETRIES) {
         await retryDelay(retry, transient, result.error).catch(() => checkAbort());
         transient += 1;
       } else {
         checkAbort();
-        throw new ImportRunError('stopped');
+        throw status === 413 || status === 422 ? refused(messages.length) : new ImportRunError('stopped');
       }
       report();
     }

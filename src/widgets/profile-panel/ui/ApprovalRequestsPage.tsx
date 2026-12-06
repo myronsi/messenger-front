@@ -3,14 +3,32 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage } from '@/sh
 import { useSettingsLayout } from '../model/settingsLayout';
 import { PageBackHeader } from '@/shared/ui/PageBackHeader';
 import type { EntityId } from '@/shared/api/entityId';
+import { isGoApi } from '@/shared/api/goSocket';
+import { requestContentReport } from '@/entities/message';
+import { requestReportOf } from '../model/requestReport';
 import React from 'react';
-import { Check, Inbox, MessageSquare, X } from 'lucide-react';
+import { Check, Flag, Inbox, MessageSquare, X } from 'lucide-react';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import type { ApprovalRequestInboxResponse, ApprovalRequest } from '@/entities/chat';
 import { DEFAULT_GROUP_AVATAR } from '@/shared/base/ui';
 import { EmojiText } from '@/shared/ui/CustomEmoji';
 import { plainEmoji } from '@/shared/lib/customEmoji';
+import { useRequestPreview } from '../model/useRequestPreview';
 
+function RequestPreview({ request }: { request: ApprovalRequest }) {
+  const { translations } = useLanguage();
+  const preview = useRequestPreview(request);
+  if (!preview) return null;
+  return (
+    <div data-testid="request-preview"
+      className={`mt-2 rounded-md bg-muted px-3 py-2 text-sm ${preview.text === null ? 'italic text-muted-foreground' : 'text-foreground'}`}>
+      {preview.text ?? translations.encryptedMessage}
+      {!preview.confirmed && (
+        <span data-testid="encrypted-unconfirmed" className="mt-1 block text-xs opacity-70">{translations.encryptedUnconfirmed}</span>
+      )}
+    </div>
+  );
+}
 
 interface ApprovalRequestsPageProps {
   inbox?: ApprovalRequestInboxResponse;
@@ -70,10 +88,16 @@ const ApprovalRequestsPage: React.FC<ApprovalRequestsPageProps> = ({
                       <div className="text-xs font-medium uppercase text-muted-foreground">{title}</div>
                       <div className="truncate text-sm font-semibold text-foreground"><EmojiText text={subject} /></div>
                       <div className="truncate text-xs text-muted-foreground"><EmojiText text={subtitle} /></div>
-                      {isDm && request.message_text && <div className="mt-2 rounded-md bg-muted px-3 py-2 text-sm text-foreground">{request.message_text}</div>}
+                      {isDm && <RequestPreview request={request} />}
                     </div>
                   </div>
                   <div className="mt-3 flex justify-end gap-2">
+                    {isDm && requester && isGoApi() && (
+                      <button type="button" data-testid="report-request" onClick={() => requestContentReport(requestReportOf(request, plainEmoji(subject)))}
+                        className="mr-auto inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm text-destructive hover:bg-destructive/10">
+                        <Flag className="h-4 w-4" />{translations.moderation.report}
+                      </button>
+                    )}
                     <button type="button" disabled={isApproving || isRejecting} onClick={() => onReject(request.id)} className="inline-flex items-center gap-1.5 rounded-md border border-input px-3 py-1.5 text-sm hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50">
                       <X className="h-4 w-4" />{translations.reject || 'Reject'}
                     </button>

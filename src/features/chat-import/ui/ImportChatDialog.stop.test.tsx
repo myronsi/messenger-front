@@ -4,7 +4,8 @@ import { en } from '@/shared/lang/en';
 import { ImportChatDialog } from './ImportChatDialog';
 import { chatFile, importChat, importMe, pickFile, runningImport } from './importDialogTestKit';
 
-const calls = vi.hoisted(() => ({ createGroup: vi.fn(), start: vi.fn(), get: vi.fn(), addMessages: vi.fn(), finish: vi.fn(), remove: vi.fn() }));
+const calls = vi.hoisted(() => ({
+  readChat: vi.fn(), createGroup: vi.fn(), start: vi.fn(), get: vi.fn(), addMessages: vi.fn(), finish: vi.fn(), remove: vi.fn() }));
 
 vi.mock('../api/importApi', () => ({ importCalls: calls }));
 vi.mock('@/shared/contexts/LanguageContext', () => ({ useLanguage: () => ({ translations: en, language: 'en' }) }));
@@ -27,6 +28,7 @@ const setLocks = (value: unknown) => Object.defineProperty(navigator, 'locks', {
 beforeEach(() => {
   localStorage.clear();
   Object.values(calls).forEach((call) => call.mockReset());
+  calls.readChat.mockResolvedValue({ data: { type: 'direct', encrypted_since: null } });
   calls.start.mockResolvedValue({ data: runningImport });
   calls.addMessages.mockImplementation(() => new Promise(() => undefined));
   calls.remove.mockResolvedValue({ data: null });

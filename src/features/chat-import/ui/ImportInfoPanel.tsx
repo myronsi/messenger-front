@@ -6,10 +6,10 @@ import { Button } from '@/shared/ui/button';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { fillTemplate } from '@/shared/lib/fillTemplate';
 import { localeOf } from '@/shared/lang/languages';
-import { IMPORT_SOURCE_NAMES } from '@/entities/message';
+import { IMPORT_SOURCE_NAMES, useImportNamesVersion } from '@/entities/message';
 import { useAssignImportSenderMutation, useGetChatImportsQuery, useRemoveImportMutation } from '../api/importApi';
 import type { ChatImport, ChatImportSender } from '../api/importTypes';
-import { importerName, isImporter } from '../model/chatImports';
+import { importerName, isImporter, senderNameOf } from '../model/chatImports';
 import { useChatMembers, type ChatMembersSource } from '../model/useMemberNames';
 
 interface ImportInfoPanelProps extends ChatMembersSource {
@@ -29,6 +29,7 @@ export const ImportInfoPanel = ({ open, onOpenChange, canRemoveAll = false, ...s
   const [remove, { isLoading: removing }] = useRemoveImportMutation();
   const [removal, setRemoval] = useState<ChatImport | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useImportNamesVersion();
   const month = (value: string) => new Date(value).toLocaleDateString(localeOf(language), { month: 'short', year: 'numeric' });
 
   const changeAssignment = async (chatImport: ChatImport, sender: ChatImportSender, value: string) => {
@@ -47,16 +48,17 @@ export const ImportInfoPanel = ({ open, onOpenChange, canRemoveAll = false, ...s
   const senderRow = (chatImport: ChatImport, sender: ChatImportSender, mine: boolean) => {
     const assigned = sender.user_id !== null && sender.user_id !== undefined ? nameOf(sender.user_id) : undefined;
     const editable = mine && sender.state !== 'me' && sender.state !== 'confirmed';
+    const name = senderNameOf(chatImport, sender, sender.state === 'me' ? importerName(chatImport, nameOf) : translations.chatImport.banner.unknownSender);
     return (
       <li key={sender.key} data-testid="import-info-sender" className="flex flex-wrap items-center justify-between gap-2 py-1.5">
         <span className="min-w-0">
-          <span className="block truncate font-medium">{sender.name}</span>
+          <span className="block truncate font-medium">{name}</span>
           <span className="block text-xs text-muted-foreground">
             {t.states[sender.state]}{assigned && sender.state !== 'me' ? ` · ${assigned}` : ''}
           </span>
         </span>
         {editable && (
-          <select aria-label={`${t.assign}: ${sender.name}`} value={sender.state === 'pending' ? String(sender.user_id ?? KEEP) : KEEP}
+          <select aria-label={`${t.assign}: ${name}`} value={sender.state === 'pending' ? String(sender.user_id ?? KEEP) : KEEP}
             onChange={(event) => void changeAssignment(chatImport, sender, event.target.value)}
             className="max-w-[55%] rounded-md border border-input bg-background px-2 py-1 text-sm text-foreground outline-hidden focus:ring-2 focus:ring-ring">
             <option value={KEEP}>{sender.state === 'pending' ? t.unassign : t.assign}</option>

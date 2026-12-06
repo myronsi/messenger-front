@@ -3,7 +3,7 @@ import { renderHook } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { decryptedText, envelopeOf, useChatFormatters, type ChatLastMessage, type Message } from '@/entities/message';
 import { createRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
-import { encryptText, envelopeText, resetEncryptedTextCache, setEncryptedTextProvider, type Envelope } from '@/shared/lib/encryptedText';
+import { encryptText, envelopeText, peekEnvelope, resetEncryptedTextCache, setEncryptedTextProvider, type Envelope } from '@/shared/lib/encryptedText';
 import { FakeKeyServer } from '../test/fakeKeyServer';
 import { device, runtimes, sessionId, userId } from '../test/setupDevice';
 import type { SessionModule } from './runtimeLoader';
@@ -93,6 +93,21 @@ describe('replayed envelopes', () => {
 
     expect(await shown(message('replay', chatId, envelope))).toMatchObject({ kind: 'text', text: 'first wins' });
     expect(await shown(message('m1', chatId, envelope))).toEqual({ kind: 'failed' });
+  }, 60_000);
+
+  it('still opens a request message as the first message of the accepted chat after its preview was read', async () => {
+    const envelope = await sealedByAnna('may I write you?');
+    const preview = { chatId, senderId: anna, messageId: 'request-9', sentAt: '2026-12-05T19:00:00Z', envelope };
+
+    await vi.waitFor(async () => {
+      pump();
+      expect(await peekEnvelope(preview)).toMatchObject({ kind: 'text', text: 'may I write you?' });
+    }, WAIT);
+    expect(await peekEnvelope(preview)).toMatchObject({ kind: 'text', text: 'may I write you?' });
+
+    const accepted = message('m1', chatId, envelope);
+    expect(await shown(accepted)).toMatchObject({ kind: 'text', text: 'may I write you?' });
+    expect(decryptedText(accepted)).toBe('may I write you?');
   }, 60_000);
 
   it('shows an own send under the id of its echo, and nowhere else', async () => {

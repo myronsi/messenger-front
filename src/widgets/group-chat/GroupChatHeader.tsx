@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { ArrowLeft, Image, MoreVertical, Search } from 'lucide-react';
 import { EmojiText } from '@/shared/ui/CustomEmoji';
 import { plainEmoji } from '@/shared/lib/customEmoji';
@@ -14,6 +14,7 @@ import { ImportConfirmBanner, ImportStatusBanner, useChatImportMenu } from '@/fe
 import { useChatWallpaperAction } from '@/features/chat-wallpaper';
 import { isGoApi } from '@/shared/api/goSocket';
 import { CallButton, OngoingCallBanner } from '@/features/calls';
+import { DeleteOlderHost } from '@/features/chat-cleanup';
 import { AudioPlayerBar } from '@/features/audio-player';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { participantCountLabel } from './groupChatUtils';
@@ -43,6 +44,9 @@ const GroupChatHeader: React.FC<GroupChatHeaderProps> = ({
   const imports = useChatImportMenu({ chat: importChat, canImport: role === 'owner' || role === 'admin', canRemoveAll: role === 'owner' });
   const wallpaper = useChatWallpaperAction();
   const wallpaperChat = isGoApi() ? persisted : undefined;
+  const olderTarget = useMemo(() => (persisted === undefined || channel ? null : {
+    chatId: persisted, name, isGroup: true, isSaved: false, canClearForEveryone: role === 'owner' || role === 'admin',
+  }), [persisted, channel, name, role]);
   return (
     <>
       <div data-testid="chat-header" {...longPress.handlers}
@@ -108,6 +112,7 @@ const GroupChatHeader: React.FC<GroupChatHeaderProps> = ({
       {!channel && <OngoingCallBanner chatId={chatId} />}
       {imports.dialogs}
       {wallpaper.dialog}
+      <DeleteOlderHost target={olderTarget} />
       {persisted !== undefined && <ImportStatusBanner chat={{ ...importChat, chatId: persisted }} />}
       {persisted !== undefined && <ImportConfirmBanner chat={{ ...importChat, chatId: persisted }} />}
     </>

@@ -6,6 +6,8 @@ import { getAccessToken } from '@/shared/auth/session';
 import { getTokenSubject } from '@/shared/auth/tokenClaims';
 import { setE2eeSetupState } from '@/shared/lib/e2eeSetupState';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
+import { isOnboardingClosed, useE2eeOnboardingStopped } from '@/shared/lib/e2eeOnboarding';
+import { NotAuditedNote } from './NotAuditedNote';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
@@ -56,6 +58,7 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
   const ready = state.status === 'ready' && session !== null;
   const [keysTick, setKeysTick] = useState(0);
   const [verifyError, setVerifyError] = useState('');
+  const paused = useE2eeOnboardingStopped() && status === 'off';
 
   useEffect(() => { if (status) setE2eeSetupState(setupStateOf(status)); }, [status]);
 
@@ -140,7 +143,8 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
       setStatus('on');
       finish(key, t.done);
     } catch (error) {
-      setPhase({ kind: 'password', key, registered: true, error: error instanceof ReauthAfterRecovery ? t.afterRecovery : t.failed });
+      const message = isOnboardingClosed(error) ? t.paused : error instanceof ReauthAfterRecovery ? t.afterRecovery : t.failed;
+      setPhase({ kind: 'password', key, registered: true, error: message });
     }
   };
 
@@ -160,11 +164,13 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
         {status === 'on' && <ShieldCheck className="h-4 w-4 text-primary" aria-label={t.summaryOn} />}
       </div>
       <p className="text-xs text-muted-foreground">{t.description}</p>
+      <NotAuditedNote />
     </div>
 
     {phase.kind === 'status' && <>
       <p role="status" className="text-sm text-subtle-foreground">{phase.notice ?? (ready && interrupted ? t.interrupted : statusText)}</p>
-      {ready && interrupted && <Button className="h-11 self-start font-semibold" onClick={() => setPhase({ kind: 'finish', marker: interrupted })}>
+      {ready && paused && <p data-testid="e2ee-setup-paused" className="text-sm text-subtle-foreground">{t.paused}</p>}
+      {ready && interrupted && !paused && <Button className="h-11 self-start font-semibold" onClick={() => setPhase({ kind: 'finish', marker: interrupted })}>
         {t.finishSetup}
       </Button>}
       {ready && status === 'other-device' && !interrupted && <div className="flex flex-wrap gap-2">
@@ -174,7 +180,7 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
       {ready && status === 'other-device' && !interrupted && <UnlockWithPasskey runtime={session.runtime}
         onDone={() => setPhase({ kind: 'status', notice: t.unlocked })} />}
       {verifyError && <p role="alert" className="text-sm text-destructive">{verifyError}</p>}
-      {ready && status && <Button className="h-11 self-start font-semibold" variant={status === 'off' && !interrupted ? 'default' : 'outline'}
+      {ready && status && !paused && <Button className="h-11 self-start font-semibold" variant={status === 'off' && !interrupted ? 'default' : 'outline'}
         onClick={() => setPhase(status === 'other-device' ? { kind: 'replace' } : { kind: 'key', key: createRecoveryKey() })}>
         {status === 'off' ? t.turnOn : t.setUpAgain}
       </Button>}
