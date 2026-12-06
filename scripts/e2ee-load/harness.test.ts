@@ -50,12 +50,22 @@ describe('e2ee load harness', () => {
   it('adds up one send from its own calls only', () => {
     const numbers = sendNumbers(times(), [
       call({ devices: 250, ms: 120 }),
-      call({ devices: 10, ms: 80, retries: 1 }),
-      call({ kind: 'keys-claim', ms: 50 }),
+      call({ devices: 10, at: 120, ms: 80, retries: 1 }),
+      call({ kind: 'keys-claim', at: 200, ms: 50 }),
       call({ kind: 'sync', ms: 500 }),
       call({ sender: 'e2eload_s001', devices: 99 }),
     ]);
     expect(numbers).toMatchObject({ devices: 260, toDeviceRequests: 2, toDeviceBytes: 4096, claims: 1, networkMs: 250, cryptoMs: 650, retries: 1 });
+  });
+
+  it('counts requests sent at the same time once for the network time', () => {
+    const numbers = sendNumbers(times(), [
+      call({ at: 0, ms: 200 }),
+      call({ at: 10, ms: 150 }),
+      call({ at: 50, ms: 250 }),
+      call({ at: 400, ms: 100 }),
+    ]);
+    expect(numbers).toMatchObject({ toDeviceRequests: 4, networkMs: 400, cryptoMs: 500 });
   });
 
   it('judges the client side of H4', () => {

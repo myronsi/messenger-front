@@ -34,10 +34,22 @@ export interface SendNumbers extends SendTimes {
 
 const SEAL_KINDS = new Set(['keys-query', 'keys-claim', 'to-device']);
 
+export const coveredMs = (calls: CallRecord[]) => {
+  let covered = 0;
+  let until = -Infinity;
+  for (const { at, ms } of [...calls].sort((a, b) => a.at - b.at)) {
+    const end = at + ms;
+    if (end <= until) continue;
+    covered += end - Math.max(at, until);
+    until = end;
+  }
+  return covered;
+};
+
 export const sendNumbers = (times: SendTimes, calls: CallRecord[]): SendNumbers => {
   const mine = calls.filter((call) => call.sender === times.sender);
   const toDevice = mine.filter((call) => call.kind === 'to-device');
-  const networkMs = mine.filter((call) => SEAL_KINDS.has(call.kind)).reduce((sum, call) => sum + call.ms, 0);
+  const networkMs = coveredMs(mine.filter((call) => SEAL_KINDS.has(call.kind)));
   return {
     ...times,
     devices: toDevice.reduce((sum, call) => sum + call.devices, 0),
