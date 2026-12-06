@@ -4,7 +4,8 @@ import { en } from '@/shared/lang/en';
 import type { AddImportMessagesRequest, ChatImport } from '../api/importTypes';
 import { ImportChatDialog } from './ImportChatDialog';
 
-const calls = vi.hoisted(() => ({ createGroup: vi.fn(), start: vi.fn(), get: vi.fn(), addMessages: vi.fn(), finish: vi.fn(), remove: vi.fn() }));
+const calls = vi.hoisted(() => ({
+  readChat: vi.fn(), createGroup: vi.fn(), start: vi.fn(), get: vi.fn(), addMessages: vi.fn(), finish: vi.fn(), remove: vi.fn() }));
 
 vi.mock('../api/importApi', () => ({ importCalls: calls }));
 vi.mock('@/shared/contexts/LanguageContext', () => ({ useLanguage: () => ({ translations: en, language: 'en' }) }));
@@ -26,6 +27,7 @@ const chat = { chatId: '7', name: 'Bob K.', isGroup: false, peer: { id: '2', use
 beforeEach(() => {
   localStorage.clear();
   Object.values(calls).forEach((call) => call.mockReset());
+  calls.readChat.mockResolvedValue({ data: { type: 'direct', encrypted_since: null } });
   calls.start.mockResolvedValue({ data: running });
   calls.addMessages.mockImplementation(async (_id: string, body: AddImportMessagesRequest) => (
     { data: { next_index: body.from_index + body.messages.length } }

@@ -1,5 +1,6 @@
 import type { components } from '@/shared/api/generated/schema';
 import { POLL_MSGTYPE } from '@/shared/e2eePolls';
+import { IMPORT_HEADER_MSGTYPE } from '@/shared/lib/importHeader';
 import type { CryptoRuntime } from './cryptoRuntime';
 import type { CryptoEngine } from './engine';
 import type { KeyApi } from './keyApi';
@@ -36,7 +37,9 @@ export interface SealedText {
   frankingCommitment: string;
 }
 
-export type ReadResult = { kind: 'text'; text: string; confirmed: boolean; frankingKey?: string; frankingCommitment?: string; content?: Record<string, unknown> } | Exclude<DecryptResult, { kind: 'decrypted' }>;
+export type ReadResult = {
+  kind: 'text'; text: string; confirmed: boolean; frankingKey?: string; frankingCommitment?: string; content?: Record<string, unknown>; header?: Record<string, unknown>;
+} | Exclude<DecryptResult, { kind: 'decrypted' }>;
 
 type Runtime = Pick<CryptoRuntime, 'use' | 'keysChanged'>;
 type Send = KeyApi['send'];
@@ -89,6 +92,7 @@ const readOne = async (engine: CryptoEngine, server: string, read: EnvelopeToRea
   const committed = msgtype === 'm.text' ? body : canonicalJson(content);
   const franking = isFrankingKey(frankingKey) ? { frankingKey, frankingCommitment: await frankingCommitment(frankingKey, committed) } : {};
   if (msgtype === 'm.text') return { kind: 'text', text: body, confirmed: result.confirmed, ...franking };
+  if (msgtype === IMPORT_HEADER_MSGTYPE) return { kind: 'text', text: body, confirmed: result.confirmed, header: content, ...franking };
   return CONTENT_TYPES.has(msgtype) ? { kind: 'text', text: body, confirmed: result.confirmed, content, ...franking } : { kind: 'failed' };
 };
 

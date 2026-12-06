@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { EntityId } from '@/shared/api/entityId';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
+import { EncryptionUnavailable, setKeyRotation } from '@/shared/lib/encryptedText';
+import { fillTemplate } from '@/shared/lib/fillTemplate';
+import { IMPORT_SOURCE_NAMES, rememberImportNames } from '@/entities/message';
 import { importCalls } from '../api/importApi';
 import type { ChatImport, SenderAssignment } from '../api/importTypes';
 import { errorStatus, limitErrorText, parseErrorText, startErrorText } from './importErrors';
 import { ImportLockedError, useLeaveWarning, useWakeLock, withImportLock } from './importGuards';
 import { createImportReader, type ImportReader } from './importReader';
 import { startRequest, type ImportTarget } from './importRequest';
+import { sealingMembers } from './importSealing';
 import { noticeText } from './noticeText';
+import { createSealedKeys, sealedChat, sealedStartRequest, type Sealing } from './sealedImport';
 import { fileKeyOf } from './resumeStore';
 import { setActiveImport } from './activeImport';
 import { ImportRunError, runImport, type ImportProgress } from './runImport';
@@ -29,7 +34,7 @@ export const useImportDialog = ({ open, chatId, meId, onDone }: ImportDialogOpti
   const t = translations.chatImport;
   const readerRef = useRef<ImportReader | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const runRef = useRef<{ importId: EntityId; uploaded: Record<string, EntityId> } | null>(null);
+  const runRef = useRef<{ importId: EntityId; uploaded: Record<string, EntityId>; sealing?: Sealing } | null>(null);
   const [step, setStep] = useState<ImportStep>('file');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,16 +72,23 @@ export const useImportDialog = ({ open, chatId, meId, onDone }: ImportDialogOpti
   }, []);
 
   const execute = useCallback(async (parsed: ParsedChat, importId: EntityId, fromIndex: number, uploaded: Record<string, EntityId>, record: {
-    chatId: EntityId; fileKey: string;
+    chatId: EntityId; fileKey: string; sealing?: Sealing;
   }) => {
     abortRef.current = new AbortController();
-    runRef.current = { importId, uploaded };
+    const { sealing } = record;
+    runRef.current = { importId, uploaded, sealing };
     setStep('progress');
     setError(null);
-    const base = { importId, chatId: record.chatId, title: parsed.title, source: parsed.source, total: parsed.messages.length, fileKey: record.fileKey };
+    const names = parsed.senders.map((sender) => sender.name).join(', ');
+    const plan = sealing ? sealedChat(parsed, sealing.keys, fillTemplate(t.encryptedHeader, { source: IMPORT_SOURCE_NAMES[parsed.source], names })) : parsed;
+    const base = { importId, chatId: record.chatId, title: parsed.title, source: parsed.source, total: plan.messages.length, fileKey: record.fileKey, sealing };
+    if (sealing) {
+      rememberImportNames(importId, meId, plan.messages[0].header ?? {});
+      setKeyRotation(sealing.chatId, plan.messages.length);
+    }
     try {
       const done = await runImport({
-        importId, chat: parsed, fromIndex, uploaded, signal: abortRef.current.signal,
+        importId, chat: plan, fromIndex, uploaded: sealing ? {} : uploaded, sealing, signal: abortRef.current.signal,
         noticeText: (notice) => noticeText(notice, translations),
         stickerPackTitle: t.stickerPack,
         onProgress: (next) => {
@@ -84,8 +96,8 @@ export const useImportDialog = ({ open, chatId, meId, onDone }: ImportDialogOpti
           setActiveImport({ importId, chatId: record.chatId, done: next.done, total: next.total, waitingSeconds: next.waitingSeconds });
         },
         onUploaded: (next) => {
-          runRef.current = { importId, uploaded: next };
-          resume.remember({ ...base, uploaded: next });
+          runRef.current = { importId, uploaded: sealing ? {} : next, sealing };
+          resume.remember({ ...base, uploaded: sealing ? {} : next });
         },
       }, (path) => reader().file(path));
       resume.forget();
@@ -94,11 +106,14 @@ export const useImportDialog = ({ open, chatId, meId, onDone }: ImportDialogOpti
       onDone?.(done);
     } catch (caught) {
       if (caught instanceof ImportRunError && caught.code === 'cancelled') return;
-      setError(t.errors.stopped);
+      const range = caught instanceof ImportRunError ? caught.refused : undefined;
+      if (range) setError(fillTemplate(t.errors.refused, { from: range.from.toLocaleString(), to: range.to.toLocaleString() }));
+      else setError(caught instanceof EncryptionUnavailable ? t.errors.encryptionUnavailable : t.errors.stopped);
     } finally {
+      if (sealing) setKeyRotation(sealing.chatId, null);
       setActiveImport(null);
     }
-  }, [onDone, reader, resume, t.errors.stopped, t.stickerPack, translations]);
+  }, [meId, onDone, reader, resume, t, translations]);
 
   const chooseFiles = useCallback(async (picked: File[]) => {
     if (!picked.length) return;
@@ -155,28 +170,40 @@ export const useImportDialog = ({ open, chatId, meId, onDone }: ImportDialogOpti
         chatId = group.data.id;
         setTarget({ kind: 'chat', chatId });
       }
-      const started = await importCalls.start(chatId, startRequest(chat, assignments));
+      let sealing: Sealing | undefined;
+      try {
+        const read = await importCalls.readChat(chatId);
+        if (read.error) throw read.error;
+        const memberIds = sealingMembers(read.data, meId);
+        sealing = memberIds ? { chatId: String(chatId), memberIds, keys: createSealedKeys(chat, assignments) } : undefined;
+      } catch (caught) {
+        setBusy(false);
+        setError(caught instanceof EncryptionUnavailable ? t.errors.encryptionUnavailable : t.errors.startFailed);
+        return;
+      }
+      const started = await importCalls.start(chatId, sealing ? sealedStartRequest(chat, assignments, sealing.keys) : startRequest(chat, assignments));
       setBusy(false);
       if (started.error) {
         setError(startErrorText(started.error, t));
         return;
       }
-      const record = { chatId: started.data.chat_id, fileKey: fileKeyOf(files) };
-      resume.remember({ ...record, importId: started.data.id, title: chat.title, source: chat.source, total: chat.messages.length, uploaded: {} });
+      const record = { chatId: started.data.chat_id, fileKey: fileKeyOf(files), sealing };
+      const total = chat.messages.length + (sealing ? 1 : 0);
+      resume.remember({ ...record, importId: started.data.id, title: chat.title, source: chat.source, total, uploaded: {} });
       await execute(chat, started.data.id, 0, {}, record);
     });
-  }, [assignments, chat, execute, files, guarded, resume, t, target]);
+  }, [assignments, chat, execute, files, guarded, meId, resume, t, target]);
 
   const retry = useCallback(async () => {
     const run = runRef.current;
     if (!chat || !run) return;
-    const { importId, uploaded } = run;
+    const { importId, uploaded, sealing } = run;
     const current = await importCalls.get(importId);
     if (current.error) {
       setError(t.errors.stopped);
       return;
     }
-    const record = { chatId: current.data.chat_id, fileKey: fileKeyOf(files) };
+    const record = { chatId: current.data.chat_id, fileKey: fileKeyOf(files), sealing };
     void guarded(() => execute(chat, importId, current.data.next_index, uploaded, record));
   }, [chat, execute, files, guarded, t.errors.stopped]);
 

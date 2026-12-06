@@ -68,9 +68,9 @@ const FRANKED_SCAN = 50;
 export const frankedOf = (message: Message): FrankedMessage | null => {
   const read = message.franking ? envelopeOf(message) : null;
   const state = read ? envelopeText(read) : null;
-  return state?.kind === 'text' && state.frankingKey && state.frankingCommitment === message.franking?.commitment
-    ? { message_id: String(message.id), ...(state.content ? { content: state.content } : { text: state.text }), franking_key: state.frankingKey }
-    : null;
+  if (state?.kind !== 'text' || !state.frankingKey || state.frankingCommitment !== message.franking?.commitment) return null;
+  const content = state.content ?? state.header;
+  return { message_id: String(message.id), ...(content ? { content } : { text: state.text }), franking_key: state.frankingKey };
 };
 
 const franked = (messages: Message[]) => messages.map(frankedOf).filter((entry): entry is FrankedMessage => entry !== null);

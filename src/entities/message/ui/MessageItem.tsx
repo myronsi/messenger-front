@@ -25,6 +25,7 @@ import { hasRichContent } from '../model/richMessage';
 import { readDoubleTapReaction } from '../model/reactionUsage';
 import { loadAllReactions, useReactionsOf } from '../model/encryptedReactions';
 import { importedSenderName } from '../model/importedMessages';
+import { useImportNamesVersion } from '../model/importNames';
 import { useMessageEnvelope } from '../model/encryptedMessage';
 import { encryptedLayout } from '../model/encryptedMedia';
 import { AlertCircle, Check } from 'lucide-react';
@@ -98,6 +99,7 @@ const MessageItem: React.FC<MessageItemProps> = ({
   const [brokenMedia, setBrokenMedia] = useState<string | null>(null), mediaBroken = brokenMedia === mediaKey;
   const isSticker = !!message.sticker && !message.is_deleted && !mediaBroken;
   const envelope = useMessageEnvelope(message.type === 'file' ? message : null);
+  useImportNamesVersion();
   const encryptedImage = useMemo(() => encryptedLayout(message, envelope), [message, envelope]);
   const isImage = (isImageMessage || isSticker || !!encryptedImage) && !mediaBroken, tinted = isMine && !isSticker;
   const canSwipe = !!onSwipeReply && !onToggleSelect && isPersistedId(message.id) && !message.is_deleted && !interlocutorDeleted;

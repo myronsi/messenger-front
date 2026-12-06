@@ -1,6 +1,7 @@
 import type { EncryptedTextProvider } from '@/shared/lib/encryptedText';
 import { RuntimeNotReady } from './runtimeTypes';
 import { decryptEnvelopes, encryptText, restoreRoomKeys, type EnvelopeToRead, type ReadResult } from './encryptedChats';
+import { setChatRotation } from './roomCrypto';
 import { keyApi } from './keyApi';
 import type { SessionModule } from './runtimeLoader';
 
@@ -60,6 +61,9 @@ export const createTextProvider = (load: () => Promise<SessionModule>, api: Pick
     async encrypt({ chatId, memberIds, body, content }) {
       const current = await ready();
       return encryptText(current.runtime, api.send, chatId, memberIds, { body, content });
+    },
+    setRotation(chatId, messages) {
+      setChatRotation(chatId, messages);
     },
     read({ chatId, senderId, messageId, sentAt, envelope }) {
       return new Promise<ReadResult>((resolve, reject) => {

@@ -1,12 +1,15 @@
 import { useSyncExternalStore } from 'react';
 import type { EntityId } from '@/shared/api/entityId';
+import { importNameOf } from './importNames';
 import type { Message } from './types';
 
 export const isImportedMessage = (message: Pick<Message, 'import'>) => !!message.import;
 
-export const importedSenderName = (message: Pick<Message, 'import'>): string | null => (
-  message.import?.sender_state === 'unconfirmed' ? message.import.sender_name || '?' : null
-);
+export const importedSenderName = (message: Pick<Message, 'import' | 'sender_id'>): string | null => {
+  const info = message.import;
+  if (info?.sender_state !== 'unconfirmed') return null;
+  return info.sender_name || importNameOf(info.import_id, info.sender_key, message.sender_id) || '?';
+};
 
 export const pendingImportIds = (messages: readonly Pick<Message, 'import'>[]): ReadonlySet<string> => {
   const ids = new Set<string>();

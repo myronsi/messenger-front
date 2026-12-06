@@ -38,6 +38,7 @@ export interface UploadedItem {
 
 export interface ItemOptions {
   signal?: AbortSignal;
+  importId?: string;
   onProgress?: (percent: number) => void;
   drawing?: Drawing;
 }
@@ -48,7 +49,7 @@ const UPLOAD_SHARE = 85;
 
 export const cancelled = () => new Error('Upload cancelled');
 
-export const uploadItem = async (picked: File, item: EncryptedItem, { signal, onProgress }: ItemOptions): Promise<UploadedItem> => {
+export const uploadItem = async (picked: File, item: EncryptedItem, { signal, importId, onProgress }: ItemOptions): Promise<UploadedItem> => {
   const file = item.original ?? picked;
   if (file.size > UPLOAD_LIMITS[item.kind]) throw { status: 413, body: { code: 'file_too_large' } };
   if (signal?.aborted) throw cancelled();
@@ -59,7 +60,8 @@ export const uploadItem = async (picked: File, item: EncryptedItem, { signal, on
     const { ciphertext, info } = await encryptMedia(blob, (bytes) => report((bytes / Math.max(1, blob.size)) * ENCRYPT_SHARE));
     if (signal?.aborted) throw cancelled();
     const attachment = await uploadCiphertext(ciphertext, {
-      kind: item.kind, ...(part ? { part } : {}), signal, onProgress: (percent) => report(ENCRYPT_SHARE + (percent * UPLOAD_SHARE) / 100),
+      kind: item.kind, ...(part ? { part } : {}), ...(importId ? { importId } : {}), signal,
+      onProgress: (percent) => report(ENCRYPT_SHARE + (percent * UPLOAD_SHARE) / 100),
     });
     done += blob.size;
     return { url: attachment.id, ...info };
