@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createPayloadEncryption, encryptingSocket, withEncryption } from './encryptedSend';
+import { securingMembers, SLOW_SHARE_MS } from './securingStatus';
 
 const envelope = { algorithm: 'm.megolm.v1.aes-sha2' as const, ciphertext: 'c', session_id: 's', sender_key: 'k', device_id: 'd' };
 const encryptText = vi.hoisted(() => vi.fn());
@@ -53,6 +54,48 @@ describe('encrypted sends', () => {
     expect(deliver).toHaveBeenCalledWith({ type: 'reaction_add', message_id: 'm1', reaction: '👍' });
     await vi.waitFor(() => expect(failed).toHaveBeenCalledWith(-7));
     expect(deliver).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for the member list before every send, so a membership change applies to the next message', async () => {
+    encryptText.mockResolvedValue({ envelope, frankingCommitment: 'commitment' });
+    let current = [{ id: 'ben-id', username: 'ben' }, { id: 'cara-id', username: 'cara' }];
+    const members = vi.fn(async () => current);
+    const encrypt = createPayloadEncryption({ chatId: 'group-1', members, mentionAll: true });
+
+    await encrypt({ type: 'message', content: '@all hello @cara', client_temp_id: -1 });
+    current = [{ id: 'ben-id', username: 'ben' }];
+    const next = await encrypt({ type: 'message', content: 'Cara left', client_temp_id: -2 });
+
+    expect(encryptText).toHaveBeenNthCalledWith(1, expect.objectContaining({ memberIds: ['ben-id', 'cara-id'] }));
+    expect(encryptText).toHaveBeenLastCalledWith(expect.objectContaining({ memberIds: ['ben-id'] }));
+    expect(members).toHaveBeenCalledTimes(2);
+    expect(next).not.toHaveProperty('mentions_all');
+    expect((await encrypt({ type: 'message', content: '@all', client_temp_id: -3 }))).toMatchObject({ mentions_all: true });
+    const member = createPayloadEncryption({ chatId: 'group-1', members });
+    expect(await member({ type: 'message', content: '@all', client_temp_id: -4 })).not.toHaveProperty('mentions_all');
+  });
+
+  it('reports a failed send and shows the securing notice only when a share takes over a second', async () => {
+    vi.useFakeTimers();
+    let finish: (value: unknown) => void = () => undefined;
+    encryptText.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    const onError = vi.fn();
+    const encrypt = createPayloadEncryption({ chatId: 'group-2', members: [{ id: 'a' }, { id: 'b' }, { id: 'c' }], onError });
+
+    const sending = encrypt({ type: 'message', content: 'slow', client_temp_id: -1 });
+    await vi.advanceTimersByTimeAsync(SLOW_SHARE_MS - 1);
+    expect(securingMembers('group-2')).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(securingMembers('group-2')).toBe(3);
+    finish({ envelope, frankingCommitment: 'commitment' });
+    await sending;
+    expect(securingMembers('group-2')).toBeNull();
+    vi.useRealTimers();
+
+    const failure = new Error('A verified member changed their identity.');
+    encryptText.mockRejectedValueOnce(failure);
+    await expect(encrypt({ type: 'message', content: 'paused', client_temp_id: -2 })).rejects.toBe(failure);
+    expect(onError).toHaveBeenCalledWith(failure);
   });
 
   it('sends nothing in plain text once a chat is encrypted', async () => {

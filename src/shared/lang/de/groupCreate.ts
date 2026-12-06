@@ -18,5 +18,12 @@ export const groupCreate = {
     removePhoto: "Bild entfernen",
     removePerson: "{name} entfernen",
     close: "Schließen",
+    groupType: "Gruppentyp",
+    encryptedType: "Verschlüsselt (bis 1.000)",
+    encryptedHint: "Nur Mitglieder können die Nachrichten lesen.",
+    inviteHint: "Wer die Verschlüsselung noch nicht eingerichtet hat, bekommt statt der Aufnahme eine Einladung.",
+    largeType: "Große Gruppe (bis 10.000, nicht verschlüsselt)",
+    largeHint: "Der Server speichert die Nachrichten lesbar.",
+    setupFirst: "Aktiviere den Verlaufsschutz in den Einstellungen, um eine verschlüsselte Gruppe zu erstellen.",
   },
 };

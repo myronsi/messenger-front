@@ -78,25 +78,32 @@ export const encryptText = (runtime: Runtime, send: Send, chatId: string, member
   },
 );
 
-export const decryptEnvelope = (runtime: Runtime, send: Send, read: EnvelopeToRead) => runtime.use(
-  async (engine, ownUserId): Promise<ReadResult> => {
+const readOne = async (engine: CryptoEngine, server: string, read: EnvelopeToRead): Promise<ReadResult> => {
+  const result = await engine.decrypt(matrixRoom(read.chatId, server), {
+    sender: matrixUser(read.senderId, server), eventId: `$${read.messageId}`, sentAt: Date.parse(read.sentAt) || 0, content: { ...read.envelope },
+  });
+  if (result.kind !== 'decrypted') return result;
+  const { [FRANKING_FIELD]: frankingKey, ...content } = result.content;
+  const { body, msgtype } = content;
+  if (typeof body !== 'string' || typeof msgtype !== 'string') return { kind: 'failed' };
+  const committed = msgtype === 'm.text' ? body : canonicalJson(content);
+  const franking = isFrankingKey(frankingKey) ? { frankingKey, frankingCommitment: await frankingCommitment(frankingKey, committed) } : {};
+  if (msgtype === 'm.text') return { kind: 'text', text: body, confirmed: result.confirmed, ...franking };
+  return CONTENT_TYPES.has(msgtype) ? { kind: 'text', text: body, confirmed: result.confirmed, content, ...franking } : { kind: 'failed' };
+};
+
+export const decryptEnvelopes = (runtime: Runtime, send: Send, reads: EnvelopeToRead[]) => runtime.use(
+  async (engine, ownUserId): Promise<ReadResult[]> => {
     const server = serverNameOf(ownUserId);
-    const sender = matrixUser(read.senderId, server);
-    await engine.trackUsers([sender]);
+    await engine.trackUsers([...new Set(reads.map((read) => matrixUser(read.senderId, server)))]);
     await flushKeys(engine, send);
-    const result = await engine.decrypt(matrixRoom(read.chatId, server), {
-      sender, eventId: `$${read.messageId}`, sentAt: Date.parse(read.sentAt) || 0, content: { ...read.envelope },
-    });
-    if (result.kind !== 'decrypted') return result;
-    const { [FRANKING_FIELD]: frankingKey, ...content } = result.content;
-    const { body, msgtype } = content;
-    if (typeof body !== 'string' || typeof msgtype !== 'string') return { kind: 'failed' };
-    const committed = msgtype === 'm.text' ? body : canonicalJson(content);
-    const franking = isFrankingKey(frankingKey) ? { frankingKey, frankingCommitment: await frankingCommitment(frankingKey, committed) } : {};
-    if (msgtype === 'm.text') return { kind: 'text', text: body, confirmed: result.confirmed, ...franking };
-    return CONTENT_TYPES.has(msgtype) ? { kind: 'text', text: body, confirmed: result.confirmed, content, ...franking } : { kind: 'failed' };
+    const results: ReadResult[] = [];
+    for (const read of reads) results.push(await readOne(engine, server, read));
+    return results;
   },
 );
+
+export const decryptEnvelope = async (runtime: Runtime, send: Send, read: EnvelopeToRead) => (await decryptEnvelopes(runtime, send, [read]))[0];
 
 export const restoreRoomKeys = async (runtime: Runtime, api: Pick<KeyApi, 'getBackupKeys'>, version: string) => {
   let from: string | undefined;

@@ -71,6 +71,8 @@ export const useGroupDetails = ({
       sensitive_by_staff: raw.sensitive_by_staff ?? false,
       suspended: raw.suspended ?? false,
       public_name_locked: raw.public_name_locked ?? false,
+      encrypted_since: raw.encrypted_since ?? null,
+      encrypted_until: raw.encrypted_until ?? null,
     };
   }, [groupName, username]);
 

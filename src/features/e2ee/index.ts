@@ -4,3 +4,5 @@ export { HistoryProtectionSettings } from './ui/HistoryProtectionSettings';
 export { ContactVerification } from './ui/ContactVerification';
 export { clearSetupMarker } from './model/setupMarker';
 export { useChatEncryption } from './model/useChatEncryption';
+export { useGroupKeys } from './model/useGroupKeys';
+export { useCanEncrypt } from './model/useCanEncrypt';

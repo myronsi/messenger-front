@@ -10,4 +10,7 @@ export { escapeCurlyBraces, unescapeCurlyBraces } from './model/messageText';
 export { appendMessageFiles, createLocalFileContent, getLocalUploadFileType } from './model/uploadFileType';
 export { parseServerEvent, type ServerEvent } from './model/socketEvents';
 export type { ChatTransport, ErrorModal } from './model/types';
-export { createPayloadEncryption, encryptingSocket, useEncryptingSocket, type EncryptPayload, type SealContent } from './model/encryptedSend';
+export {
+  createPayloadEncryption, encryptingSocket, useEncryptingSocket, type EncryptedMember, type EncryptPayload, type SealContent,
+} from './model/encryptedSend';
+export { useSecuringMembers } from './model/securingStatus';
