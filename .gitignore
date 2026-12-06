@@ -31,6 +31,7 @@ dist-ssr
 
 playwright-report
 test-results
+scripts/e2ee-load/out
 
 # Capacitor native build output
 android/app/build
