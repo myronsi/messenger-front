@@ -48,7 +48,7 @@ describe('names of an encrypted import', () => {
       subscribe: () => () => undefined,
     };
     setEncryptedTextProvider(provider);
-    const envelope = { algorithm: 'm.megolm.v1.aes-sha2', ciphertext: 'HEADER', session_id: 'S', sender_key: 'K', device_id: 'D' };
+    const envelope = { algorithm: 'm.megolm.v1.aes-sha2' as const, ciphertext: 'HEADER', session_id: 'S', sender_key: 'K', device_id: 'D' };
     envelopeText({ chatId: '7', senderId: '1', messageId: 'm0', envelope });
     await vi.waitFor(() => expect(importNameOf('9', KEY, '1')).toBe('Anna'));
     expect(importedSenderName(imported('1'))).toBe('Anna');
