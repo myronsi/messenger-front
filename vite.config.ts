@@ -60,6 +60,67 @@ export const htmlIntegrityPlugin = (): Plugin => {
   };
 };
 
+export const PUSH_BUNDLE = "e2ee-push.js";
+const BROWSER_TARGET = ["chrome107", "edge107", "firefox104", "safari16"];
+const CRYPTO_WASM_ASSET = /^assets\/matrix_sdk_crypto_wasm_bg-[\w-]+\.wasm$/;
+const CRYPTO_WASM_DEFAULT_URL = 'new URL("./pkg/matrix_sdk_crypto_wasm_bg.wasm", import.meta.url)';
+
+const withoutDefaultWasmUrl = (): Plugin => ({
+  name: "crypto-wasm-without-default-url",
+  enforce: "pre",
+  transform(code, id) {
+    if (!id.replaceAll("\\", "/").includes("/@matrix-org/matrix-sdk-crypto-wasm/index.mjs")) return null;
+    if (!code.includes(CRYPTO_WASM_DEFAULT_URL)) this.error("the crypto package no longer has the default WASM URL this build removes");
+    return code.replace(CRYPTO_WASM_DEFAULT_URL, "undefined");
+  },
+});
+
+export const pushBundlePlugin = (): Plugin => {
+  let base = "/";
+  return {
+    name: "e2ee-push-bundle",
+    apply: "build",
+    configResolved(config) {
+      base = config.base;
+    },
+    generateBundle: {
+      order: "post",
+      async handler(_options, bundle) {
+        if (!bundle["index.html"]) return;
+        const wasm = Object.keys(bundle).find((fileName) => CRYPTO_WASM_ASSET.test(fileName));
+        if (!wasm) this.error("the crypto WASM is missing from the bundle, so the push bundle cannot load it");
+        const { build } = await import("vite");
+        const built = await build({
+          configFile: false,
+          logLevel: "warn",
+          root: import.meta.dirname,
+          define: {
+            __CRYPTO_WASM_URL__: JSON.stringify(`${base}${wasm}`),
+            __CRYPTO_WASM_INTEGRITY__: JSON.stringify(cryptoWasmIntegrity),
+          },
+          resolve: { alias: { "@": path.resolve(import.meta.dirname, "./src") } },
+          plugins: [withoutDefaultWasmUrl()],
+          build: {
+            write: false,
+            copyPublicDir: false,
+            target: BROWSER_TARGET,
+            lib: {
+              entry: path.resolve(import.meta.dirname, "src/features/e2ee/push/serviceWorkerEntry.ts"),
+              formats: ["iife"],
+              name: "messengerE2eePush",
+              fileName: () => PUSH_BUNDLE,
+            },
+          },
+        });
+        const outputs = (Array.isArray(built) ? built : [built]) as { output: { type: string; fileName: string; code?: string }[] }[];
+        const chunk = outputs.flatMap((result) => result.output).find((file) => file.type === "chunk" && file.fileName === PUSH_BUNDLE);
+        if (!chunk?.code) this.error("the push bundle was not built");
+        this.emitFile({ type: "asset", fileName: PUSH_BUNDLE, source: chunk.code });
+      },
+    },
+  };
+};
+
 const COMPRESSIBLE = /\.(js|mjs|css|html|json|svg|webmanifest|txt|wasm)$/;
 const MIN_COMPRESS_BYTES = 1024;
 
@@ -132,7 +193,7 @@ export default defineConfig(({ command, mode }) => {
   return {
     build: {
       // Preserve Vite 7's browser targets instead of raising them implicitly with Vite 8.
-      target: ["chrome107", "edge107", "firefox104", "safari16"],
+      target: BROWSER_TARGET,
       rolldownOptions: {
         output: {
           entryFileNames: "assets/[name]-[hash:10].js",
@@ -156,6 +217,7 @@ export default defineConfig(({ command, mode }) => {
       tailwindcss(),
       buildInfoPlugin(),
       htmlIntegrityPlugin(),
+      ...(isMobile ? [] : [pushBundlePlugin()]),
       ...(useMockApi ? [mockApiPlugin()] : []),
       ...(isMobile ? [] : [precompressPlugin()]),
       VitePWA({
@@ -188,8 +250,8 @@ export default defineConfig(({ command, mode }) => {
           clientsClaim: true,
           importScripts: ['/notification-worker.js'],
           // Only the app shell is precached; API, WebSocket and media requests always go to the network.
-          globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
-          globIgnores: ["static/**", "favicon.ico", "**/*.wasm"],
+          globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2,wasm}"],
+          globIgnores: ["static/**", "favicon.ico", PUSH_BUNDLE],
           manifestTransforms: [(entries) => ({ manifest: [...entries].sort((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0)) })],
           navigateFallback: "/index.html",
           navigateFallbackDenylist: [/^\/api(\/|$)/, /^\/static\//],

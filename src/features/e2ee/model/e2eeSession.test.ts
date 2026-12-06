@@ -27,7 +27,7 @@ vi.mock('@/shared/auth/tokenClaims', () => ({ getTokenSession: (token: string | 
 vi.mock('@/shared/offline/idbBackend', () => ({ deleteIdbDatabase: vi.fn() }));
 vi.mock('./sessionRecordsIdb', () => ({ idbSessionRecords: {} }));
 vi.mock('./storeKey', () => ({ createStoreKeys: () => ({ forget: h.forget }) }));
-vi.mock('./workerEngine', () => ({ openWorkerEngine: vi.fn(), webLock: vi.fn() }));
+vi.mock('./workerEngine', () => ({ openWorkerEngine: vi.fn(), prepareWorkerEngine: vi.fn(), webLock: vi.fn() }));
 vi.mock('./keyApi', () => ({ keyApi: {} }));
 vi.mock('./verificationFlow', () => ({ createVerificationFlow: () => ({ start: () => () => undefined }) }));
 vi.mock('./cryptoRuntime', () => ({

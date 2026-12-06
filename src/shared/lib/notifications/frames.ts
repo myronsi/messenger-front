@@ -23,7 +23,9 @@ const richBody = (message: Record<string, unknown>) => {
   return null;
 };
 const decryptedBody = async (message: Record<string, unknown>, chatId: string, senderId: string, timestamp: string) => {
-  const state = await readEnvelope({ chatId, senderId, messageId: String(message.id || ''), sentAt: timestamp, envelope: message.encrypted as Envelope });
+  const messageId = String(message.id || '');
+  if (!chatId || !messageId) return '';
+  const state = await readEnvelope({ chatId, senderId, messageId, sentAt: timestamp, envelope: message.encrypted as Envelope });
   return state.kind === 'text' ? state.text : '';
 };
 

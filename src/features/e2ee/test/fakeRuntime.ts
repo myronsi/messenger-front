@@ -63,6 +63,7 @@ export const memoryStoreKeys = () => {
     forgotten,
     open: async (sessionId: string) => ({ key: new Uint8Array(32).fill(7), since: since.get(sessionId) ?? null, fresh: !since.has(sessionId) }),
     saveSince: async (sessionId: string, value: string) => { since.set(sessionId, value); },
+    saveUser: async () => undefined,
     forgetOthers: async (sessionId: string) => { forgotten.push(`others-than:${sessionId}`); },
   };
 };
