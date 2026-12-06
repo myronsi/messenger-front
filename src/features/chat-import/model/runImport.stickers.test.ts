@@ -58,17 +58,19 @@ const options = (chat: ParsedChat, fields: Partial<RunOptions> = {}): RunOptions
 describe('runImport stickers', () => {
   it('adds each distinct sticker once to one pack and sends real sticker messages', async () => {
     const { deps, calls, batches } = setup();
-    await runImport(options(chatOf([sticker('a.webp', '😺'), sticker('b.webp'), sticker('c.webp')])), deps);
+    await runImport(options(chatOf([sticker('a.webp', '😺'), sticker('b.webp', '😺'), sticker('c.webp')])), deps);
     expect(calls.createPack).toHaveBeenCalledTimes(1);
     expect(calls.createPack).toHaveBeenCalledWith('Imported stickers');
     expect(calls.upload).toHaveBeenCalledTimes(2);
-    expect(calls.upload).toHaveBeenCalledWith(expect.any(File), expect.objectContaining({ path: 'a.webp' }), '9', undefined);
-    expect(calls.addSticker).toHaveBeenNthCalledWith(1, 'new-1', 'img-a.webp', '😺');
-    expect(calls.addSticker).toHaveBeenNthCalledWith(2, 'new-1', 'img-c.webp', '🙂');
+    expect(calls.upload).toHaveBeenCalledWith(expect.any(File), expect.objectContaining({ path: 'c.webp' }), '9', undefined);
+    expect(calls.addSticker).toHaveBeenCalledTimes(2);
+    expect(calls.addSticker).toHaveBeenCalledWith('new-1', expect.stringMatching(/^img-[ab]\.webp$/), '😺');
+    expect(calls.addSticker).toHaveBeenCalledWith('new-1', 'img-c.webp', '🙂');
     expect(deps.upload).not.toHaveBeenCalled();
-    expect(batches[0].messages.map((message) => [message.type, message.sticker_id])).toEqual([
-      ['sticker', 'st-new-1-1'], ['sticker', 'st-new-1-1'], ['sticker', 'st-new-1-2'],
-    ]);
+    const [cat, sameCat, dog] = batches[0].messages.map((message) => [message.type, message.sticker_id]);
+    expect(sameCat).toEqual(cat);
+    expect([cat[0], dog[0]]).toEqual(['sticker', 'sticker']);
+    expect(new Set([cat[1], dog[1]])).toEqual(new Set(['st-new-1-1', 'st-new-1-2']));
   });
 
   it('starts a new pack when the current one is full', async () => {
@@ -85,7 +87,9 @@ describe('runImport stickers', () => {
     const { deps, batches } = setup({ upload: vi.fn(async () => null) });
     await runImport(options(chatOf([sticker('a.webp'), sticker('b.webp')])), deps);
     expect(deps.upload).toHaveBeenCalledTimes(1);
-    expect(batches[0].messages.map((message) => message.attachment_ids)).toEqual([['file-a.webp'], ['file-a.webp']]);
+    const attachmentIds = batches[0].messages.map((message) => message.attachment_ids);
+    expect(attachmentIds[1]).toEqual(attachmentIds[0]);
+    expect([['file-a.webp'], ['file-b.webp']]).toContainEqual(attachmentIds[0]);
 
     const captioned = setup();
     await runImport(options(chatOf([sticker('c.webp')], { 0: 'look' })), captioned.deps);

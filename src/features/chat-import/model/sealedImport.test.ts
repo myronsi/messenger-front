@@ -8,7 +8,7 @@ import type { ParsedChat, ParsedMessage } from './types';
 
 const mocks = vi.hoisted(() => ({ encryptText: vi.fn(), cipherSize: { current: 0 } }));
 
-vi.mock('@/shared/lib/encryptedText', () => ({ encryptText: mocks.encryptText }));
+vi.mock('@/shared/lib/encryptedText', async (original) => ({ ...(await original<object>()), encryptText: mocks.encryptText }));
 
 const at = '2019-03-12T14:05:00.000Z';
 const KEY = /^[A-Za-z0-9_-]{22}$/;
