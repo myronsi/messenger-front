@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { MessagePoll } from './richTypes';
-import { applyPollCounts } from './pollUpdates';
+import type { MessagePoll, SealedPoll } from './richTypes';
+import { applyPollCounts, applySealedPollUpdate } from './pollUpdates';
 
 const poll = (version: number): MessagePoll => ({
   question: 'Tabs or spaces?', options: [{ text: 'Tabs', voter_count: 4 }, { text: 'Spaces', voter_count: 6 }], multiple_answers: false,
@@ -26,5 +26,22 @@ describe('applyPollCounts', () => {
     const items = [{ id: '2' }];
     expect(applyPollCounts(items, '2', { version: 20, total_voters: 1, option_counts: [1, 0] })).toBe(items);
     expect(applyPollCounts(items, '3', { version: 20, total_voters: 1, option_counts: [1, 0] })).toBe(items);
+  });
+});
+
+describe('applySealedPollUpdate', () => {
+  const sealed = (version: number, extra: Partial<SealedPoll> = {}): SealedPoll => ({
+    anonymous: true, quiz: false, close_at: null, closed_at: null, can_close: false, version, total_voters: null, my_vote: null, reveal_key: null,
+    votes_visible: false, ...extra,
+  });
+
+  it('keeps the newest sealed poll of the message and leaves the rest alone', () => {
+    const items = [{ id: '1' }, { id: '2', sealed_poll: sealed(3) }];
+    const next = applySealedPollUpdate(items, '2', sealed(4, { votes_visible: true, my_vote: 'v' }));
+    expect(next[0]).toBe(items[0]);
+    expect(next[1].sealed_poll).toMatchObject({ version: 4, votes_visible: true, my_vote: 'v' });
+    expect(applySealedPollUpdate(next, '2', sealed(4))).toBe(next);
+    expect(applySealedPollUpdate(next, '2', sealed(2))).toBe(next);
+    expect(applySealedPollUpdate(items, '1', sealed(9))).toBe(items);
   });
 });

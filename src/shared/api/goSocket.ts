@@ -3,6 +3,11 @@ import { getApiBaseUrl } from '@/shared/api/config';
 import type { ClientEvent, ServerEvent } from '@myronsi/messenger-api';
 import type { EntityId } from './entityId';
 import { attachmentModel, groupModel, messageModel } from './goModels';
+import type { components } from './generated/schema';
+
+type Schema = components['schemas'];
+interface ReactionData { message_id: EntityId; reaction?: Schema['Reaction'] }
+interface PollUpdatedData { message_id: EntityId; poll?: Schema['Poll']; sealed_poll?: Schema['SealedPoll'] }
 
 export const isGoApi = () => /\/api\/v2\/?$/.test(String(getApiBaseUrl()));
 
@@ -78,8 +83,8 @@ export const goServerEvent = (event: ServerEvent, chatId: EntityId): unknown => 
         : { type: 'delete', message_id: data.message_id };
     }
     case 'reaction_add': case 'reaction_remove': {
-      const reaction = event.data.reaction as { user_id: EntityId; emoji: string } | undefined;
-      return reaction ? { type: event.type, message_id: event.data.message_id as EntityId, user_id: reaction.user_id, reaction: reaction.emoji } : null;
+      const { message_id: messageId, reaction } = event.data as unknown as ReactionData;
+      return reaction ? { type: event.type, message_id: messageId, user_id: reaction.user_id, reaction: reaction.emoji } : null;
     }
     case 'read': return { type: 'is_read', message_id: event.data.message_id, user_id: event.data.user_id, read_at: event.data.read_at };
     case 'error': if (!event.client_temp_id) return null;
@@ -90,7 +95,10 @@ export const goServerEvent = (event: ServerEvent, chatId: EntityId): unknown => 
     case 'chat_deleted': return { type: 'chat_deleted', chat_id: event.chat_id };
     case 'history_cleared': return { type: 'history_cleared', before_message_id: event.data.before_message_id };
     case 'attachment_updated': return { type: 'attachment_updated', attachment: attachmentModel(event.data.attachment) };
-    case 'poll_updated': return { type: 'poll_updated', message_id: event.data.message_id, poll: event.data.poll };
+    case 'poll_updated': {
+      const { message_id: messageId, poll, sealed_poll: sealed } = event.data as PollUpdatedData;
+      return { type: 'poll_updated', message_id: messageId, poll, sealed_poll: sealed };
+    }
     case 'post_stats': return { type: 'post_stats', items: event.data.items };
     case 'poll_counts': return pollCountsEvent(event.data);
     default: return null;

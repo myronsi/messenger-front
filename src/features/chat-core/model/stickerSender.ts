@@ -9,6 +9,7 @@ import { createOptimisticMessage } from './optimisticMessage';
 import { mergeIncomingMessage } from './messageUpdates';
 import { createdMessage } from './unsentMessages';
 import type { SetMessages } from './types';
+import type { EncryptPoll, SealedPollSend } from './encryptedSend';
 
 interface StickerSenderOptions {
   chatId: EntityId;
@@ -19,6 +20,7 @@ interface StickerSenderOptions {
   markMessageFailed: (messageId: EntityId, message?: string) => void;
   notSent: () => string;
   richNotSent?: (send: RichSend) => string;
+  encryptPoll?: EncryptPoll;
 }
 
 export const messageSticker = (sticker: Sticker): MessageSticker => ({
@@ -44,9 +46,10 @@ const privacyDetail = (error: unknown) => {
 };
 
 export const createStickerSender = ({
-  chatId, username, senderId, setMessages, takeReply, markMessageFailed, notSent, richNotSent,
+  chatId, username, senderId, setMessages, takeReply, markMessageFailed, notSent, richNotSent, encryptPoll,
 }: StickerSenderOptions) => {
-  const deliver = async (tempId: EntityId, body: ReturnType<typeof richSendBody> | { type: 'sticker'; sticker_id: string }, replyTo: EntityId | null | undefined,
+  type Body = ReturnType<typeof richSendBody> | SealedPollSend | { type: 'sticker'; sticker_id: string };
+  const deliver = async (tempId: EntityId, body: Body, replyTo: EntityId | null | undefined,
     failure: () => string) => {
     try {
       const created = contractData(await apiClient.POST('/chats/{chat_id}/messages', {
@@ -65,8 +68,12 @@ export const createStickerSender = ({
     await deliver(tempId, { type: 'sticker', sticker_id: String(sticker.id) }, replyTo, notSent);
   };
 
-  const postRich = (tempId: EntityId, send: RichSend, replyTo?: EntityId | null) =>
-    deliver(tempId, richSendBody(send), replyTo, () => richNotSent?.(send) ?? notSent());
+  const postRich = async (tempId: EntityId, send: RichSend, replyTo?: EntityId | null) => {
+    const failure = () => richNotSent?.(send) ?? notSent();
+    if (send.type !== 'poll' || !encryptPoll) return deliver(tempId, richSendBody(send), replyTo, failure);
+    const sealed = await encryptPoll(send.poll).catch(() => null);
+    return sealed ? deliver(tempId, sealed, replyTo, failure) : markMessageFailed(tempId, failure());
+  };
 
   const resend = (tempId: EntityId, message: Message) => {
     if (message.outgoing) return postRich(tempId, message.outgoing, message.reply_to);

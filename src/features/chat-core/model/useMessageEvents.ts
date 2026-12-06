@@ -4,7 +4,7 @@ import { compareIds, isPersistedId } from '@/shared/api/entityId';
 import { isGoApi } from '@/shared/api/goSocket';
 import { useCallback } from 'react';
 import type { MutableRefObject } from 'react';
-import { SERVER_KEPT_ERRORS, useLocalMessageDeletion, removeMessageAnimated, applyModerationRemoval, applyPollUpdate, applyPollCounts, usePollUpdates } from '@/entities/message';
+import { SERVER_KEPT_ERRORS, useLocalMessageDeletion, removeMessageAnimated, applyModerationRemoval, applyPollUpdate, applyPollCounts, applySealedPollUpdate, usePollUpdates } from '@/entities/message';
 import {
   addReaction, addReadReceipts, applyAttachmentUpdate, applyMessageEdit, applyPostStats, buildMessageFromSocketEvent, mergeIncomingMessage, removeReaction,
 } from './messageUpdates';
@@ -90,9 +90,12 @@ export const useMessageEvents = ({
       case 'attachment_updated':
         setMessages((previous) => applyAttachmentUpdate(previous, event.attachment));
         return;
-      case 'poll_updated':
-        setMessages((previous) => applyPollUpdate(previous, event.message_id, event.poll));
+      case 'poll_updated': {
+        const { message_id: messageId, poll, sealed_poll: sealed } = event;
+        if (poll) setMessages((previous) => applyPollUpdate(previous, messageId, poll));
+        if (sealed) setMessages((previous) => applySealedPollUpdate(previous, messageId, sealed));
         return;
+      }
       case 'poll_counts':
         setMessages((previous) => applyPollCounts(previous, event.message_id, event));
         return;

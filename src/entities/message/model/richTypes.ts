@@ -2,6 +2,7 @@ import type { EntityId } from '@/shared/api/entityId';
 import type { components } from '@/shared/api/generated/schema';
 
 export type MessagePoll = components['schemas']['Poll'];
+export type SealedPoll = components['schemas']['SealedPoll'];
 export type PollCreate = components['schemas']['PollCreate'];
 export type LocationCreate = components['schemas']['LocationCreate'];
 
@@ -33,6 +34,7 @@ export type RichSend =
 
 export interface RichFields {
   poll?: MessagePoll;
+  sealed_poll?: SealedPoll;
   contact?: MessageContact;
   location?: MessageLocation;
   outgoing?: RichSend;

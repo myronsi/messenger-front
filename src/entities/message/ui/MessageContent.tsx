@@ -26,6 +26,7 @@ import { useLowDataMode } from '@/shared/lib/lowDataMode';
 import { drawActionFor } from '../model/drawAction';
 import { StickerMessage } from './StickerMessage';
 import { PollMessage } from './PollMessage';
+import { SealedPollMessage } from './SealedPollMessage';
 import { ContactMessage } from './ContactMessage';
 import { LocationMessage } from './LocationMessage';
 import { EncryptedMessageText } from './EncryptedMessageText';
@@ -58,6 +59,9 @@ const MessageContent: React.FC<MessageContentProps> = ({
   const imageDrawing = useImageDrawing();
   const lowData = useLowDataMode();
   if (message.sticker && !message.is_deleted && !mediaBroken) return <StickerMessage sticker={message.sticker} onBroken={onMediaBroken} />;
+  if (!message.is_deleted && message.sealed_poll && message.encrypted) {
+    return <SealedPollMessage message={message} sealed={message.sealed_poll} isMine={isOwnMessage(message)} />;
+  }
   if (!message.is_deleted && message.poll) return <PollMessage message={message} poll={message.poll} isMine={isOwnMessage(message)} />;
   if (!message.is_deleted && message.contact) return <ContactMessage contact={message.contact} isMine={isOwnMessage(message)} />;
   if (!message.is_deleted && message.location) return <LocationMessage location={message.location} isMine={isOwnMessage(message)} />;

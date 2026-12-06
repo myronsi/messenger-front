@@ -1,4 +1,5 @@
 import type { components } from '@/shared/api/generated/schema';
+import { POLL_MSGTYPE } from '@/shared/e2eePolls';
 import type { CryptoRuntime } from './cryptoRuntime';
 import type { CryptoEngine } from './engine';
 import type { KeyApi } from './keyApi';
@@ -17,7 +18,7 @@ export interface EncryptedText {
   content?: Record<string, unknown>;
 }
 
-const MEDIA_TYPES = new Set(['m.file', 'm.image', 'm.video', 'm.audio', 'io.messenger.album']);
+const MEDIA_TYPES = new Set(['m.file', 'm.image', 'm.video', 'm.audio', 'io.messenger.album', POLL_MSGTYPE]);
 
 export interface EnvelopeToRead {
   chatId: string;

@@ -101,3 +101,23 @@ describe('encrypted sends', () => {
     expect(failed).toHaveBeenCalledWith('m1');
   });
 });
+
+describe('encrypted polls', () => {
+  it('seals the poll into the envelope and sends only the cleartext the server needs', async () => {
+    encryptText.mockReset();
+    encryptText.mockResolvedValue({ envelope, frankingCommitment: 'commitment' });
+    const encrypt = createPayloadEncryption({ chatId: 'chat-1', members: [{ id: 'ben-id' }] });
+
+    const sent = await encrypt.poll!({ question: 'Lunch?', options: ['Pizza', 'Soup'], multiple_answers: false, anonymous: true, close_at: '2026-12-07T10:00:00Z' });
+
+    type Sealed = { chatId: string; memberIds: string[]; body: string; content: Record<string, unknown> };
+    const [{ chatId, memberIds, body, content }] = encryptText.mock.calls[0] as [Sealed];
+    expect({ chatId, memberIds, body }).toEqual({ chatId: 'chat-1', memberIds: ['ben-id'], body: '📊 Lunch?' });
+    expect(content).toMatchObject({ msgtype: 'io.messenger.poll', question: 'Lunch?', options: ['Pizza', 'Soup'], anonymous: true, quiz: false });
+    expect(content.poll_key).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(sent).toEqual({
+      type: 'poll', encrypted: envelope, franking_commitment: 'commitment', sealed_poll: { anonymous: true, quiz: false, close_at: '2026-12-07T10:00:00Z' },
+    });
+    expect(JSON.stringify(sent)).not.toContain('Lunch');
+  });
+});
