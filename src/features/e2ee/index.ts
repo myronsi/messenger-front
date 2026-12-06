@@ -4,3 +4,4 @@ export { HistoryProtectionSettings } from './ui/HistoryProtectionSettings';
 export { ContactVerification } from './ui/ContactVerification';
 export { clearSetupMarker } from './model/setupMarker';
 export { useChatEncryption } from './model/useChatEncryption';
+export { findHistoryUnlock, removeHistoryUnlock, type PasskeyUnlock } from './model/historyUnlocks';

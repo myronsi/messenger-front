@@ -36,12 +36,19 @@ const deriveKeys = async (key: Uint8Array<ArrayBuffer>, name: string) => {
   const bits = new Uint8Array(await crypto.subtle.deriveBits(
     { name: 'HKDF', hash: 'SHA-256', salt: ZERO_SALT, info: encoder.encode(name) }, base, 512,
   ));
-  const [aes, hmac] = await Promise.all([
-    crypto.subtle.importKey('raw', bits.slice(0, 32), { name: 'AES-CTR' }, false, ['encrypt', 'decrypt']),
-    crypto.subtle.importKey('raw', bits.slice(32), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']),
-  ]);
-  bits.fill(0);
-  return { aes, hmac };
+  const aesBytes = bits.slice(0, 32);
+  const hmacBytes = bits.slice(32);
+  try {
+    const [aes, hmac] = await Promise.all([
+      crypto.subtle.importKey('raw', aesBytes, { name: 'AES-CTR' }, false, ['encrypt', 'decrypt']),
+      crypto.subtle.importKey('raw', hmacBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']),
+    ]);
+    return { aes, hmac };
+  } finally {
+    bits.fill(0);
+    aesBytes.fill(0);
+    hmacBytes.fill(0);
+  }
 };
 
 const randomIv = () => {
