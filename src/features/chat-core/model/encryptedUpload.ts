@@ -2,6 +2,7 @@ import { apiUrl } from '@/shared/api/config';
 import type { components } from '@/shared/api/generated/schema';
 import { authFetch } from '@/shared/auth/session';
 import { albumContent, type EncryptedMediaContent } from '@/shared/e2eeMedia/content';
+import { setItemSealer } from '@/shared/e2eeMedia/itemSealer';
 import { encryptText } from '@/shared/lib/encryptedText';
 import { drawnFileName, flattenDrawing } from '@/shared/ui/drawing/flattenDrawing';
 import type { Drawing } from '@/shared/ui/drawing/model';
@@ -60,6 +61,11 @@ const prepareItem = async (file: File, voice: boolean, drawing?: Drawing) => (
 export const encryptItem = async (file: File, voice: boolean, options: ItemOptions): Promise<UploadedItem> => (
   uploadItem(file, await prepareItem(file, voice, options.drawing), options)
 );
+
+export const registerItemSealer = () => {
+  setItemSealer(encryptItem);
+  return () => setItemSealer(null);
+};
 
 const groupsOf = (items: UploadedItem[]) => {
   if (items.length === 1) return [items];

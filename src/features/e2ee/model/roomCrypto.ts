@@ -47,6 +47,14 @@ const errorCode = (error: unknown) => {
 
 const userIds = (ids: string[]) => ids.map((id) => new UserId(id));
 
+const rotations = new Map<string, number>();
+const chatOfRoom = (roomId: string) => roomId.slice(1, roomId.indexOf(':'));
+
+export const setChatRotation = (chatId: string, messages: number | null) => {
+  if (messages && messages > 0) rotations.set(chatId, Math.ceil(messages));
+  else rotations.delete(chatId);
+};
+
 const IDENTITY_CHANGE = 'users that were verified have changed their identity';
 
 const IDENTITY_CHANGED = 'A verified member changed their identity.';
@@ -79,7 +87,10 @@ export const createRoomCrypto = (machine: OlmMachine): RoomCrypto => ({
     return request ? toKeyRequest(request) : null;
   },
   async shareRoomKey(roomId, ids) {
-    const requests = await machine.shareRoomKey(new RoomId(roomId), userIds(ids), encryptionSettings()).catch((error: unknown) => {
+    const settings = encryptionSettings();
+    const rotation = rotations.get(chatOfRoom(roomId));
+    if (rotation) settings.rotationPeriodMessages = BigInt(rotation);
+    const requests = await machine.shareRoomKey(new RoomId(roomId), userIds(ids), settings).catch((error: unknown) => {
       throw isIdentityChange(error) ? new IdentityChanged() : error;
     });
     return requests.map((request) => toKeyRequest(request as OutgoingKeyRequest)).filter((request): request is KeyRequest => request !== null);

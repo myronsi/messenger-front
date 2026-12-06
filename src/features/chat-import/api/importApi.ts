@@ -9,6 +9,7 @@ const one = (importId: EntityId) => ({ import_id: String(importId) });
 const sender = (importId: EntityId, key: string) => ({ import_id: String(importId), sender_key: key });
 
 export const importCalls = {
+  readChat: (chatId: EntityId) => contractQuery(() => apiClient.GET('/chats/{chat_id}', { params: { path: chat(chatId) } })),
   createGroup: (name: string) => contractQuery(() => apiClient.POST('/groups', { body: { name, member_ids: [] } })),
   start: (chatId: EntityId, body: StartImportRequest) => contractQuery(() => apiClient.POST('/chats/{chat_id}/imports', {
     params: { path: chat(chatId) }, body,

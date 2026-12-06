@@ -6,7 +6,8 @@ import { fileKeyOf } from '../model/resumeStore';
 import { ImportChatDialog } from './ImportChatDialog';
 import { chatFile, importChat, importMe, pickFile, runningImport } from './importDialogTestKit';
 
-const calls = vi.hoisted(() => ({ createGroup: vi.fn(), start: vi.fn(), get: vi.fn(), addMessages: vi.fn(), finish: vi.fn(), remove: vi.fn() }));
+const calls = vi.hoisted(() => ({
+  readChat: vi.fn(), createGroup: vi.fn(), start: vi.fn(), get: vi.fn(), addMessages: vi.fn(), finish: vi.fn(), remove: vi.fn() }));
 
 vi.mock('../api/importApi', () => ({ importCalls: calls }));
 vi.mock('@/shared/contexts/LanguageContext', () => ({ useLanguage: () => ({ translations: en, language: 'en' }) }));
@@ -29,6 +30,7 @@ const resume = (fileKey: string, total = 3) => localStorage.setItem('chat-import
 beforeEach(() => {
   localStorage.clear();
   Object.values(calls).forEach((call) => call.mockReset());
+  calls.readChat.mockResolvedValue({ data: { type: 'direct', encrypted_since: null } });
   calls.start.mockResolvedValue({ data: running });
   calls.addMessages.mockImplementation(async (_id: string, body: AddImportMessagesRequest) => (
     { data: { next_index: body.from_index + body.messages.length } }

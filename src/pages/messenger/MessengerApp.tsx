@@ -27,6 +27,7 @@ import { qrLoginRequestId } from '@/shared/lib/qrLoginPath';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { CallProvider, CallStage } from '@/features/calls';
 import { E2eeRuntime } from '@/features/e2ee';
+import { registerItemSealer } from '@/features/chat-core';
 import { Button } from '@/shared/ui/button';
 import { DelayedSpinner } from '@/shared/ui/DelayedSpinner';
 import { ChunkErrorBoundary } from '@/shared/ui/ChunkErrorBoundary';
@@ -90,6 +91,7 @@ const MessengerApp = ({ username, onLogout }: MessengerAppProps) => {
   const keyboardOpen = useKeyboardOpen(isMobile);
   const [settingsNavTarget, setSettingsNavTarget] = useState<HTMLDivElement | null>(null);
   useEffect(() => startAudioSession(), []);
+  useEffect(() => registerItemSealer(), []);
   const mainTab = useMainTab({ routeTab: isProfileOpen ? 'settings' : isMeOpen ? 'profile' : null, showRouteTab });
   const tabPanes = <MainTabPanes tab={mainTab.active} username={username} onShowChats={() => mainTab.select('chats')} onOpenGroup={openGroupFromProfile}
     isEditingProfile={mainTab.isEditingProfile} setEditingProfile={mainTab.setEditingProfile} />;
