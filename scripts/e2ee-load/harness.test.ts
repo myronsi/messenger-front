@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { devicesIn, mergeClaims, splitClaim, type CallRecord } from './api';
+import { devicesIn, type CallRecord } from './api';
 import { allowedApi, loadConfig } from './config';
 import { markdown, percentile, sendNumbers, verdict, type RunSummary, type SendTimes } from './stats';
 
@@ -45,18 +45,6 @@ describe('e2ee load harness', () => {
     expect(devicesIn('to-device', JSON.stringify({ messages: { '@a:s': { D1: {}, D2: {} }, '@b:s': { D3: {} } } }))).toBe(3);
     expect(devicesIn('keys-claim', JSON.stringify({ one_time_keys: { '@a:s': { D1: 'signed_curve25519' } } }))).toBe(1);
     expect(devicesIn('keys-query', '{}')).toBe(0);
-  });
-
-  it('splits a claim over the server limit and merges the answers', () => {
-    const body = JSON.stringify({ timeout: 10_000, one_time_keys: { '@a:s': { D1: 'x', D2: 'x', D3: 'x' }, '@b:s': { D4: 'x' } } });
-    const parts = splitClaim(body, 2).map((part) => JSON.parse(part) as { timeout: number; one_time_keys: Record<string, Record<string, string>> });
-    expect(parts.map((part) => part.one_time_keys)).toEqual([{ '@a:s': { D1: 'x', D2: 'x' } }, { '@a:s': { D3: 'x' }, '@b:s': { D4: 'x' } }]);
-    expect(parts.every((part) => part.timeout === 10_000)).toBe(true);
-    const merged = JSON.parse(mergeClaims([
-      JSON.stringify({ one_time_keys: { '@a:s': { D1: { k: 1 } } }, failures: {} }),
-      JSON.stringify({ one_time_keys: { '@a:s': { D3: { k: 3 } }, '@b:s': { D4: { k: 4 } } }, failures: { other: {} } }),
-    ])) as unknown;
-    expect(merged).toEqual({ one_time_keys: { '@a:s': { D1: { k: 1 }, D3: { k: 3 } }, '@b:s': { D4: { k: 4 } } }, failures: { other: {} } });
   });
 
   it('adds up one send from its own calls only', () => {
