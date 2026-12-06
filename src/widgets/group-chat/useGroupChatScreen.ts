@@ -11,6 +11,7 @@ import { useChatTransport, useLatest, useMessageHistory, useMessageSender, useSe
 import { useImportedHistorySync } from '@/features/chat-import';
 import type { GroupDetails } from './GroupProfileTypes';
 import { useGroupChatSocket } from './useGroupChatSocket';
+import { useGroupEncryption } from './useGroupEncryption';
 import { useGroupManagement } from './useGroupManagement';
 import { useGroupDetails } from './useGroupDetails';
 import { useGroupMessageHelpers } from './useGroupMessageHelpers';
@@ -65,9 +66,11 @@ export const useGroupChatScreen = ({
     chatId, username, groupName, token, dispatch, groupDetails, groupForm, setGroupDetails, setGroupForm,
   });
 
+  const encryption = useGroupEncryption(chatId, groupDetails, messages);
   const sender = useMessageSender({
     chatId, username, currentUserId, currentUserIdRef, translations: rawTranslations, translationsRef, transport,
     setMessages, getMessageInput, setMessageInput, editingMessage, setEditingMessage, replyTo, setReplyTo,
+    encryptPayload: encryption.encryptPayload,
   });
 
   useUnsentMessageStorage({
@@ -138,6 +141,7 @@ export const useGroupChatScreen = ({
     updateOptimisticUploadProgress: sender.updateOptimisticUploadProgress,
     markOptimisticUploadFailed: sender.markOptimisticUploadFailed,
     settleOptimisticUpload: sender.settleOptimisticUpload,
+    encrypted: encryption.encrypted, encryptedUpload: encryption.encryptPayload?.upload, changedMembers: encryption.changedMembers,
     modal, setModal, forwardMessage, setForwardMessage,
     readStatusMessage, setReadStatusMessage, reactionDetails, setReactionDetails, unreadParticipants,
     groupForm, setGroupForm, participantInput, setParticipantInput, isSavingGroup, groupAvatarInputRef,

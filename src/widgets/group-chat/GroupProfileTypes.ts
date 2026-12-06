@@ -63,6 +63,8 @@ export interface GroupDetails {
   sensitive_by_staff?: boolean;
   suspended?: boolean;
   public_name_locked?: boolean;
+  encrypted_since?: string | null;
+  encrypted_until?: string | null;
 }
 
 export type GroupProfileConfirmState = {

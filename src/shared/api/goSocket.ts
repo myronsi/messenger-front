@@ -77,7 +77,10 @@ export const goServerEvent = (event: ServerEvent, chatId: EntityId): unknown => 
         ? { type: 'delete', message_id: data.message_id, removed_by_moderation: true, moderation_reason: data.moderation_reason ?? null }
         : { type: 'delete', message_id: data.message_id };
     }
-    case 'reaction_add': case 'reaction_remove': return { type: event.type, message_id: event.data.message_id, user_id: event.data.reaction.user_id, reaction: event.data.reaction.emoji };
+    case 'reaction_add': case 'reaction_remove': {
+      const reaction = event.data.reaction as { user_id: EntityId; emoji: string } | undefined;
+      return reaction ? { type: event.type, message_id: event.data.message_id as EntityId, user_id: reaction.user_id, reaction: reaction.emoji } : null;
+    }
     case 'read': return { type: 'is_read', message_id: event.data.message_id, user_id: event.data.user_id, read_at: event.data.read_at };
     case 'error': if (!event.client_temp_id) return null;
       return event.client_temp_id.startsWith('op:')

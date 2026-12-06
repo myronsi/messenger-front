@@ -7,6 +7,7 @@ import { encryptMedia } from '@/shared/e2eeMedia/mediaCrypto';
 import { encryptText } from '@/shared/lib/encryptedText';
 import { prepareAv } from './encryptedAv';
 import { fileItem, type EncryptedItem, type UploadedParts } from './encryptedItem';
+import { whileSecuring } from './securingStatus';
 
 export interface UploadRequest {
   url: string;
@@ -39,7 +40,9 @@ const uploadParts = async (item: EncryptedItem, signal?: AbortSignal) => {
 
 const fileOf = (formData: FormData) => formData.getAll('file').find((entry): entry is File => typeof entry !== 'string');
 
-export const createEncryptedUpload = (chatId: string, memberIds: string[]): EncryptedUpload => async ({ url, formData, signal, onProgress }) => {
+type MemberIds = string[] | (() => Promise<string[]>);
+
+export const createEncryptedUpload = (chatId: string, members: MemberIds): EncryptedUpload => async ({ url, formData, signal, onProgress }) => {
   const file = fileOf(formData);
   if (!file) throw new Error('no file to send');
   const voice = url.endsWith('/messages/vm');
@@ -56,7 +59,10 @@ export const createEncryptedUpload = (chatId: string, memberIds: string[]): Encr
   const source = { file: { url: attachment.id, ...info }, name: file.name || 'file', mimetype: file.type || 'application/octet-stream', size: file.size };
   const caption = voice ? '' : String(formData.get('caption') ?? '').trim();
   const content = item.content(source, caption, parts.parts);
-  const { envelope: encrypted, frankingCommitment } = await encryptText({ chatId, memberIds, body: content.body, content: { ...content } });
+  const memberIds = typeof members === 'function' ? await members() : members;
+  const { envelope: encrypted, frankingCommitment } = await whileSecuring(
+    chatId, memberIds.length, () => encryptText({ chatId, memberIds, body: content.body, content: { ...content } }),
+  );
   if (encrypted.ciphertext.length > MAX_ENVELOPE) throw new ContentTooLarge();
   if (signal?.aborted) throw cancelled();
   const message: components['schemas']['SendMessageRequest'] = {
