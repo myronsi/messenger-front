@@ -30,6 +30,8 @@ vi.mock('@/pages/auth', () => ({
 vi.mock('@/pages/messenger', () => ({
   MessengerApp: ({ username }: { username: string }) => <p>Chats for {username}</p>,
 }));
+vi.mock('@/widgets/chat-room', () => ({}));
+vi.mock('@/widgets/group-chat', () => ({}));
 
 const setup = (path = '/') => render(<LanguageProvider><MemoryRouter initialEntries={[path]}><SessionEntry /></MemoryRouter></LanguageProvider>);
 
