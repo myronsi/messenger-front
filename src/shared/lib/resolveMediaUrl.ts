@@ -3,7 +3,7 @@ import { DEFAULT_AVATAR } from '@/shared/base/ui';
 import { trimTrailingSlashes } from '@/shared/lib/trimTrailingSlashes';
 
 const BASE_URL = trimTrailingSlashes(String(getApiBaseUrl() ?? ''));
-const ABSOLUTE_URL = /^(?:https?:|blob:|data:)/i;
+const ABSOLUTE_URL = /^(?:https?:|blob:|data:|e2ee-media:)/i;
 
 // Resolves a media path returned by the API (relative, e.g. "/static/avatars/a.jpg")
 // to a full URL. Absolute URLs are returned unchanged so the base is never prefixed twice.

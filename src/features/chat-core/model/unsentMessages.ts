@@ -7,6 +7,7 @@ import type { components } from '@/shared/api/generated/schema';
 import { normalizeHistoryMessage, type Message } from '@/entities/message';
 import { forgetUpload } from '@/shared/lib/uploadCancellation';
 import { abandonUnsentMessages } from './messageUpdates';
+import { ContentTooLarge } from './encryptedUpload';
 import type { OutgoingPayload, SetMessages } from './types';
 
 export interface UploadSource {
@@ -62,6 +63,10 @@ export const voiceVideoRefusal = (error: unknown, translations: Translations) =>
   const errors = (error as { body?: { errors?: { field?: string }[] } } | null)?.body?.errors;
   return Array.isArray(errors) && errors.some((item) => item?.field === 'voice_video_messages') ? translations.voiceVideoBlocked : undefined;
 };
+
+export const uploadRefusal = (error: unknown, translations: Translations) => (
+  error instanceof ContentTooLarge ? translations.encryptedTooLong : voiceVideoRefusal(error, translations)
+);
 
 export const deliveryErrorText = (message: string | undefined, translations: Translations) => {
   if (message && message === translations.voiceVideoBlocked) return message;

@@ -63,10 +63,14 @@ const MessageContent: React.FC<MessageContentProps> = ({
   if (!message.is_deleted && message.poll) return <PollMessage message={message} poll={message.poll} isMine={isOwnMessage(message)} />;
   if (!message.is_deleted && message.contact) return <ContactMessage contact={message.contact} isMine={isOwnMessage(message)} />;
   if (!message.is_deleted && message.location) return <LocationMessage location={message.location} isMine={isOwnMessage(message)} />;
+  const viewerInfo = {
+    sender: isOwnMessage(message) ? translations.replyFromYou : message.sender,
+    avatarName: message.sender, avatarUrl: message.avatar_url, sentAt: message.timestamp,
+  };
   if (message.encrypted && !message.is_deleted) {
     return (
       <EncryptedMessageText message={message} trailing={trailing} isMobile={isMobile} getFileTypeConfig={getFileTypeConfig}
-        isMine={isOwnMessage(message)} onPlayAudio={onPlayAudio} />
+        isMine={isOwnMessage(message)} onPlayAudio={onPlayAudio} viewerInfo={viewerInfo} />
     );
   }
   if (message.type !== 'file' || typeof message.content === 'string') {
@@ -105,10 +109,6 @@ const MessageContent: React.FC<MessageContentProps> = ({
       )}
     </>
   );
-  const viewerInfo = {
-    sender: isOwnMessage(message) ? translations.replyFromYou : message.sender,
-    avatarName: message.sender, avatarUrl: message.avatar_url, sentAt: message.timestamp,
-  };
   const uploadProgress = message.upload_status === 'uploading' ? message.upload_progress ?? 0 : undefined;
   if (message.content.album?.length) {
     return withCaption(
