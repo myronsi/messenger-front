@@ -7,7 +7,9 @@ import type { MediaContent } from '@/shared/e2eeMedia/content';
 import { saveDecryptedFile } from '@/shared/e2eeMedia/decryptedMedia';
 import { DamagedFile } from '@/shared/e2eeMedia/encryptedFile';
 import { resolveMediaUrl } from '@/shared/lib/resolveMediaUrl';
+import { useImageDrawing } from '@/shared/ui/drawing';
 import type { ViewerImageInfo } from '@/shared/ui/image-viewer';
+import { drawActionFor } from '../model/drawAction';
 import { encryptedVisual, shownItems, visualAttachment, type EncryptedAttachment } from '../model/encryptedMedia';
 import type { Message } from '../model/types';
 import AlbumMessage from './AlbumMessage';
@@ -36,6 +38,7 @@ export const EncryptedFiles: React.FC<EncryptedFilesProps> = ({
   message, content, isMobile, getFileTypeConfig, trailing, isMine = false, onPlayAudio, viewerInfo,
 }) => {
   const { translations } = useLanguage();
+  const drawingContext = useImageDrawing();
   const read = useMemo(() => {
     const found = shownItems(message, content);
     if (!found) return null;
@@ -65,7 +68,7 @@ export const EncryptedFiles: React.FC<EncryptedFilesProps> = ({
           <div key={item.file.url} data-testid="encrypted-image">
             <ImageMessage messageId={message.id} fileUrl={image.source} thumbnailUrl={image.thumbnail} displayUrl={image.display}
               placeholder={image.placeholder} width={image.width} height={image.height} fileName={image.name} isMine={isMine} viewerInfo={info}
-              drawing={image.drawing} />
+              drawing={image.drawing} onDraw={drawActionFor(drawingContext, message.id, visualAttachment(image), image.source)} />
           </div>
         );
       case 'm.audio':

@@ -55,6 +55,7 @@ const IMAGE_TYPE = /^image\/(jpeg|png|webp|gif|avif|bmp)$/;
 const OCTET = 'application/octet-stream';
 
 export interface EncryptedVisual {
+  attachmentId: string;
   source: string;
   thumbnail?: string;
   display?: string;
@@ -74,6 +75,7 @@ const partSource = (urlOf: (id: string) => string, file: EncryptedFile | undefin
 );
 
 export const encryptedVisual = (item: MediaContent, urlOf: (id: string) => string): EncryptedVisual => ({
+  attachmentId: item.file.url,
   source: decryptedSource(urlOf(item.file.url), item.file, safeType(item.info.mimetype)),
   thumbnail: partSource(urlOf, item.info.thumbnail_file, item.info.thumbnail_info),
   display: partSource(urlOf, item.info['io.messenger.display_file'], item.info['io.messenger.display_info']),
@@ -87,7 +89,7 @@ export const encryptedVisual = (item: MediaContent, urlOf: (id: string) => strin
 });
 
 export const visualAttachment = (visual: EncryptedVisual): MessageAttachment => ({
-  kind: 'image', file_url: visual.source, file_name: visual.name, file_type: visual.mimetype, file_size: visual.size,
+  kind: 'image', attachment_id: visual.attachmentId, file_url: visual.source, file_name: visual.name, file_type: visual.mimetype, file_size: visual.size,
   thumbnail_url: visual.thumbnail, display_url: visual.display, placeholder: visual.placeholder,
   image_width: visual.width, image_height: visual.height, drawing: visual.drawing,
 });

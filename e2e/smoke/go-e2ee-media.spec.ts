@@ -42,7 +42,7 @@ const hasEncryptedMedia = (version: string) => compareVersions(version, ENCRYPTE
 
 type StoredAttachment = {
   id: string; url: string; kind: string; filename: string; content_type: string; encrypted?: boolean;
-  width?: number | null; thumbnail_url: string | null; display_url: string | null; part?: 'thumbnail' | 'display' | null;
+  width?: number | null; thumbnail_url?: string | null; display_url?: string | null; part?: 'thumbnail' | 'display' | null;
 };
 type MediaItem = HistoryItem & { attachment?: StoredAttachment | null; attachments?: StoredAttachment[] };
 
@@ -125,9 +125,8 @@ test.describe('E2EE milestone 3 media on a backend with encrypted uploads', () =
       expect(files).toHaveLength(1);
       expect(files[0].content).toBeNull();
       expect(files[0].encrypted?.ciphertext).toBeTruthy();
-      expect(files[0].attachment).toMatchObject({
-        encrypted: true, filename: '', content_type: 'application/octet-stream', thumbnail_url: null, display_url: null,
-      });
+      expect(files[0].attachment).toMatchObject({ encrypted: true, filename: '', content_type: 'application/octet-stream' });
+      expect([files[0].attachment!.thumbnail_url ?? null, files[0].attachment!.display_url ?? null], 'no server preview').toEqual([null, null]);
       const stored = await storedBytes(ben.page, files[0].attachment!.url);
       expect(stored.type).toContain('application/octet-stream');
       expect(stored.body.length).toBeGreaterThan(0);
@@ -184,7 +183,8 @@ test.describe('E2EE milestone 3 media on a backend with encrypted uploads', () =
       expect(album, 'album with three files').toBeDefined();
       expect(album!.attachments!.filter((attachment) => attachment.part === 'thumbnail'), 'one thumbnail part per album photo').toHaveLength(3);
       for (const attachment of [photo!.attachment!, ...album!.attachments!]) {
-        expect(attachment).toMatchObject({ encrypted: true, kind: 'image', filename: '', content_type: 'application/octet-stream', thumbnail_url: null, display_url: null });
+        expect(attachment).toMatchObject({ encrypted: true, kind: 'image', filename: '', content_type: 'application/octet-stream' });
+        expect([attachment.thumbnail_url ?? null, attachment.display_url ?? null], 'no server preview').toEqual([null, null]);
         expect(attachment.width ?? null).toBeNull();
       }
       for (const attachment of [photo!.attachment!, filesOf(album!)[0]]) {
