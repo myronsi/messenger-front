@@ -4,6 +4,7 @@ import { getTokenSession, getTokenSubject } from '@/shared/auth/tokenClaims';
 import type { KeyCall } from '@/features/e2ee/model/keyRequests';
 import { createToDeviceGzip } from '@/features/e2ee/model/toDeviceGzip';
 import type { E2eeSync } from '@/features/e2ee/model/syncTypes';
+import { createTransport, type HttpVersion } from './transport';
 
 type Schemas = components['schemas'];
 
@@ -68,7 +69,8 @@ export interface SignedIn {
   sessionId: string;
 }
 
-export const createClient = (base: string, label: string, records: CallRecord[], gzipOn = false) => {
+export const createClient = (base: string, label: string, records: CallRecord[], http: HttpVersion = '2', gzipOn = false) => {
+  const transport = createTransport(http);
   let token = '';
   const gzip = createToDeviceGzip(() => gzipOn);
   let phase = 'setup';
@@ -78,17 +80,13 @@ export const createClient = (base: string, label: string, records: CallRecord[],
     for (let retries = 0; ; retries += 1) {
       const at = Date.now();
       const started = performance.now();
-      const response = await fetch(base + path, {
-        method,
-        body,
-        headers: {
-          'X-Client-Version': 'e2ee-load',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-          ...headers,
-        },
-      });
-      const text = await response.text();
+      const response = await transport.send(base + path, method, {
+        'X-Client-Version': 'e2ee-load',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...headers,
+      }, body);
+      const { text } = response;
       records.push({
         sender: label, phase, kind, status: response.status, at, ms: performance.now() - started,
         bytesUp: typeof body === 'string' ? byteLength(body) : body?.length ?? 0, bytesDown: byteLength(text),
@@ -132,9 +130,9 @@ export const createClient = (base: string, label: string, records: CallRecord[],
       return { userId, sessionId };
     },
     async logout() {
-      if (!token) return;
-      await call('logout', 'POST', '/auth/logout').catch(() => undefined);
+      if (token) await call('logout', 'POST', '/auth/logout').catch(() => undefined);
       token = '';
+      transport.close();
     },
     async reauth(password: string) {
       await call('reauth', 'POST', '/e2ee/reauth', { password });

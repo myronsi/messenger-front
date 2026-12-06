@@ -12,7 +12,7 @@ export const sameOriginApi = (base = getApiBaseUrl(), origin = globalThis.locati
 
 export interface ToDeviceGzip {
   pack(body: string): Promise<Uint8Array | null>;
-  refusedBy(response: Response): boolean;
+  refusedBy(response: Pick<Response, 'status'>): boolean;
 }
 
 export const createToDeviceGzip = (sameOrigin: () => boolean = sameOriginApi): ToDeviceGzip => {

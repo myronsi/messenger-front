@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import type { HttpVersion } from './transport';
 
 export interface SeededSender {
   id: string;
@@ -15,6 +16,7 @@ export interface LoadConfig {
   decryptLimitMs: number;
   label: string;
   out: string;
+  http: HttpVersion;
   gzip: boolean;
 }
 
@@ -46,6 +48,10 @@ export const loadConfig = (env: Record<string, string | undefined> = process.env
   if (password.length < 16) throw new Error('LOADTEST_PASSWORD_FILE or LOADTEST_PASSWORD must hold the seed password (16 characters or more)');
   const seed = JSON.parse(read(required(env, 'E2EE_LOAD_SEED'))) as { encrypted_group_id?: string; senders?: SeededSender[] };
   if (!seed.encrypted_group_id || !seed.senders?.length) throw new Error('E2EE_LOAD_SEED is not an output file of loadtest/seed -e2ee-group');
+  const secure = api.startsWith('https:');
+  const http = env.E2EE_LOAD_HTTP?.trim() || (secure ? '2' : '1.1');
+  if (http !== '2' && http !== '1.1') throw new Error('E2EE_LOAD_HTTP must be 2 or 1.1');
+  if (http === '2' && !secure) throw new Error('E2EE_LOAD_HTTP=2 needs an https API');
   const count = Number(env.E2EE_LOAD_SENDERS ?? seed.senders.length);
   if (!Number.isInteger(count) || count < 2 || count > seed.senders.length) {
     throw new Error(`E2EE_LOAD_SENDERS must be between 2 and ${seed.senders.length}`);
@@ -60,6 +66,7 @@ export const loadConfig = (env: Record<string, string | undefined> = process.env
     decryptLimitMs: positive(env, 'E2EE_LOAD_DECRYPT_LIMIT_MS', 30_000),
     label: env.E2EE_LOAD_LABEL?.trim() || 'run',
     out: env.E2EE_LOAD_OUT?.trim() || 'scripts/e2ee-load/out',
+    http,
     gzip: env.E2EE_LOAD_GZIP === '1',
   };
 };

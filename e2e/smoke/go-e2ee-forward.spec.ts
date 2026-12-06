@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  attachAndSend, bubble, callApi, deleteAccounts, drawPngs, encryptionLine, expectAttachShown, notDecrypted, signedUp,
+  attachAndSend, bubble, callApi, deleteAccounts, drawPngs, expectAttachShown, newEncryptedChat, notDecrypted, signedUp,
   switchedChat, turnOnHistoryProtection, type HistoryItem, type Person,
 } from './e2ee';
-import { acceptChatRequestIfPresent, openChatFromList, openPreviewChat, sendMessage } from './helpers';
+import { openChatFromList } from './helpers';
 
 type StoredAttachment = { id: string; part?: 'thumbnail' | 'display' | null };
 type ForwardedItem = HistoryItem & {
@@ -15,13 +15,7 @@ const decodedImages = (page: Page, text: string) => bubble(page, text).locator('
 
 const encryptedChatWith = async (owner: Person, other: Person, opener: string) => {
   await turnOnHistoryProtection(other.page, other.user);
-  await openPreviewChat(owner.page, other.user.username);
-  await sendMessage(owner.page, opener);
-  await expect(encryptionLine(owner.page)).toBeVisible({ timeout: 30_000 });
-  if (!await acceptChatRequestIfPresent(other.page, owner.user.username)) await openChatFromList(other.page, owner.user.username);
-  await expect(encryptionLine(other.page)).toBeVisible({ timeout: 30_000 });
-  const chats = await callApi<{ items: { id: string; encrypted_since?: string | null }[] }>(other.page, '/chats');
-  return chats.items.find((item) => item.encrypted_since)!.id;
+  return newEncryptedChat(owner, other, opener);
 };
 
 const mainFile = (item: ForwardedItem) => item.attachment?.id ?? item.attachments?.find((attachment) => !attachment.part)?.id;
