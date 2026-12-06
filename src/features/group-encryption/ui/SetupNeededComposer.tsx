@@ -14,13 +14,3 @@ export const SetupNeededComposer = () => {
     </div>
   );
 };
-
-export const HistoryPendingNotice = () => {
-  const t = useLanguage().translations.groupEncryption;
-  return (
-    <p role="status" data-testid="group-history-pending"
-      className="pointer-events-auto mx-auto mb-1 w-fit rounded-full bg-card/90 px-3 py-1 text-xs text-muted-foreground shadow-sm">
-      {t.historyPending}
-    </p>
-  );
-};

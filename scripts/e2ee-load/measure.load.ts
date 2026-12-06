@@ -51,7 +51,7 @@ const ready = (runtime: CryptoRuntime, label: string) => new Promise<void>((reso
 });
 
 const signIn = async (config: LoadConfig, username: string, records: CallRecord[]): Promise<Sender> => {
-  const client = createClient(config.api, username, records);
+  const client = createClient(config.api, username, records, config.http, config.gzip);
   const { userId, sessionId } = await client.login(username, config.password);
   const runtime = createCryptoRuntime({ api: client, storeKeys, lock: async (_name, task) => task(), openEngine });
   runtime.start(sessionId);
@@ -153,7 +153,7 @@ it('measures one share after a member leaves an encrypted group', async () => {
     }
 
     const summary: RunSummary = {
-      label: config.label, host: new URL(config.api).host, startedAt, members: before.length, removed, removeMs, setupMs, first, afterLeave,
+      label: config.label, host: new URL(config.api).host, http: config.http, startedAt, members: before.length, removed, removeMs, setupMs, first, afterLeave,
     };
     const report = markdown(summary);
     const stamp = startedAt.replace(/[:.]/g, '-');

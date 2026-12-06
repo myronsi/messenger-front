@@ -1,4 +1,5 @@
 import { base64Url, hkdf } from '@/shared/auth/deviceRecoveryKey';
+import { copyAndWipe, HISTORY_UNLOCK_PRF_SALT, type SignInPrf } from '@/shared/auth/historyUnlockPrf';
 import type { CryptoRuntime } from './cryptoRuntime';
 import type { KeyApi } from './keyApi';
 import {
@@ -13,7 +14,7 @@ export const PASSKEY_STORAGE_INFO = 'messenger/passkey/secret-storage/v1';
 
 const KEY_TYPE_PREFIX = 'm.secret_storage.key.';
 const PROTECTED_SECRETS = [SECRET_NAMES.master, SECRET_NAMES.selfSigning, SECRET_NAMES.userSigning, SECRET_NAMES.backup];
-const PRF_SALT_BYTES = 32;
+const SIGN_IN_SALT = encodeBase64(HISTORY_UNLOCK_PRF_SALT);
 const ASSERTION_TIMEOUT_MS = 60_000;
 
 type Bytes = Uint8Array<ArrayBuffer>;
@@ -59,10 +60,12 @@ const browserCredentials = (): PasskeyCredentials => navigator.credentials;
 
 export const derivePasskeyStorageKey = (prfOutput: Bytes) => hkdf(prfOutput, PASSKEY_STORAGE_INFO);
 
-export const passkeyKeyId = async (credentialId: string) => {
+export const passkeyKeyId = async (credentialId: string, signInSalt = true) => {
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', decodeBase64(credentialId)));
-  return `passkey_${[...digest.slice(0, 12)].map((byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+  return `${signInSalt ? 'passkey_signin_' : 'passkey_'}${[...digest.slice(0, 12)].map((byte) => byte.toString(16).padStart(2, '0')).join('')}`;
 };
+
+export const opensAtSignIn = (unlock: PasskeyUnlock) => unlock.description.passkey.prf_salt === SIGN_IN_SALT;
 
 const isPasskeyDescription = (value: unknown): value is PasskeyKeyDescription => {
   if (!value || typeof value !== 'object') return false;
@@ -91,15 +94,6 @@ export const listPasskeyUnlocks = async (api: Pick<KeyApi, 'getAccountData'>): P
     return isPasskeyDescription(description) ? { keyId, credentialId: description.passkey.credential_id, description } : null;
   }));
   return found.filter((unlock): unlock is PasskeyUnlock => unlock !== null);
-};
-
-const copyAndWipe = (source: BufferSource): Bytes => {
-  const view = source instanceof ArrayBuffer
-    ? new Uint8Array(source)
-    : new Uint8Array(source.buffer as ArrayBuffer, source.byteOffset, source.byteLength);
-  const copy = new Uint8Array(view);
-  view.fill(0);
-  return copy;
 };
 
 const assertWithPrf = async (credentials: PasskeyCredentials, credentialIds: string[], prf: AuthenticationExtensionsPRFInputs) => {
@@ -140,28 +134,50 @@ const localSecrets = async ({ runtime, api }: Pick<PasskeyDeps, 'runtime' | 'api
   ];
 };
 
+export const createPrfSalt = (): Bytes => new Uint8Array(HISTORY_UNLOCK_PRF_SALT);
+
+const writePasskeyKey = async (api: PasskeyDeps['api'], secrets: [string, string][], credentialId: string, storageKey: Bytes) => {
+  const keyId = await passkeyKeyId(credentialId);
+  for (const [name, secret] of secrets) {
+    const current = await api.getAccountData(name);
+    const encrypted = { ...encryptedOf(current), [keyId]: await encryptSecret(secret, storageKey, name) };
+    await api.putAccountData(name, { ...current, encrypted });
+  }
+  const description: PasskeyKeyDescription = {
+    ...await createKeyDescription(storageKey),
+    passkey: { credential_id: credentialId, prf_salt: SIGN_IN_SALT },
+  };
+  await api.putAccountData(`${KEY_TYPE_PREFIX}${keyId}`, { ...description });
+  return keyId;
+};
+
+const storeUnlock = async (api: PasskeyDeps['api'], secrets: [string, string][], credentialId: string, output: Bytes) => {
+  const storageKey = await storageKeyFrom(output);
+  let keyId: string;
+  try {
+    keyId = await writePasskeyKey(api, secrets, credentialId, storageKey);
+  } finally {
+    storageKey.fill(0);
+  }
+  const older = (await listPasskeyUnlocks(api)).filter((unlock) => unlock.credentialId === credentialId && unlock.keyId !== keyId);
+  for (const unlock of older) await removePasskeyUnlock(api, unlock.keyId);
+  return keyId;
+};
+
 export const enrollPasskeyUnlock = async (deps: PasskeyDeps, credentialIds: string[]) => {
   const { api, credentials = browserCredentials() } = deps;
   const secrets = await localSecrets(deps);
-  const salt = crypto.getRandomValues(new Uint8Array(PRF_SALT_BYTES));
-  const { credentialId, output } = await assertWithPrf(credentials, credentialIds, { eval: { first: salt } });
+  const { credentialId, output } = await assertWithPrf(credentials, credentialIds, { eval: { first: createPrfSalt() } });
   if (!output) throw new PasskeyWithoutPrf();
-  const storageKey = await storageKeyFrom(output);
+  return storeUnlock(api, secrets, credentialId, output);
+};
+
+export const enrollCreatedPasskey = async (deps: PasskeyDeps, credentialId: string, salt: Bytes, output: Bytes) => {
   try {
-    const keyId = await passkeyKeyId(credentialId);
-    for (const [name, secret] of secrets) {
-      const current = await api.getAccountData(name);
-      const encrypted = { ...encryptedOf(current), [keyId]: await encryptSecret(secret, storageKey, name) };
-      await api.putAccountData(name, { ...current, encrypted });
-    }
-    const description: PasskeyKeyDescription = {
-      ...await createKeyDescription(storageKey),
-      passkey: { credential_id: credentialId, prf_salt: encodeBase64(salt) },
-    };
-    await api.putAccountData(`${KEY_TYPE_PREFIX}${keyId}`, { ...description });
-    return keyId;
+    if (encodeBase64(salt) !== SIGN_IN_SALT) throw new PasskeyOpensNothing();
+    return await storeUnlock(deps.api, await localSecrets(deps), credentialId, output);
   } finally {
-    storageKey.fill(0);
+    output.fill(0);
   }
 };
 
@@ -177,9 +193,12 @@ export const removePasskeyUnlock = async (api: Pick<KeyApi, 'getAccountData' | '
   }
 };
 
+const preferSignInKeys = (unlocks: PasskeyUnlock[]) => unlocks.filter((unlock) => opensAtSignIn(unlock)
+  || !unlocks.some((other) => other.credentialId === unlock.credentialId && opensAtSignIn(other)));
+
 export const unlockWithPasskey = async (deps: PasskeyUnlockDeps, known?: PasskeyUnlock[]) => {
   const { credentials = browserCredentials() } = deps;
-  const unlocks = known?.length ? known : await listPasskeyUnlocks(deps.api);
+  const unlocks = preferSignInKeys(known?.length ? known : await listPasskeyUnlocks(deps.api));
   if (!unlocks.length) throw new PasskeyOpensNothing();
   const evalByCredential = Object.fromEntries(unlocks.map((unlock) => [unlock.credentialId, { first: decodeBase64(unlock.description.passkey.prf_salt) }]));
   const { credentialId, output } = await assertWithPrf(credentials, unlocks.map((unlock) => unlock.credentialId), { evalByCredential });
@@ -192,5 +211,21 @@ export const unlockWithPasskey = async (deps: PasskeyUnlockDeps, known?: Passkey
     return await completeUnlock(deps, imported, () => new PasskeyOpensNothing());
   } finally {
     storageKey.fill(0);
+  }
+};
+
+export const unlockAfterPasskeySignIn = async (deps: UnlockDeps, { credentialId, output }: SignInPrf) => {
+  try {
+    const unlock = (await listPasskeyUnlocks(deps.api)).find((candidate) => candidate.credentialId === credentialId && opensAtSignIn(candidate));
+    if (!unlock) return null;
+    const storageKey = await derivePasskeyStorageKey(output);
+    try {
+      if (!await checkSecretStorageKey(storageKey, unlock.description)) return null;
+      return await completeUnlock(deps, await restoreWithStorageKey(deps, unlock.keyId, storageKey), () => new PasskeyOpensNothing());
+    } finally {
+      storageKey.fill(0);
+    }
+  } finally {
+    output.fill(0);
   }
 };

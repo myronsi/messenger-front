@@ -74,6 +74,7 @@ export const useGroupDetails = ({
       encrypted_since: raw.encrypted_since ?? null,
       encrypted_until: raw.encrypted_until ?? null,
       my_history_pending: raw.my_history_pending ?? false,
+      history_for_link_joins: raw.history_for_link_joins ?? false,
     };
   }, [groupName, username]);
 

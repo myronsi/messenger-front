@@ -10,6 +10,7 @@ export type ContactTrust = 'unknown' | 'unverified' | 'verified' | 'changed' | '
 export interface Verifications {
   verifications(): Promise<VerificationView[]>;
   requestOwnVerification(): Promise<{ id: string; requests: KeyRequest[] }>;
+  hasOtherOwnDevice(): Promise<boolean>;
   requestUserVerification(userId: string): Promise<{ ids: string[]; requests: KeyRequest[] }>;
   acceptVerification(id: string): Promise<KeyRequest[]>;
   confirmEmoji(id: string): Promise<KeyRequest[]>;
@@ -125,6 +126,11 @@ export const createVerifications = (machine: OlmMachine) => {
       if (!identity || !('trustsOurOwnDevice' in identity)) throw new Error('this account has no cross-signing identity yet');
       const [request, outgoing] = await identity.requestVerification(SAS_AND_QR);
       return { id: idOf(request), requests: sent([outgoing]) };
+    },
+    async hasOtherOwnDevice() {
+      const devices = await machine.getUserDevices(new UserId(machine.userId.toString()));
+      const own = machine.deviceId.toString();
+      return devices.devices().some((device) => device.deviceId.toString() !== own && device.isCrossSignedByOwner() && !device.isDeleted());
     },
     async requestUserVerification(userId) {
       watched.add(userId);

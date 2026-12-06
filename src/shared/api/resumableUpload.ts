@@ -25,8 +25,14 @@ const json = async <T>(response: Response): Promise<T> => {
   return await response.json() as T;
 };
 
+export interface KeyBundleTarget {
+  chatId: string;
+  recipientId: string;
+}
+
 interface ResumableOptions {
   kind?: 'voice' | 'image' | 'audio' | 'video' | 'file';
+  bundle?: KeyBundleTarget;
   encrypted?: boolean;
   part?: components['schemas']['AttachmentPart'];
   importId?: string;
@@ -34,9 +40,14 @@ interface ResumableOptions {
   signal?: AbortSignal;
 }
 
-const sessionRequest = (file: File, { kind, encrypted, part, importId }: ResumableOptions) => ({
+const bundleFields = (bundle?: KeyBundleTarget) => (bundle ? { chat_id: bundle.chatId, recipient_id: bundle.recipientId } : {});
+
+const sessionRequest = (file: File, { kind, encrypted, part, bundle, importId }: ResumableOptions) => ({
   ...(encrypted
-    ? { purpose: 'message' as const, filename: 'file', size: file.size, kind: kind ?? 'file', encrypted: true, ...(part ? { part } : {}) }
+    ? {
+      purpose: bundle ? 'key_bundle' as const : 'message' as const, filename: 'file', size: file.size, kind: kind ?? 'file', encrypted: true,
+      ...(part ? { part } : {}), ...bundleFields(bundle),
+    }
     : { purpose: 'message' as const, filename: file.name || 'file', size: file.size, ...(kind && kind !== 'voice' ? { kind } : {}) }),
   ...(importId ? { import_id: importId } : {}),
 });

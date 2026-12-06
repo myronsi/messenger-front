@@ -11,7 +11,7 @@ import { Label } from '@/shared/ui/label';
 import { isTwoFactorCancelled, useTwoFactorConfirm } from '@/shared/ui/useTwoFactorConfirm';
 import { keyApi } from '../model/keyApi';
 import {
-  enrollPasskeyUnlock, listPasskeyUnlocks, PasskeyWithoutPrf, removePasskeyUnlock, type PasskeyDeps, type PasskeyUnlock,
+  enrollPasskeyUnlock, listPasskeyUnlocks, opensAtSignIn, PasskeyWithoutPrf, removePasskeyUnlock, type PasskeyDeps, type PasskeyUnlock,
 } from '../model/passkeyUnlock';
 
 type Step =
@@ -96,7 +96,10 @@ export const PasskeyUnlockSettings = ({ runtime }: { runtime: PasskeyDeps['runti
     {unlocks.length > 0 && <ul className="flex flex-col gap-2">{unlocks.map((unlock) => <li key={unlock.keyId}
       className="flex items-center gap-3 rounded-lg bg-muted/50 p-3">
       <KeyRound className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate text-sm text-foreground">{nameOf(unlock)}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm text-foreground">{nameOf(unlock)}</span>
+        {!opensAtSignIn(unlock) && <span data-testid="passkey-add-again" className="block text-xs text-muted-foreground">{t.passkeyAddAgain}</span>}
+      </span>
       <Button variant="ghost" className="h-11 px-2.5 text-[13px] text-destructive hover:text-destructive" disabled={busy || step.kind !== 'list'}
         aria-label={fillTemplate(t.passkeyRemoveLabel, { name: nameOf(unlock) })}
         onClick={() => { setNotice(null); setStep({ kind: 'confirm', remove: unlock }); }}>{t.passkeyRemove}</Button>

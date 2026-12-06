@@ -9,7 +9,7 @@ import { PageBackHeader } from '@/shared/ui/PageBackHeader';
 import { windowSlide } from '@/shared/ui/windowMotion';
 import { GroupBansPanel, InviteLinksPanel, PublicNamePanel } from '@/features/sharing';
 import { ChannelCommentSettings, type CommentRole } from '@/features/channel-comments';
-import { ChannelOptions, ChannelTopicsEditor } from '@/features/channel-settings';
+import { ChannelOptions, ChannelTopicsEditor, LinkHistorySetting } from '@/features/channel-settings';
 
 export type GroupSharingView = 'invites' | 'public' | 'bans' | 'comments' | 'topics' | 'options';
 
@@ -67,6 +67,7 @@ const GroupSharingPage: React.FC<Props> = ({ view, chatId, groupName, publicName
         </Breadcrumb>
       </PageBackHeader>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+        {view === 'invites' && <LinkHistorySetting chatId={chatId} role={role} />}
         {view === 'invites' && <InviteLinksPanel chatId={chatId} groupName={groupName} />}
         {view === 'public' && <PublicNamePanel chatId={chatId} groupName={groupName} publicName={publicName} locked={publicNameLocked} />}
         {view === 'bans' && <GroupBansPanel chatId={chatId} />}

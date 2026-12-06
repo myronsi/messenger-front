@@ -29,8 +29,11 @@ describe('e2ee load harness', () => {
   it('reads the seed file and the password file', () => {
     const config = loadConfig({ ...env, E2EE_LOAD_SENDERS: '2' }, read);
     expect(config).toMatchObject({
-      api: 'https://staging.messenger.viserix.com/api/v2', password: 'a long generated password', groupId: '42', spreadMs: 6_000, label: 'run',
+      api: 'https://staging.messenger.viserix.com/api/v2', password: 'a long generated password', groupId: '42', spreadMs: 6_000, label: 'run', http: '2', gzip: false,
     });
+    expect(loadConfig({ ...env, E2EE_LOAD_HTTP: '1.1' }, read).http).toBe('1.1');
+    expect(loadConfig({ ...env, E2EE_LOAD_API: 'http://localhost:38080/api/v2' }, read).http).toBe('1.1');
+    expect(loadConfig({ ...env, E2EE_LOAD_GZIP: '1' }, read).gzip).toBe(true);
     expect(config.senders.map((sender) => sender.username)).toEqual(['e2eload_s000', 'e2eload_s001']);
   });
 
@@ -39,6 +42,8 @@ describe('e2ee load harness', () => {
     expect(() => loadConfig({ ...env, LOADTEST_PASSWORD_FILE: undefined, LOADTEST_PASSWORD: 'short' }, read)).toThrow(/16 characters/);
     expect(() => loadConfig({ ...env, E2EE_LOAD_SENDERS: '4' }, read)).toThrow(/between 2 and 3/);
     expect(() => loadConfig({ ...env, E2EE_LOAD_SENDERS: '1' }, read)).toThrow(/between 2 and 3/);
+    expect(() => loadConfig({ ...env, E2EE_LOAD_HTTP: '3' }, read)).toThrow(/2 or 1.1/);
+    expect(() => loadConfig({ ...env, E2EE_LOAD_API: 'http://localhost:38080/api/v2', E2EE_LOAD_HTTP: '2' }, read)).toThrow(/https/);
   });
 
   it('counts the devices of a to-device request and of a claim', () => {
