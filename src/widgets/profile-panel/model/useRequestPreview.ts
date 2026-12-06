@@ -5,6 +5,7 @@ import type { ApprovalRequest } from '@/entities/chat';
 
 export interface RequestPreview {
   text: string | null;
+  confirmed: boolean;
 }
 
 const readOf = (request: ApprovalRequest) => {
@@ -34,7 +35,7 @@ export const useRequestPreview = (request: ApprovalRequest): RequestPreview | nu
     return () => { live = false; };
   }, [key, version, latest]);
 
-  if (!target) return request.message_text ? { text: request.message_text } : null;
+  if (!target) return request.message_text ? { text: request.message_text, confirmed: true } : null;
   const read = result?.key === key ? result.text : null;
-  return { text: read?.kind === 'text' ? read.text : null };
+  return read?.kind === 'text' ? { text: read.text, confirmed: read.confirmed } : { text: null, confirmed: true };
 };

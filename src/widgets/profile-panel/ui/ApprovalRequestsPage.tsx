@@ -12,13 +12,17 @@ import { EmojiText } from '@/shared/ui/CustomEmoji';
 import { plainEmoji } from '@/shared/lib/customEmoji';
 import { useRequestPreview } from '../model/useRequestPreview';
 
-function RequestPreview({ request, encryptedLabel }: { request: ApprovalRequest; encryptedLabel: string }) {
+function RequestPreview({ request }: { request: ApprovalRequest }) {
+  const { translations } = useLanguage();
   const preview = useRequestPreview(request);
   if (!preview) return null;
   return (
     <div data-testid="request-preview"
       className={`mt-2 rounded-md bg-muted px-3 py-2 text-sm ${preview.text === null ? 'italic text-muted-foreground' : 'text-foreground'}`}>
-      {preview.text ?? encryptedLabel}
+      {preview.text ?? translations.encryptedMessage}
+      {!preview.confirmed && (
+        <span data-testid="encrypted-unconfirmed" className="mt-1 block text-xs opacity-70">{translations.encryptedUnconfirmed}</span>
+      )}
     </div>
   );
 }
@@ -81,7 +85,7 @@ const ApprovalRequestsPage: React.FC<ApprovalRequestsPageProps> = ({
                       <div className="text-xs font-medium uppercase text-muted-foreground">{title}</div>
                       <div className="truncate text-sm font-semibold text-foreground"><EmojiText text={subject} /></div>
                       <div className="truncate text-xs text-muted-foreground"><EmojiText text={subtitle} /></div>
-                      {isDm && <RequestPreview request={request} encryptedLabel={translations.encryptedMessage} />}
+                      {isDm && <RequestPreview request={request} />}
                     </div>
                   </div>
                   <div className="mt-3 flex justify-end gap-2">
