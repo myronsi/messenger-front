@@ -1,4 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react';
+import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { toast } from '@/shared/ui/sonner';
 import { apiClient } from '@/shared/api/client';
 import type { EntityId } from '@/shared/api/entityId';
@@ -118,8 +119,13 @@ export const useReactionsOf = (message: ReactionSource) => {
   return useMemo(() => reactionsOf(message), [message, texts, pages]);
 };
 
-export const noticeReactionLimit = (result: string | null, text: string) => {
-  if (result === 'limit') toast.error(text);
+export const noticeReactionLimit = (result: string | null, text: string | undefined) => {
+  if (result === 'limit' && text) toast.error(text);
+};
+
+export const useReactionLimitNotice = () => {
+  const text = useLanguage().translations.reactionLimit;
+  return (result: string | null) => noticeReactionLimit(result, text);
 };
 
 onAccountCleared(resetSealedReactions);

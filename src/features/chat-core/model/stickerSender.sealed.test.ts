@@ -53,8 +53,8 @@ describe('stickers, locations and contacts in an encrypted chat', () => {
     sender.sendRich({ type: 'contact', contact: { user_id: '42' } });
     const contact = await sentBody();
 
-    expect(location).toMatchObject({ type: 'text', encrypted: envelope });
-    expect(contact).toMatchObject({ type: 'text', encrypted: envelope });
+    expect(location).toMatchObject({ type: 'text', encrypted: envelope, franking_commitment: 'commitment' });
+    expect(contact).toMatchObject({ type: 'text', encrypted: envelope, franking_commitment: 'commitment' });
     expect(JSON.stringify([location, contact])).not.toMatch(/Home|48\.1|"42"|location|contact/);
     expect(seal).toHaveBeenCalledWith('📍 Home', expect.objectContaining({ msgtype: 'm.location', lat: 48.1, lon: 11.5, title: 'Home' }));
     expect(seal).toHaveBeenCalledWith('👤', { msgtype: 'io.messenger.contact', body: '👤', user_id: '42' });

@@ -1,11 +1,35 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createPayloadEncryption, withEncryption } from './encryptedSend';
+import { createPayloadEncryption, encryptingSocket, withEncryption } from './encryptedSend';
 
 const envelope = { algorithm: 'm.megolm.v1.aes-sha2' as const, ciphertext: 'c', session_id: 's', sender_key: 'k', device_id: 'd' };
 const encryptText = vi.hoisted(() => vi.fn());
-vi.mock('@/shared/lib/encryptedText', () => ({ encryptText }));
+vi.mock('@/shared/lib/encryptedText', async (original) => ({ ...(await original<object>()), encryptText }));
 
 describe('encrypted sends', () => {
+  it('seals a reaction with its franking commitment before it leaves, and sends nothing when it cannot', async () => {
+    encryptText.mockResolvedValueOnce({ envelope, frankingCommitment: 'commitment' });
+    const socket = { readyState: WebSocket.OPEN, send: vi.fn(), close: vi.fn() };
+    const failed = vi.fn();
+    const sealed = encryptingSocket(() => socket, createPayloadEncryption({ chatId: '7', members: [{ id: '1' }, { id: '2' }] }), failed);
+
+    sealed.send(JSON.stringify({ type: 'reaction_add', message_id: 'm1', reaction: '👍' }));
+
+    await vi.waitFor(() => expect(socket.send).toHaveBeenCalled());
+    const sent = socket.send.mock.calls[0][0] as string;
+    expect(JSON.parse(sent)).toEqual({ type: 'reaction_add', message_id: 'm1', encrypted: envelope, franking_commitment: 'commitment' });
+    expect(sent).not.toContain('👍');
+    expect(encryptText).toHaveBeenCalledWith(expect.objectContaining({
+      chatId: '7', memberIds: ['1', '2'], body: '👍', content: { msgtype: 'io.messenger.reaction', body: '👍', emoji: '👍' },
+    }));
+
+    encryptText.mockRejectedValueOnce(new Error('not ready'));
+    sealed.send(JSON.stringify({ type: 'reaction_add', message_id: 'm1', reaction: '❤️' }));
+    await vi.waitFor(() => expect(failed).toHaveBeenCalled());
+    sealed.send(JSON.stringify({ type: 'reaction_remove', message_id: 'm1', reaction_id: '9' }));
+    expect(socket.send).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(socket.send.mock.calls[1][0] as string)).toEqual({ type: 'reaction_remove', message_id: 'm1', reaction_id: '9' });
+  });
+
   it('replaces the text with an envelope and its franking commitment, and names the mentioned member', async () => {
     encryptText.mockResolvedValue({ envelope, frankingCommitment: 'commitment' });
     const encrypt = createPayloadEncryption({ chatId: 'chat-1', members: [{ id: 'ben-id', username: 'Ben' }] });

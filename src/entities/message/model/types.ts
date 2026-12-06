@@ -102,10 +102,7 @@ export interface UserMessageMeta {
   avatar_url?: string | null;
 }
 
-export interface ReactionInfo extends UserMessageMeta {
-  reaction: string;
-  reaction_ids?: EntityId[];
-}
+export interface ReactionInfo extends UserMessageMeta { reaction: string; reaction_ids?: EntityId[] }
 
 export interface ReadReceiptInfo extends UserMessageMeta {
   read_at: string;

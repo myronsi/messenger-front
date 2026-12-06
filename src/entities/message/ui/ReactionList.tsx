@@ -7,8 +7,7 @@ import { ReactionGroup, type ReactionCountInfo, channelReactionGroups, groupAndS
 import { ReactionCount } from './ReactionCount';
 import { ReactionEmoji } from '@/entities/emoji';
 import { toggleReaction as sendToggle } from '../model/reactionToggle';
-import { noticeReactionLimit } from '../model/encryptedReactions';
-import { useLanguage } from '@/shared/contexts/LanguageContext';
+import { useReactionLimitNotice } from '../model/encryptedReactions';
 import type { Message } from '../model/types';
 import { elementCenter } from '../model/reactionBurst';
 import { useLeavingReactions } from '../model/useLeavingReactions';
@@ -47,7 +46,7 @@ const ReactionList: React.FC<ReactionListProps> = ({
   source,
   onOpenReactionDetails,
 }) => {
-  const { translations } = useLanguage();
+  const noticeLimit = useReactionLimitNotice();
   // Same ordering for one-on-one and group chats: count desc, then most recently added first.
   const { visible, hidden } = useMemo(
     () => splitVisibleReactions(counts ? channelReactionGroups(counts, reactions) : groupAndSortReactions(reactions)),
@@ -144,7 +143,7 @@ const ReactionList: React.FC<ReactionListProps> = ({
 
   const toggleReaction = (reaction: string, origin?: Element) => {
     const target = source ?? { id: messageId, reactions };
-    noticeReactionLimit(sendToggle(wsRef.current, target, userId, reaction, origin ? elementCenter(origin) : undefined), translations.reactionLimit);
+    noticeLimit(sendToggle(wsRef.current, target, userId, reaction, origin ? elementCenter(origin) : undefined));
   };
 
   const detailHandlers = (group: ReactionGroup) => ({

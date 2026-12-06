@@ -55,11 +55,11 @@ const privacyDetail = (error: unknown) => {
 export const createStickerSender = ({
   chatId, username, senderId, setMessages, takeReply, markMessageFailed, notSent, richNotSent, seal, encryptPoll,
 }: StickerSenderOptions) => {
-  const deliver = async (tempId: EntityId, body: () => Promise<SendBody>, replyTo: EntityId | null | undefined, failure: () => string) => {
+  const deliver = async (tempId: EntityId, body: SendBody | (() => Promise<SendBody>), replyTo: EntityId | null | undefined, failure: () => string) => {
     try {
       const created = contractData(await apiClient.POST('/chats/{chat_id}/messages', {
         params: { path: { chat_id: String(chatId) } },
-        body: { ...(await body()), client_temp_id: String(tempId), ...(replyTo != null ? { reply_to: String(replyTo) } : {}) } as SendRequest,
+        body: { ...(typeof body === 'function' ? await body() : body), client_temp_id: String(tempId), ...(replyTo != null ? { reply_to: String(replyTo) } : {}) } as SendRequest,
       }));
       const saved = createdMessage(created);
       if (saved) setMessages((previous) => mergeIncomingMessage(previous, saved));
@@ -72,9 +72,9 @@ export const createStickerSender = ({
     if (sticker.id == null) return;
     const stickerId = String(sticker.id);
     const sealer = seal?.();
-    await deliver(tempId, async () => (sealer
-      ? { type: 'sticker', sticker_id: stickerId, ...(await sealer(sticker.emoji, stickerContent(stickerId, sticker.emoji))) }
-      : { type: 'sticker', sticker_id: stickerId }), replyTo, notSent);
+    await deliver(tempId, sealer
+      ? async () => ({ type: 'sticker', sticker_id: stickerId, ...(await sealer(sticker.emoji, stickerContent(stickerId, sticker.emoji))) })
+      : { type: 'sticker', sticker_id: stickerId }, replyTo, notSent);
   };
 
   const sealedRich = async (sealer: SealContent, send: RichSend): Promise<SendBody> => {
@@ -87,7 +87,7 @@ export const createStickerSender = ({
     const failure = () => richNotSent?.(send) ?? notSent();
     if (send.type === 'poll' && encryptPoll) return deliver(tempId, () => encryptPoll(send.poll), replyTo, failure);
     const sealer = seal?.();
-    return deliver(tempId, async () => (sealer ? sealedRich(sealer, send) : richSendBody(send)), replyTo, failure);
+    return deliver(tempId, sealer ? () => sealedRich(sealer, send) : richSendBody(send), replyTo, failure);
   };
 
   const resend = (tempId: EntityId, message: Message) => {

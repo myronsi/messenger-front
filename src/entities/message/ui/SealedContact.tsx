@@ -8,7 +8,9 @@ type Loaded = { userId: string; user: ContactUser | null };
 const loadContact = async (userId: string): Promise<ContactUser | null> => {
   const { data, response } = await apiClient.GET('/users/{user_id}', { params: { path: { user_id: userId } } });
   if (response.status === 404 || !data) return null;
-  return { id: data.id, username: data.username, display_name: data.display_name, avatar_url: data.avatar_url ?? undefined, is_deleted: data.is_deleted ?? false };
+  return {
+    id: data.id, username: data.username, display_name: data.display_name, avatar_url: data.avatar_url ?? undefined, is_deleted: data.is_deleted ?? false,
+  };
 };
 
 export const SealedContact = ({ userId, isMine }: { userId: string; isMine: boolean }) => {

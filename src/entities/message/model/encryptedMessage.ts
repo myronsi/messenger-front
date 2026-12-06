@@ -34,7 +34,8 @@ export const encryptedNotice = (state: EnvelopeText, translations: Translations)
 export const encryptedPreview = (message: Pick<Message, 'content'>, state: EnvelopeText, translations: Translations) => {
   if (state.kind !== 'text' || !state.content || state.content.msgtype === POLL_MSGTYPE) return encryptedNotice(state, translations);
   if (state.content.msgtype === REACTION_MSGTYPE) return translations.encryptedFailed;
-  return sealedLabel(state.content, state.text, translations) ?? (mediaPreview(message, state.content, state.text, translations) || translations.fileMessagePreview);
+  return sealedLabel(state.content, state.text, translations)
+    ?? (mediaPreview(message, state.content, state.text, translations) || translations.fileMessagePreview);
 };
 
 export const decryptedText = (message: Readable | undefined | null): string | null => {

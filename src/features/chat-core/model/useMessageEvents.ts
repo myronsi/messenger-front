@@ -6,7 +6,8 @@ import { useCallback } from 'react';
 import type { MutableRefObject } from 'react';
 import { SERVER_KEPT_ERRORS, useLocalMessageDeletion, removeMessageAnimated, applyModerationRemoval, applyPollUpdate, applyPollCounts, applySealedPollUpdate, usePollUpdates } from '@/entities/message';
 import {
-  addReaction, addReadReceipts, addSealedReaction, removeSealedReaction, applyAttachmentUpdate, applyMessageEdit, applyPostStats, buildMessageFromSocketEvent, mergeIncomingMessage, removeReaction,
+  addReaction, addReadReceipts, addSealedReaction, removeSealedReaction, applyAttachmentUpdate, applyMessageEdit, applyPostStats, buildMessageFromSocketEvent,
+  mergeIncomingMessage, removeReaction,
 } from './messageUpdates';
 import { closeForGood } from '@/shared/api/reconnect';
 import { markServerKept } from './serverOutbox';

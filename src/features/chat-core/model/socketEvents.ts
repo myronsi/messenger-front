@@ -1,8 +1,8 @@
 import type { EntityId } from '@/shared/api/entityId';
 import { isPersistedId } from '@/shared/api/entityId';
 import type {
-  EncryptedReaction, FileMessageContent, ForwardedFrom, Message, MessageAttachment, MessagePoll, MessageSticker, ReactionCountInfo, ReactionInfo, ReadReceiptInfo, RichFields,
-  SealedPoll, SystemEventInfo,
+  EncryptedReaction, FileMessageContent, ForwardedFrom, Message, MessageAttachment, MessagePoll, MessageSticker, ReactionCountInfo, ReactionInfo,
+  ReadReceiptInfo, RichFields, SealedPoll, SystemEventInfo,
 } from '@/entities/message';
 
 export interface NewMessageEvent extends Omit<RichFields, 'outgoing'> {
