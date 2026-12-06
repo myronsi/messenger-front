@@ -6,7 +6,11 @@ Every message, photo, video and voice message the app loads stays on the device,
 
 - One IndexedDB database per session: `messenger-offline-<hash of the session scope>`. Logging out, a remote sign-out or an account switch deletes it (`src/shared/offline/offlineSession.ts`).
 - Stores: `messages` (key `[chatId, padded id]`, plus a `tokens` index for search), `chats` (when a chat was last opened), `media` (attachment files by URL, with the expiry the server allowed) and `meta` (keys and the sync cursor).
-- Every message and file is encrypted with AES-GCM. The key comes from the server once per session (`POST /me/storage-key`). The app derives two keys from it (HKDF): one for the data, one HMAC key for search words. Both are kept as non-extractable `CryptoKey`s in the `meta` store, so the app starts instantly and works without a connection, while the raw key never stays on the device.
+- Every message and file is encrypted with AES-GCM. The app derives two keys (HKDF) from one 32-byte key: one for the data, one HMAC key for search words. Both are kept as non-extractable `CryptoKey`s in the `meta` store, so the app starts instantly and works without a connection, while the raw key never stays on the device.
+- Where the 32-byte key comes from (`openOfflineKeys` in `src/shared/offline/offlineKeys.ts`):
+  - **End-to-end encryption on (L22, decision R3):** the device makes it: 32 random bytes from `crypto.getRandomValues` (`createDeviceOfflineKeys` in `cipher.ts`), wiped right after the two keys are derived. It is never sent to the server, and it is not derived from the end-to-end crypto store key: the two stores are independent, so resetting the crypto store does not lose the offline data and the reverse. The keys sit next to the data they protect, so they protect the files on disk read outside the app, not against code running in the app or a person using the unlocked browser profile.
+  - **End-to-end encryption off:** the server sends it once per session (`POST /me/storage-key`).
+  - Switching between the two makes a new key and empties the database, because the old records cannot be read with it.
 - Search words are stored only as HMAC hashes of their prefixes (2 to 10 characters), never as text. Encrypted messages also store hashes of 3-letter pieces (see "Encrypted chats").
 
 ## How data gets in
@@ -55,7 +59,15 @@ Ratio 1.62, under the pass mark of 2 (S2), so pieces cover every message, not on
 
 Settings > Data and storage shows the space used and sets the limit: 100 MB, 500 MB (default), 2 GB or no limit, per device. Above the limit, the least recently used media go first, then the chats that were opened longest ago. "Clear offline data" empties the database of this session.
 
+## Stores without encryption
+
+Two small IndexedDB stores are not encrypted. They hold no decrypted text of end-to-end encrypted chats: no message text, captions, file names, franking keys or reaction emoji (`src/app/plainStores.test.ts` decrypts a message, then reads both stores).
+
+- `messenger-chat-snapshots`: the direct and group chat lists exactly as the server sent them (`rememberChatSnapshot` stores the response, never a later patched cache entry). An encrypted last message is stored as its envelope; its preview is decrypted in memory only. History snapshots of older versions are deleted at start (`dropHistorySnapshots`).
+- `messenger-query-cache`: only the account, security, privacy and user endpoints in `src/app/cachedQueries.ts`. No message, chat, reaction, poll or search endpoint is listed, and the test fails if one is added.
+
+Anything that holds decrypted content belongs in the offline database above, never in these two stores.
+
 ## Not covered yet
 
-- The chat list snapshot (`messenger-chat-snapshots`) and the persisted query cache (`messenger-query-cache`) are still stored without encryption.
 - Opening a direct chat by link (`/dm/@name`) needs the network to resolve the name; opening it from the chat list works offline.

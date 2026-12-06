@@ -1,6 +1,7 @@
 import { apiClient } from '@/shared/api/client';
 import { problemStatus } from '@/shared/api/problem';
 import { contractData } from '@/shared/api/tasks';
+import { isE2eeOnboardingStopped, isOnboardingClosed } from '@/shared/lib/e2eeOnboarding';
 import type { CryptoRuntime } from './cryptoRuntime';
 import { keyApi } from './keyApi';
 import { readProtection } from './setup';
@@ -36,7 +37,7 @@ export const postChatEncryption = async (chatId: string) => {
 };
 
 export const switchDirectChat = async ({ runtime, api, encryptChat, now = Date.now }: SwitchDeps, chatId: string): Promise<SwitchResult> => {
-  if ((blockedUntil.get(chatId) ?? 0) > now()) return { kind: 'not-ready' };
+  if (isE2eeOnboardingStopped() || (blockedUntil.get(chatId) ?? 0) > now()) return { kind: 'not-ready' };
   if (runtime.getState().status !== 'ready') return { kind: 'not-ready' };
   if (await readProtection({ runtime, api }) !== 'on') return { kind: 'not-ready' };
   try {
@@ -48,6 +49,7 @@ export const switchDirectChat = async ({ runtime, api, encryptChat, now = Date.n
       blockedUntil.set(chatId, now() + error.retryAfterMs);
       return { kind: 'not-ready' };
     }
+    if (isOnboardingClosed(error)) return { kind: 'not-ready' };
     const status = problemStatus(error);
     if (status === 409) {
       blockedUntil.set(chatId, Number.POSITIVE_INFINITY);

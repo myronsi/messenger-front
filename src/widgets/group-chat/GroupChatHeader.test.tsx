@@ -6,7 +6,7 @@ import type { GroupTranslations } from './groupChatTypes';
 
 vi.mock('@/shared/ui/AuthenticatedImage', () => ({ AuthenticatedImage: () => <img alt="" /> }));
 vi.mock('@/shared/contexts/LanguageContext', () => ({ useLanguage: () => ({ language: 'en', translations: {
-  search: 'Search', back: 'Back', channelSettings: { adultLabel: '18+ content' }, channels: { subscribers: { one: '{count} subscriber', few: '{count} subscribers', many: '{count} subscribers', other: '{count} subscribers' } },
+  search: 'Search', back: 'Back', profileRework: { more: 'More' }, appearance: { wallpaper: { menuItem: 'Chat background' } }, channelSettings: { adultLabel: '18+ content' }, channels: { subscribers: { one: '{count} subscriber', few: '{count} subscribers', many: '{count} subscribers', other: '{count} subscribers' } },
 } }) }));
 const details = vi.hoisted(() => ({ data: undefined as Record<string, unknown> | undefined }));
 vi.mock('@/entities/chat', async () => ({
@@ -15,8 +15,10 @@ vi.mock('@/entities/chat', async () => ({
 }));
 vi.mock('@/features/calls', () => ({ CallButton: () => <button type="button">Call</button>, OngoingCallBanner: () => <div>Ongoing call</div> }));
 vi.mock('@/features/chat-import', () => ({ useChatImportMenu: () => ({ items: null, dialogs: null }), ImportConfirmBanner: () => null, ImportStatusBanner: () => null }));
+const older = vi.hoisted(() => ({ targets: [] as unknown[] }));
+vi.mock('@/features/chat-cleanup', () => ({ DeleteOlderHost: ({ target }: { target: unknown }) => { older.targets.push(target); return null; } }));
 
-beforeEach(() => { vi.useFakeTimers(); details.data = undefined; });
+beforeEach(() => { vi.useFakeTimers(); details.data = undefined; older.targets.length = 0; });
 afterEach(() => vi.useRealTimers());
 
 it('opens the group search with a long press on the header without opening the profile', () => {
@@ -65,4 +67,10 @@ it('labels an 18+ channel in the header', () => {
 it('keeps the call button in a group', () => {
   render(<GroupChatHeader name="Team" avatar="/a.png" participantCount={3} translations={{} as GroupTranslations} onBack={vi.fn()} onOpenProfile={vi.fn()} />);
   expect(screen.getByRole('button', { name: 'Call' })).toBeInTheDocument();
+});
+
+it.each([['owner', true], ['admin', true], ['member', false]])('lets a group %s delete the older messages for everyone: %s', (role, everyone) => {
+  details.data = { chat_id: '5', current_user_role: role };
+  render(<GroupChatHeader chatId="5" name="Team" avatar="/a.png" translations={{} as GroupTranslations} onBack={vi.fn()} onOpenProfile={vi.fn()} />);
+  expect(older.targets[older.targets.length - 1]).toEqual({ chatId: '5', name: 'Team', isGroup: true, isSaved: false, canClearForEveryone: everyone });
 });

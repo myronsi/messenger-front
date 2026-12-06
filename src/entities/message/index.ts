@@ -27,4 +27,4 @@ export { TrackMenu } from './ui/TrackMenu';
 export { AddToPlaylistDialog, AddToPlaylistHost } from './ui/AddToPlaylistDialog';
 export { nextPlaybackSpeed, usePlaybackSpeed } from './model/playbackSpeed';
 export * from './model/reactionUsage'; export * from './model/reactionToggle';
-export { ReactionBurstHost } from './ui/ReactionBurstHost';
+export { ReactionBurstHost } from './ui/ReactionBurstHost'; export { closeDeleteOlder, requestDeleteOlder, useDeleteOlderRequest } from './model/olderHistoryRequest';

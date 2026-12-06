@@ -4,6 +4,7 @@ import { isChannelMode } from '@/entities/chat';
 import { ChannelSuspendedBanner, ChannelTopicChips, isSuspendedChannel, knownCategory } from '@/entities/group';
 import { ProfileBio } from '@/entities/message';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
+import { UnencryptedHistoryRow } from '@/features/chat-cleanup';
 import { isGoApi } from '@/shared/api/goSocket';
 import type { GroupTranslations } from './groupChatTypes';
 import type { GroupProfileDialogProps, GroupRole } from './GroupProfileTypes';
@@ -88,6 +89,10 @@ const GroupProfileDetailsPanel: React.FC<Props> = ({ model, canDeleteGroup, curr
           <span className="min-w-0 flex-1 truncate text-sm text-foreground">{raw.channelSettings.options.title}</span>
           <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </button>
+      )}
+
+      {!channel && groupDetails?.encrypted_since && (
+        <UnencryptedHistoryRow target={{ chatId: model.chatId, name: groupDetails.name, isGroup: true, isSaved: false, canClearForEveryone: manages }} />
       )}
 
       {channel && (
