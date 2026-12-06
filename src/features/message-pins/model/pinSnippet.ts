@@ -1,9 +1,10 @@
-import { richLabel, type Message } from '@/entities/message';
+import { decryptedPreview, richLabel, type Message } from '@/entities/message';
 import type { Translations } from '@/shared/contexts/LanguageContext';
 
 const IMAGE_NAME = /\.(jpg|jpeg|png|gif|webp|avif|heic)$/i;
 
 export const pinSnippet = (message: Message, translations: Translations) => {
+  if (message.encrypted && !message.is_deleted) return (decryptedPreview(message, translations) ?? translations.encryptedMessage).replace(/\s+/g, ' ').trim();
   if (message.sticker) return `${message.sticker.emoji} ${translations.sticker}`;
   const rich = richLabel(message, translations);
   if (rich) return rich;

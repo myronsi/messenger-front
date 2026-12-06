@@ -1,6 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { en } from '@/shared/lang/en';
 import ReactionList from './ReactionList';
+
+vi.mock('@/shared/contexts/LanguageContext', () => ({ useLanguage: () => ({ translations: en, language: 'en' }) }));
 
 const counts = [{ emoji: '🔥', count: 1284 }, { emoji: '👍', count: 57 }, { emoji: '😂', count: 1 }];
 

@@ -20,6 +20,7 @@
     "test": "vitest run",
     "test:fast": "node scripts/test-fast.mjs",
     "test:watch": "vitest",
+    "e2ee:load": "vitest run -c scripts/e2ee-load/vitest.config.ts",
     "preview": "vite preview",
     "cap:sync": "npm run build:mobile && cap sync",
     "cap:android": "npm run cap:sync && cap open android",

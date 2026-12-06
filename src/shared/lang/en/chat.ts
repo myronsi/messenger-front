@@ -67,6 +67,7 @@ export const chat = {
   messageEncryptionChanged: "This chat's encryption changed while the message was being sent. Try again.",
   encryptionEnabled: "Messages below are end-to-end encrypted",
   encryptedMessage: "Encrypted message",
+  reactionLimit: "You can add up to 20 reactions",
   encryptedWaiting: "Waiting for the key for this message",
   encryptedUnverified: "Sent from a device its owner hasn't verified",
   encryptedFailed: "This message can't be decrypted",

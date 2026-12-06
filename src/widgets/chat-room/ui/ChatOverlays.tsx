@@ -78,7 +78,7 @@ const ChatOverlays: React.FC<ChatOverlaysProps> = ({
         isDirect
       />
     )}
-    {!encrypted && reactionMenu && userId !== null && (
+    {reactionMenu && userId !== null && (
       <ReactionMenu
         key={`reaction-${reactionMenu.message.id}`}
         ref={reactionMenuRef}

@@ -6,7 +6,8 @@ import { useCallback } from 'react';
 import type { MutableRefObject } from 'react';
 import { SERVER_KEPT_ERRORS, useLocalMessageDeletion, removeMessageAnimated, applyModerationRemoval, applyPollUpdate, applyPollCounts, applySealedPollUpdate, usePollUpdates } from '@/entities/message';
 import {
-  addReaction, addReadReceipts, applyAttachmentUpdate, applyMessageEdit, applyPostStats, buildMessageFromSocketEvent, mergeIncomingMessage, removeReaction,
+  addReaction, addReadReceipts, addSealedReaction, removeSealedReaction, applyAttachmentUpdate, applyMessageEdit, applyPostStats, buildMessageFromSocketEvent,
+  mergeIncomingMessage, removeReaction,
 } from './messageUpdates';
 import { closeForGood } from '@/shared/api/reconnect';
 import { markServerKept } from './serverOutbox';
@@ -106,17 +107,26 @@ export const useMessageEvents = ({
         setMessages((previous) => previous.filter((message) => !isPersistedId(message.id) || BigInt(message.id) > BigInt(event.before_message_id)));
         return;
       case 'reaction_add':
+        if (event.encrypted_reaction) {
+          const sealed = event.encrypted_reaction;
+          setMessages((previous) => addSealedReaction(previous, event.message_id, sealed));
+          return;
+        }
+        if (!event.reaction) return;
         setMessages((previous) => addReaction(previous, event.message_id, {
           user_id: event.user_id,
           username: event.username,
           display_name: event.display_name,
           avatar_url: event.avatar_url,
-          reaction: event.reaction,
+          reaction: event.reaction as string,
         }));
         return;
-      case 'reaction_remove':
-        setMessages((previous) => removeReaction(previous, event.message_id, event.user_id, event.reaction));
+      case 'reaction_remove': {
+        const { reaction_id: reactionId, reaction } = event;
+        if (reactionId !== undefined) setMessages((previous) => removeSealedReaction(previous, event.message_id, reactionId));
+        else if (reaction) setMessages((previous) => removeReaction(previous, event.message_id, event.user_id, reaction));
         return;
+      }
       case 'is_read':
       case 'chat_list_read':
         setMessages((previous) => addReadReceipts(

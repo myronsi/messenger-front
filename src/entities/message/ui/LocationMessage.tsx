@@ -8,15 +8,17 @@ import { AuthenticatedImage } from '@/shared/ui/AuthenticatedImage';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu';
 import type { MessageLocation } from '../model/richTypes';
 import { locationLinks } from '../model/richMessage';
+import { LocationTiles } from './LocationTiles';
 
 interface LocationMessageProps {
   location: MessageLocation;
   isMine: boolean;
+  drawn?: boolean;
 }
 
 const LINKS = ['openStreetMap', 'googleMaps', 'appleMaps'] as const;
 
-export const LocationMessage = ({ location, isMine }: LocationMessageProps) => {
+export const LocationMessage = ({ location, isMine, drawn = false }: LocationMessageProps) => {
   const { translations } = useLanguage();
   const t = translations.locationShare;
   const [broken, setBroken] = useState(false);
@@ -29,7 +31,7 @@ export const LocationMessage = ({ location, isMine }: LocationMessageProps) => {
       <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
         <button type="button" aria-label={`${t.openIn}: ${location.title || coordinates}`} onClick={() => setOpen(true)}
           className="relative block aspect-2/1 w-full overflow-hidden rounded-lg bg-foreground/5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
-          {location.map && !broken ? (
+          {drawn ? <LocationTiles latitude={location.latitude} longitude={location.longitude} /> : location.map && !broken ? (
             <AuthenticatedImage src={resolveMediaUrl(location.map.url)} alt="" width={location.map.width} height={location.map.height}
               className="h-full w-full object-cover" draggable={false} onError={() => setBroken(true)} />
           ) : (

@@ -14,6 +14,7 @@ import type { PrivacyExceptionEffect, PrivacyExceptionKey } from '@/features/pro
 import type { PrivacyDetail } from '@/shared/lib/urlOverlay';
 import { resolveMediaUrl } from '@/shared/lib/resolveMediaUrl';
 import { Switch } from '@/shared/ui/switch';
+import { setLinkPreviewsEnabled, useLinkPreviewsEnabled } from '@/shared/lib/linkPreviewSetting';
 import { useCallsEnabledOnServer } from '@/features/calls';
 import { choiceOf, exceptionEffectsOf, type PrivacyChoice } from '../model/privacyChoices';
 import { useChatPartners } from '../model/useChatPartners';
@@ -77,6 +78,7 @@ const PrivacySettingsPanel: React.FC<PrivacySettingsPanelProps> = ({ isActive, d
     setActiveExceptionKey, exceptionDrafts, setExceptionDrafts, debouncedSearch, searchData, isSearchingUsers, dmCandidates,
     visibilityLabel, handlePrivacyChange, handleExceptionListChange, handleAddException, hasUnsavedChanges, saveChanges, discardChanges,
   } = usePrivacySettings(isActive);
+  const linkPreviews = useLinkPreviewsEnabled();
   const [confirmLeave, setConfirmLeave] = useState(false);
   const pane = useSettingsLayout() === 'pane';
   const callsOnServer = useCallsEnabledOnServer();
@@ -218,6 +220,13 @@ const PrivacySettingsPanel: React.FC<PrivacySettingsPanelProps> = ({ isActive, d
                     </span>
                     <Switch checked={!!privacySettings?.typing_indicators_enabled} disabled={!privacySettings || isSaving}
                       onCheckedChange={(checked) => handlePrivacyChange('typing_indicators_enabled', checked)} />
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-3 px-4 py-3">
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium text-foreground">{translations.linkPreviews}</span>
+                      <span className="block text-xs text-muted-foreground">{translations.linkPreviewsDescription}</span>
+                    </span>
+                    <Switch data-testid="link-previews-setting" checked={linkPreviews} onCheckedChange={setLinkPreviewsEnabled} />
                   </label>
                 </>))}
                 {callsOnServer && group(translations.privacyCalls, rowsOf('calls'))}

@@ -3,13 +3,16 @@ import { contractData } from '@/shared/api/tasks';
 import { createTempMessageId } from '@/shared/api/tempMessageId';
 import type { EntityId } from '@/shared/api/entityId';
 import type { Translations } from '@/shared/contexts/LanguageContext';
-import { richFields, richSendBody, richSummary, type Message, type MessageSticker, type RichSend } from '@/entities/message';
+import type { components } from '@/shared/api/generated/schema';
+import {
+  contactContent, locationContent, richFields, richSendBody, richSummary, stickerContent, type Message, type MessageSticker, type RichSend,
+} from '@/entities/message';
+import type { EncryptPoll, SealContent } from './encryptedSend';
 import type { Sticker } from '@/entities/sticker';
 import { createOptimisticMessage } from './optimisticMessage';
 import { mergeIncomingMessage } from './messageUpdates';
 import { createdMessage } from './unsentMessages';
 import type { SetMessages } from './types';
-import type { EncryptPoll, SealedPollSend } from './encryptedSend';
 
 interface StickerSenderOptions {
   chatId: EntityId;
@@ -20,6 +23,7 @@ interface StickerSenderOptions {
   markMessageFailed: (messageId: EntityId, message?: string) => void;
   notSent: () => string;
   richNotSent?: (send: RichSend) => string;
+  seal?: () => SealContent | undefined;
   encryptPoll?: EncryptPoll;
 }
 
@@ -34,6 +38,9 @@ export const messageSticker = (sticker: Sticker): MessageSticker => ({
   is_animated: sticker.is_animated,
 });
 
+type SendRequest = components['schemas']['SendMessageRequest'];
+type SendBody = Omit<SendRequest, 'client_temp_id' | 'reply_to'> | ReturnType<typeof richSendBody> | Record<string, unknown>;
+
 const RICH_WORDS = { poll: 'polls', contact: 'contactShare', location: 'locationShare' } as const;
 
 export const richNotSentText = (send: RichSend, translations: Translations) => translations[RICH_WORDS[send.type]].notSent;
@@ -46,15 +53,13 @@ const privacyDetail = (error: unknown) => {
 };
 
 export const createStickerSender = ({
-  chatId, username, senderId, setMessages, takeReply, markMessageFailed, notSent, richNotSent, encryptPoll,
+  chatId, username, senderId, setMessages, takeReply, markMessageFailed, notSent, richNotSent, seal, encryptPoll,
 }: StickerSenderOptions) => {
-  type Body = ReturnType<typeof richSendBody> | SealedPollSend | { type: 'sticker'; sticker_id: string };
-  const deliver = async (tempId: EntityId, body: Body, replyTo: EntityId | null | undefined,
-    failure: () => string) => {
+  const deliver = async (tempId: EntityId, body: SendBody | (() => Promise<SendBody>), replyTo: EntityId | null | undefined, failure: () => string) => {
     try {
       const created = contractData(await apiClient.POST('/chats/{chat_id}/messages', {
         params: { path: { chat_id: String(chatId) } },
-        body: { ...body, client_temp_id: String(tempId), ...(replyTo != null ? { reply_to: String(replyTo) } : {}) },
+        body: { ...(typeof body === 'function' ? await body() : body), client_temp_id: String(tempId), ...(replyTo != null ? { reply_to: String(replyTo) } : {}) } as SendRequest,
       }));
       const saved = createdMessage(created);
       if (saved) setMessages((previous) => mergeIncomingMessage(previous, saved));
@@ -65,14 +70,24 @@ export const createStickerSender = ({
 
   const post = async (tempId: EntityId, sticker: MessageSticker, replyTo?: EntityId | null) => {
     if (sticker.id == null) return;
-    await deliver(tempId, { type: 'sticker', sticker_id: String(sticker.id) }, replyTo, notSent);
+    const stickerId = String(sticker.id);
+    const sealer = seal?.();
+    await deliver(tempId, sealer
+      ? async () => ({ type: 'sticker', sticker_id: stickerId, ...(await sealer(sticker.emoji, stickerContent(stickerId, sticker.emoji))) })
+      : { type: 'sticker', sticker_id: stickerId }, replyTo, notSent);
   };
 
-  const postRich = async (tempId: EntityId, send: RichSend, replyTo?: EntityId | null) => {
+  const sealedRich = async (sealer: SealContent, send: RichSend): Promise<SendBody> => {
+    if (send.type === 'poll') throw new Error('polls in encrypted chats are sealed polls');
+    const content = send.type === 'contact' ? contactContent(send.contact.user_id) : locationContent(send.location);
+    return { type: 'text', ...(await sealer(content.body, content)) };
+  };
+
+  const postRich = (tempId: EntityId, send: RichSend, replyTo?: EntityId | null) => {
     const failure = () => richNotSent?.(send) ?? notSent();
-    if (send.type !== 'poll' || !encryptPoll) return deliver(tempId, richSendBody(send), replyTo, failure);
-    const sealed = await encryptPoll(send.poll).catch(() => null);
-    return sealed ? deliver(tempId, sealed, replyTo, failure) : markMessageFailed(tempId, failure());
+    if (send.type === 'poll' && encryptPoll) return deliver(tempId, () => encryptPoll(send.poll), replyTo, failure);
+    const sealer = seal?.();
+    return deliver(tempId, sealer ? () => sealedRich(sealer, send) : richSendBody(send), replyTo, failure);
   };
 
   const resend = (tempId: EntityId, message: Message) => {
