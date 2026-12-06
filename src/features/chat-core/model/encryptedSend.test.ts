@@ -20,7 +20,8 @@ describe('encrypted sends', () => {
     expect(JSON.parse(sent)).toEqual({ type: 'reaction_add', message_id: 'm1', encrypted: envelope, franking_commitment: 'commitment' });
     expect(sent).not.toContain('👍');
     expect(encryptText).toHaveBeenCalledWith(expect.objectContaining({
-      chatId: '7', memberIds: ['1', '2'], body: '👍', content: { msgtype: 'io.messenger.reaction', body: '👍', emoji: '👍' },
+      chatId: '7', memberIds: ['1', '2'], body: '👍',
+      content: { msgtype: 'io.messenger.reaction', body: '👍', emoji: '👍', 'm.relates_to': { rel_type: 'm.annotation', event_id: 'm1', key: '👍' } },
     }));
 
     encryptText.mockRejectedValueOnce(new Error('not ready'));
