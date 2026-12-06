@@ -1,6 +1,6 @@
 # Smoke tests
 
-`npm run test:smoke` runs every spec in this folder with Playwright. It starts Vite on port 5173 against `E2E_API_URL`. See [API contract and backend testing](../../docs/api-contract.md) for the disposable backend that CI uses.
+`npm run test:smoke` runs every spec in this folder with Playwright. It starts Vite on port 5173 against `E2E_API_URL`. That Vite runs with end-to-end encryption off unless `VITE_E2EE=true` is set, because the CI backend has no E2EE (sign-up would otherwise make a device key and try to set up history protection). See [API contract and backend testing](../../docs/api-contract.md) for the disposable backend that CI uses.
 
 ## E2EE (`go-e2ee.spec.ts`, `go-e2ee-verify.spec.ts`, `go-e2ee-media.spec.ts`, `go-e2ee-report.spec.ts`, `go-e2ee-groups.spec.ts`, `go-e2ee-reactions.spec.ts`, `go-e2ee-history-clear.spec.ts`)
 

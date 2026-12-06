@@ -31,7 +31,7 @@ const browserDeps: SignupProtectionDeps = {
   loadRuntime: async () => (await loadE2eeSession()).runtime,
   api: keyApi,
   reauth: (verifier) => reauthWithRecoveryKey(verifier),
-  accessToken: getAccessToken,
+  accessToken: () => getAccessToken(),
 };
 
 export const whenRuntimeReady = (runtime: Pick<CryptoRuntime, 'getState' | 'subscribe'>, timeoutMs = READY_TIMEOUT_MS) => (
