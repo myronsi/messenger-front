@@ -41,7 +41,7 @@ const RegisterComponent: FC<RegisterComponentProps> = ({ onLoginSuccess, onBackT
         />
       </>}
       {step === 'recovery' && <RecoveryKeyReceipt recoveryKey={flow.recoveryKey} username={flow.username} onContinue={flow.handleContinue} context="signup"
-        note={historyNote} fileNote={historyNote} />}
+        required={flow.historyKey} note={historyNote} fileNote={historyNote} />}
       {step === 'passkey' && <PasskeyOffer username={flow.username} knownPassword={flow.passkeyPassword} onDone={flow.finishPasskeyOffer}
         protection={flow.signupProtection} />}
       {step === 'profile' && (

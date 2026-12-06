@@ -53,7 +53,7 @@ export const uploadImportFile = async (original: File, attachment: ParsedAttachm
     const file = await fitted(original, attachment);
     if (file.size > UPLOAD_LIMIT_BYTES.image && shrinkable(attachment)) return { skipped: 'fileTooLarge' };
     const name = file === original ? attachment.name : file.name;
-    if (shouldResume(file)) return { id: (await resumableUpload(file, { kind, signal })).id };
+    if (shouldResume(file)) return { id: (await resumableUpload(file, { kind, importId: String(importId), signal })).id };
     const form = new FormData();
     form.set('file', file, name);
     form.set('purpose', 'message');
