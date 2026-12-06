@@ -4,7 +4,7 @@ import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { Button } from '@/shared/ui/button';
 import { PublicCard } from '@/shared/ui/profile/PublicCard';
 import { localeOf } from '@/shared/lang/languages';
-import { AdultBadge, ChannelTopicChips, isAdultChannel, type GroupPreview } from '@/entities/group';
+import { AdultBadge, ChannelTopicChips, EncryptedBadge, isAdultChannel, type GroupPreview } from '@/entities/group';
 import { useJoinGroup } from '../model/useJoinGroup';
 
 interface GroupJoinCardProps {
@@ -28,6 +28,7 @@ export const GroupJoinCard = ({ preview, token, name, onDone, join: shared }: Gr
     <PublicCard signedIn seed={group.public_name || group.name} name={group.name} avatarUrl={group.avatar_url} text={group.description}
       subtitle={<>
         {isAdultChannel(group) && <><AdultBadge /><span aria-hidden="true">·</span></>}
+        {group.encrypted && <><EncryptedBadge /><span aria-hidden="true">·</span></>}
         {group.public_name && <><span>@{group.public_name}</span><span aria-hidden="true">·</span></>}<span>{members}</span>
       </>}>
       <ChannelTopicChips category={group.category} tags={group.tags} />

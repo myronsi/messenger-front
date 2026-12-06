@@ -91,4 +91,12 @@ describe('PublicNamePanel', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Make public' })); });
     expect(screen.getByRole('alert')).toHaveTextContent('This name is taken');
   });
+
+  it('explains that a group encrypted in the meantime cannot get a public name', async () => {
+    api.save.mockReturnValue({ unwrap: () => Promise.reject({ status: 409, data: { code: 'chat_encrypted' } }) });
+    render(<PublicNamePanel chatId="5" groupName="Hikers" publicName={null} />);
+    type('hikers');
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Make public' })); });
+    expect(screen.getByRole('alert')).toHaveTextContent("Encrypted groups can't have a public name");
+  });
 });

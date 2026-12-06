@@ -4,6 +4,7 @@ import { problemCode, problemStatus } from '@/shared/api/problem';
 import { createRecoveryKey, deriveRecoveryVerifier, formatRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
 import { getAccessToken } from '@/shared/auth/session';
 import { getTokenSubject } from '@/shared/auth/tokenClaims';
+import { setE2eeSetupState } from '@/shared/lib/e2eeSetupState';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { isOnboardingClosed, useE2eeOnboardingStopped } from '@/shared/lib/e2eeOnboarding';
 import { NotAuditedNote } from './NotAuditedNote';
@@ -19,6 +20,7 @@ import { randomKeyId } from '../model/secretStorage';
 import { isSetupRunning, protectHistory, ReauthAfterRecovery, readProtection, type ProtectionStatus, type SetupStep } from '../model/setup';
 import { clearSetupMarker, type SetupMarker } from '../model/setupMarker';
 import { useE2eeSession } from '../model/useE2eeSession';
+import { setupStateOf } from '../model/useSetupStateSync';
 import { FinishSetup } from './FinishSetup';
 import { PasskeyUnlockSettings } from './PasskeyUnlockSettings';
 import { UnlockWithPasskey } from './UnlockWithPasskey';
@@ -57,6 +59,8 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
   const [keysTick, setKeysTick] = useState(0);
   const [verifyError, setVerifyError] = useState('');
   const paused = useE2eeOnboardingStopped() && status === 'off';
+
+  useEffect(() => { if (status) setE2eeSetupState(setupStateOf(status)); }, [status]);
 
   useEffect(() => {
     if (!ready) return undefined;

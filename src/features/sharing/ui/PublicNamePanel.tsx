@@ -57,7 +57,8 @@ export const PublicNamePanel = ({ chatId, groupName, publicName, locked = false 
     } catch (caught) {
       const code = problemCode(caught);
       const status = (caught as { status?: unknown } | null)?.status ?? problemStatus(caught);
-      setError(code === 'already_exists' ? t.nameTaken : code === 'account_restricted' ? t.accountLimited
+      setError(code === 'chat_encrypted' ? translations.groupEncryption.publicNameRefused
+        : code === 'already_exists' ? t.nameTaken : code === 'account_restricted' ? t.accountLimited
         : status === 403 ? lockedText : code === 'validation_failed' ? t.publicNameRules : t.actionFailed);
     }
   };

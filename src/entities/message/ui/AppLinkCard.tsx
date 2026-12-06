@@ -186,9 +186,10 @@ const GroupCard = ({ preview, isMine, standalone, onOpen }: { preview: GroupPrev
   const grow = useGrowsIn(true);
   const { group } = preview;
   const members = count(translations.sharing.members, group.member_count);
+  const subtitle = [group.public_name ? `@${group.public_name}` : '', members, group.encrypted ? translations.groupEncryption.badge : ''];
   return (
     <Shell isMine={isMine} grow={grow} standalone={standalone} label={group.name} title={group.name}
-      subtitle={group.public_name ? `@${group.public_name} · ${members}` : members} onOpen={onOpen}
+      subtitle={subtitle.filter(Boolean).join(' · ')} onOpen={onOpen}
       media={(
         <span className="flex justify-center py-2">
           <PublicAvatar src={group.avatar_url} name={group.name} className="h-[72px] w-[72px] rounded-full object-cover" />

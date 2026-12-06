@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { en } from '@/shared/lang/en';
+import { resetE2eeSetupState, setE2eeSetupState } from '@/shared/lib/e2eeSetupState';
 import { readEnvelope, resetEncryptedTextCache, setEncryptedTextProvider, type EnvelopeToRead } from '@/shared/lib/encryptedText';
-import { encryptedEditable, encryptedPreview, envelopeOf, frankedAround, frankedOf } from './encryptedMessage';
+import { encryptedEditable, encryptedNotice, encryptedPreview, envelopeOf, frankedAround, frankedOf } from './encryptedMessage';
 import type { Message } from './types';
 
 const key = (id: number) => String.fromCharCode(65 + (id % 26)).repeat(43);
@@ -86,5 +88,19 @@ describe('encrypted media messages', () => {
     expect(encryptedPreview(album, state, { photoMessage: 'Photo', albumMessage: 'Album', fileMessagePreview: 'File' } as never)).toBe('Album · trip');
     expect(encryptedEditable(album)).toBe(true);
     expect(encryptedEditable(message(21, { type: 'file' }))).toBe(false);
+  });
+});
+
+describe('encrypted messages a member without setup cannot read', () => {
+  afterEach(() => resetE2eeSetupState());
+
+  it('asks to set up encryption instead of waiting for keys', () => {
+    setE2eeSetupState('needed');
+    expect(encryptedNotice({ kind: 'waiting' }, en)).toBe('Set up encryption to read this message');
+    expect(encryptedNotice({ kind: 'unavailable' }, en)).toBe('Set up encryption to read this message');
+    expect(encryptedNotice({ kind: 'failed' }, en)).toBe(en.encryptedFailed);
+    expect(encryptedNotice({ kind: 'text', text: 'hi', confirmed: true }, en)).toBe('hi');
+    setE2eeSetupState('done');
+    expect(encryptedNotice({ kind: 'waiting' }, en)).toBe(en.encryptedWaiting);
   });
 });
