@@ -10,7 +10,7 @@ export interface Answer {
 }
 
 export interface Transport {
-  send: (url: string, method: string, headers: Record<string, string>, body?: string) => Promise<Answer>;
+  send: (url: string, method: string, headers: Record<string, string>, body?: string | Uint8Array<ArrayBuffer>) => Promise<Answer>;
   close: () => void;
 }
 
