@@ -39,6 +39,22 @@ export const chatCleanup = {
     cleared: "Verlauf geleert",
     undo: "Rückgängig",
     undoCountdown: "Rückgängig, noch {seconds} Sekunden",
+    older: {
+      section: "Verschlüsselung",
+      action: "Ältere Nachrichten löschen",
+      infoRow: "Unverschlüsselten Verlauf löschen",
+      title: "Ältere Nachrichten löschen?",
+      points: [
+        "Die Nachrichten von vor dem Einschalten der Ende-zu-Ende-Verschlüsselung werden entfernt.",
+        "Die Verschlüsselungslinie und alles danach bleiben.",
+      ],
+      forMe: "Für dich verschwinden sie sofort. Der Server löscht sie, sobald alle Mitglieder das ebenfalls getan haben.",
+      everyone: "Für alle löschen",
+      everyoneHint: "Für alle Mitglieder vom Server entfernt. Dateien sind innerhalb von 24 Stunden weg. Gemeldete Nachrichten bleiben bei der Meldung.",
+      confirm: "Löschen",
+      deleted: "Ältere Nachrichten gelöscht",
+      nothing: "Es gibt keine älteren Nachrichten zum Löschen.",
+    },
   },
   blockUser: {
     title: "{name} blockieren?",

@@ -29,13 +29,13 @@ export const ChatCleanupDialog = ({ request, onCancel, onConfirm, busy }: ChatCl
     run();
   };
 
-  const title = kind === 'delete'
+  const title = kind === 'older' ? t.older.title : kind === 'delete'
     ? (target.isSaved ? t.deleteSavedTitle : fillTemplate(t.deleteTitle, name))
     : target.isSaved ? t.clearSavedTitle : fillTemplate(target.isGroup ? t.clearGroupTitle : t.clearTitle, name);
-  const points = kind === 'delete'
+  const points = kind === 'older' ? [...t.older.points, t.older.forMe] : kind === 'delete'
     ? fill(target.isSaved ? t.deleteSavedPoints : t.deletePoints)
     : fill(target.isSaved ? t.clearSavedPoints : !target.isGroup ? t.clearPoints : everyone ? t.clearGroupPoints : t.clearGroupMemberPoints);
-  const option = !everyone ? undefined : kind === 'delete'
+  const option = !everyone ? undefined : kind === 'older' ? { label: t.older.everyone, hint: t.older.everyoneHint } : kind === 'delete'
     ? { label: fillTemplate(t.alsoDeleteFor, name), hint: t.alsoDeleteHint }
     : target.isGroup
       ? { label: t.clearForAllMembers, hint: t.clearForAllHint }
@@ -47,7 +47,7 @@ export const ChatCleanupDialog = ({ request, onCancel, onConfirm, busy }: ChatCl
       title={title}
       points={points}
       option={option && { ...option, checked: forEveryone, onChange: setForEveryone }}
-      confirmText={kind === 'delete' ? t.deleteChat : t.clearHistory}
+      confirmText={kind === 'delete' ? t.deleteChat : kind === 'older' ? t.older.confirm : t.clearHistory}
       busy={busy}
       onCancel={() => close(onCancel)}
       onConfirm={() => onConfirm(forEveryone)}
