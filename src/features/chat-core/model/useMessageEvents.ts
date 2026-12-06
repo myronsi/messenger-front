@@ -127,7 +127,6 @@ export const useMessageEvents = ({
         else if (reaction) setMessages((previous) => removeReaction(previous, event.message_id, event.user_id, reaction));
         return;
       }
-        return;
       case 'is_read':
       case 'chat_list_read':
         setMessages((previous) => addReadReceipts(
