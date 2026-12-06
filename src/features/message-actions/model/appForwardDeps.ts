@@ -7,6 +7,7 @@ import { decryptedBlob } from '@/shared/e2eeMedia/decryptedMedia';
 import { sealPoll } from '@/shared/e2eePolls';
 import { encryptText, readEnvelope } from '@/shared/lib/encryptedText';
 import { resolveMediaUrl } from '@/shared/lib/resolveMediaUrl';
+import { groupMemberIds } from '@/entities/group';
 import { envelopeOf } from '@/entities/message';
 import type { AppForwardDeps, ForwardSource, TransferOptions, UploadedMedia } from './appForward';
 
@@ -71,4 +72,5 @@ export const appForwardDeps = (): AppForwardDeps => ({
   uploadPlain,
   ...(mediaUpload ? { uploadEncrypted: mediaUpload } : {}),
   send,
+  groupMembers: groupMemberIds,
 });

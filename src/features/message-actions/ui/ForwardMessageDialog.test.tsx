@@ -30,7 +30,10 @@ vi.mock('@/entities/chat', () => ({
     { id: '3', interlocutor_name: 'cleo', interlocutor_display_name: 'Cleo', is_pinned: true, pin_position: 0, last_message: null },
     { id: '4', interlocutor_id: '44', interlocutor_name: 'dora', interlocutor_display_name: 'Dora', encrypted_since: '2026-11-01T00:00:00Z', last_message: null },
   ] } }),
-  useGetGroupChatsQuery: () => ({ data: { groups: [{ chat_id: '7', name: 'Team', last_message: null }] } }),
+  useGetGroupChatsQuery: () => ({ data: { groups: [
+    { chat_id: '7', name: 'Team', last_message: null },
+    { chat_id: '8', name: 'Vault', last_message: null, encrypted_since: '2026-11-01T00:00:00Z' },
+  ] } }),
 }));
 vi.mock('@/entities/user', () => ({ useGetBlockedUsersQuery: () => ({ data: { users: [] } }) }));
 vi.mock('@/shared/api/currentUserApi', () => ({ useGetCurrentUserQuery: () => ({ data: { id: '5', username: 'alice' } }) }));
@@ -149,7 +152,7 @@ it('forwards a whole selection of messages to the chosen chats', async () => {
 it('offers encrypted chats only when the app can forward the message itself', () => {
   desktop();
   show(<ForwardMessageDialog open onOpenChange={vi.fn()} message={message} source={{ chatId: '10', message }} username="alice" />);
-  expect(names()).toEqual(['Cleo', 'Bob', 'Anna', 'Dora', 'Team']);
+  expect(names()).toEqual(['Cleo', 'Bob', 'Anna', 'Dora', 'Team', 'Vault']);
 });
 
 it('names the chat that failed, keeps the others sent and retries only the failed chat', async () => {

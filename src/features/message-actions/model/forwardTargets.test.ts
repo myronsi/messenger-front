@@ -163,6 +163,15 @@ describe('forward directions', () => {
     });
   });
 
+  it('encrypts for the current members of an encrypted group', async () => {
+    deps = makeDeps({ body: 'secret' });
+    const groupMembers = vi.fn(async () => ['1', '2', '3']);
+    await runWith(encryptedMessage(), [{ id: '40', encrypted: true, memberIds: [], group: true }], { ...deps, groupMembers } as never);
+    expect(groupMembers).toHaveBeenCalledWith('40');
+    expect(deps.encrypt).toHaveBeenCalledWith('40', ['1', '2', '3'], 'secret', undefined);
+    expect(sentTo(deps, '40')[0]).toMatchObject({ forwarded_from: { chat_id: '10', message_id: '42' }, franking_commitment: 'commit' });
+  });
+
   it('marks every app target unreadable when the source cannot be decrypted', async () => {
     const { states } = await runWith(encryptedMessage(), [plainTarget, sealedTarget], deps);
     expect(states.get('20')).toEqual({ status: 'failed', reason: 'unreadable' });

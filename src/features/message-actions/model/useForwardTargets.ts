@@ -23,6 +23,10 @@ export interface ForwardTarget {
   memberIds: string[];
 }
 
+const isEncryptedGroup = (group: { encrypted_since?: string | null; encrypted_until?: string | null }) => (
+  !!group.encrypted_since && !group.encrypted_until
+);
+
 const activityOf = (target: ForwardTarget) => (target.lastMessage?.timestamp ? parseUtcDate(target.lastMessage.timestamp).getTime() : 0);
 
 export const sortForwardTargets = (targets: ForwardTarget[]) => [...targets].sort((a, b) => {
@@ -57,10 +61,11 @@ export const useForwardTargets = (open: boolean, username: string, query: string
           encrypted: !!chat.encrypted_since, memberIds: chat.interlocutor_id != null ? [String(chat.interlocutor_id)] : [],
         };
       });
-    const groups: ForwardTarget[] = (groupChatsData?.groups || []).map((group) => ({
+    const groups: ForwardTarget[] = (groupChatsData?.groups || [])
+      .filter((group) => withEncrypted || !isEncryptedGroup(group)).map((group) => ({
       id: group.chat_id, name: group.name, handle: '', avatarUrl: resolveMediaUrl(group.avatar_url, DEFAULT_GROUP_AVATAR),
       type: 'group' as const, lastMessage: group.last_message, isPinned: !!group.is_pinned, pinPosition: group.pin_position ?? 0,
-      encrypted: false, memberIds: [],
+      encrypted: isEncryptedGroup(group), memberIds: [],
     }));
     return sortForwardTargets([...direct, ...groups]);
   }, [blockedUsersData?.users, directChatsData?.chats, groupChatsData?.groups, translations, username, withEncrypted]);

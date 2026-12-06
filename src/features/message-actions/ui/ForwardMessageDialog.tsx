@@ -101,7 +101,7 @@ const ForwardMessageDialog: React.FC<ForwardMessageDialogProps> = ({ open, onOpe
 
   const sendByApp = async (ids: EntityId[], name?: string) => {
     const chosen = ids.flatMap((id) => all.filter((target) => String(target.id) === String(id)));
-    const failed = await app.run(chosen.map((target) => ({ id: target.id, encrypted: target.encrypted, memberIds: target.memberIds })));
+    const failed = await app.run(chosen.map((target) => ({ id: target.id, encrypted: target.encrypted, memberIds: target.memberIds, group: target.type === 'group' })));
     if (!failed.length) {
       finish(ids, name);
       return;

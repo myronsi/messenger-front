@@ -14,6 +14,7 @@ export interface ForwardChat {
   id: EntityId;
   encrypted: boolean;
   memberIds: string[];
+  group?: boolean;
 }
 
 export interface ForwardSource {
@@ -42,6 +43,7 @@ export interface AppForwardDeps {
   uploadPlain(blob: Blob, upload: { kind: MediaKind; name: string } & TransferOptions): Promise<string>;
   uploadEncrypted?: (file: File, voice: boolean, options: TransferOptions) => Promise<UploadedMedia>;
   send(chatId: string, request: SendRequest, signal?: AbortSignal): Promise<void>;
+  groupMembers?: (chatId: string) => Promise<string[]>;
 }
 
 export type ForwardPayload =
@@ -196,14 +198,21 @@ const toPlain = async (
   };
 };
 
+const withMembers = async (deps: AppForwardDeps, target: ForwardChat): Promise<ForwardChat> => {
+  if (!target.encrypted || !target.group) return target;
+  if (!deps.groupMembers) throw new ForwardNotPossible('unsupported');
+  return { ...target, memberIds: await deps.groupMembers(String(target.id)) };
+};
+
 export const forwardByApp = async (
   deps: AppForwardDeps, source: ForwardSource, target: ForwardChat, payload: ForwardPayload, options: TransferOptions = {},
 ) => {
   if (payload.kind === 'unsupported') throw new ForwardNotPossible('unsupported');
   checkAborted(options.signal);
-  const request = target.encrypted
-    ? await toEncrypted(deps, source, target, payload, options)
-    : await toPlain(deps, source, target, payload, options);
+  const chat = await withMembers(deps, target);
+  const request = chat.encrypted
+    ? await toEncrypted(deps, source, chat, payload, options)
+    : await toPlain(deps, source, chat, payload, options);
   checkAborted(options.signal);
   await deps.send(String(target.id), request, options.signal);
   options.onProgress?.(100);
