@@ -3,7 +3,8 @@ import {
   closeProfile, confirmRecoveryReceipt, createEnglishContext, openChatFromList, openProfile, openSecuritySetting, waitForLoginPage, waitForMessenger,
 } from './helpers';
 import {
-  bubble, callApi, deleteAccounts, notDecrypted, reopenChat, signedUp, signIn, switchedChat, typeAndSend, type HistoryItem, type Person,
+  bubble, callApi, deleteAccounts, notDecrypted, reopenChat, signedUp, signedUpWithoutProtection, signIn, switchedChat, typeAndSend, type HistoryItem,
+  type Person,
 } from './e2ee';
 
 const verificationDialog = (page: Page) => page.getByTestId('verification-dialog');
@@ -85,7 +86,7 @@ type SharedHistory = { anna: Person; ben: Person; history: string; opened: Perso
 const withSharedHistory = async (browser: Browser, moment: string, body: (scene: SharedHistory) => Promise<void>) => {
   const run = Date.now().toString(36);
   const anna = await signedUp(browser, 'e2ee_anna');
-  const ben = await signedUp(browser, 'e2ee_ben');
+  const ben = await signedUpWithoutProtection(browser, 'e2ee_ben');
   const opened: Person[] = [];
   try {
     await switchedChat(anna, ben, `opener ${run}`);
@@ -152,7 +153,7 @@ test.describe('E2EE device verification on a backend with E2EE on', () => {
     test.setTimeout(300_000);
     const run = Date.now().toString(36);
     const anna = await signedUp(browser, 'e2ee_anna');
-    const ben = await signedUp(browser, 'e2ee_ben');
+    const ben = await signedUpWithoutProtection(browser, 'e2ee_ben');
     let benNew: Person | null = null;
     try {
       const chatId = await switchedChat(anna, ben, `opener ${run}`);

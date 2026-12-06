@@ -1,6 +1,6 @@
-import { expect, type Browser, type Page } from '@playwright/test';
+import { expect, request, type Browser, type Page } from '@playwright/test';
 import {
-  acceptChatRequestIfPresent, closeProfile, confirmRecoveryReceipt, createEnglishContext, createSmokeUser, openChatFromList, openPreviewChat,
+  acceptChatRequestIfPresent, closeProfile, confirmRecoveryReceipt, createEnglishContext, createSmokeUser, loginUser, openChatFromList, openPreviewChat,
   openProfile, openSecuritySetting, pageAccessToken, registerUser, sendMessage, waitForLoginPage, waitForMessenger, type SmokeUser,
 } from './helpers';
 
@@ -14,7 +14,8 @@ export const callApi = async <T,>(page: Page, path: string, method = 'GET', body
     });
     return { status: response.status, body: await response.json().catch(() => null) as unknown };
   }, { url: `${process.env.E2E_API_URL}${path}`, token, method, body });
-  expect(result.status, `${method} ${path}`).toBe(200);
+  expect(result.status, `${method} ${path}`).toBeGreaterThanOrEqual(200);
+  expect(result.status, `${method} ${path}`).toBeLessThan(300);
   return result.body as T;
 };
 
@@ -54,14 +55,22 @@ export const reopenChat = async (page: Page, chatName: string) => {
 
 export type HistoryItem = { id: string; type: string; content: string | null; is_deleted: boolean; encrypted?: { ciphertext: string } | null };
 
+const PROTECTED = 'History protected. Your keys are backed up and locked with your recovery key.';
+const ACCEPTED_TERMS = '2026-11-19';
+
 export const turnOnHistoryProtection = async (page: Page, user: SmokeUser) => {
   await openProfile(page);
   await openSecuritySetting(page, 'Recovery', 'History protection');
-  await page.getByRole('button', { name: 'Turn on history protection', exact: true }).click({ timeout: 30_000 });
-  await confirmRecoveryReceipt(page);
-  await page.getByLabel('Current password', { exact: true }).fill(user.password);
-  await page.getByRole('button', { name: 'Turn on', exact: true }).click();
-  await expect(page.getByText('History protection is on.', { exact: true })).toBeVisible({ timeout: 30_000 });
+  const turnOn = page.getByRole('button', { name: 'Turn on history protection', exact: true });
+  const protectedAtSignUp = page.getByText(PROTECTED, { exact: true });
+  await expect(turnOn.or(protectedAtSignUp).first()).toBeVisible({ timeout: 30_000 });
+  if (await turnOn.isVisible()) {
+    await turnOn.click();
+    await confirmRecoveryReceipt(page);
+    await page.getByLabel('Current password', { exact: true }).fill(user.password);
+    await page.getByRole('button', { name: 'Turn on', exact: true }).click();
+    await expect(page.getByText('History protection is on.', { exact: true })).toBeVisible({ timeout: 30_000 });
+  }
   await closeProfile(page);
 };
 
@@ -70,6 +79,26 @@ export const signedUp = async (browser: Browser, label: string) => {
   const page = await context.newPage();
   const user = createSmokeUser(label);
   await registerUser(page, user);
+  return { context, page, user };
+};
+
+export const signedUpWithoutProtection = async (browser: Browser, label: string) => {
+  const user = createSmokeUser(label);
+  const api = await request.newContext();
+  try {
+    const response = await api.post(`${process.env.E2E_API_URL}/auth/register`, {
+      data: { username: user.username, display_name: user.displayName, password: user.password, terms_version: ACCEPTED_TERMS, age_confirmed: true },
+    });
+    expect(response.ok(), `Registration returned HTTP ${response.status()}`).toBe(true);
+    const { access_token: token } = await response.json() as { access_token: string };
+    const signedOut = await api.post(`${process.env.E2E_API_URL}/auth/logout`, { headers: { Authorization: `Bearer ${token}` } });
+    expect(signedOut.ok(), `Signing out the registration session returned HTTP ${signedOut.status()}`).toBe(true);
+  } finally {
+    await api.dispose();
+  }
+  const context = await createEnglishContext(browser);
+  const page = await context.newPage();
+  await loginUser(page, user);
   return { context, page, user };
 };
 
@@ -157,6 +186,7 @@ export const attachAndSend = async (page: Page, files: PickedFile[], caption: st
   await typeAndSend(page, caption);
   await expect(bubble(page, caption)).toBeVisible({ timeout: 60_000 });
   await expect(bubble(page, caption).getByTestId('file-transfer-status')).toHaveCount(0, { timeout: 60_000 });
+  await expect(bubble(page, caption), 'the sent message is stored, not the local copy').toHaveAttribute('data-message-id', /^[1-9]\d*$/, { timeout: 60_000 });
 };
 
 export const drawPngs = async (page: Page, run: string, count: number): Promise<PickedFile[]> => {

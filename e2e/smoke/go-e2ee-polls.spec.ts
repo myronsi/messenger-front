@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { callApi, deleteAccounts, signedUp, switchedChat, type HistoryItem } from './e2ee';
+import { callApi, deleteAccounts, signedUp, signedUpWithoutProtection, switchedChat, type HistoryItem } from './e2ee';
 
 const SEALED_POLLS_ALPHA = 76;
 
@@ -22,7 +22,7 @@ test.describe('E2EE sealed polls on a backend with B10', () => {
   test('a quiz in an encrypted chat stays sealed on the server, and its answer opens only after voting', async ({ browser }) => {
     test.setTimeout(240_000);
     const anna = await signedUp(browser, 'e2ee_anna');
-    const ben = await signedUp(browser, 'e2ee_ben');
+    const ben = await signedUpWithoutProtection(browser, 'e2ee_ben');
     const run = Date.now().toString(36);
     const question = `Sealed quiz ${run}?`;
     const [wrong, right, why] = [`Red ${run}`, `Blue ${run}`, `Because ${run}`];
@@ -31,22 +31,27 @@ test.describe('E2EE sealed polls on a backend with B10', () => {
       await anna.page.getByTestId('attach-menu-button').click();
       await anna.page.getByRole('menuitem', { name: 'Poll' }).click();
       const composer = anna.page.getByTestId('poll-composer');
-      await composer.getByLabel('Question').fill(question);
-      await composer.getByLabel('Option 1', { exact: true }).fill(wrong);
-      await composer.getByLabel('Option 2', { exact: true }).fill(right);
-      await composer.getByLabel('Quiz mode').click();
-      await composer.getByRole('radio', { name: 'Option 2 is correct' }).click();
-      await composer.getByLabel('Explanation').fill(why);
-      await composer.getByRole('button', { name: 'Create quiz' }).click();
+      await composer.getByRole('textbox', { name: 'Question', exact: true }).fill(question);
+      await composer.getByRole('textbox', { name: 'Option 1', exact: true }).fill(wrong);
+      await composer.getByRole('textbox', { name: 'Option 2', exact: true }).fill(right);
+      await composer.getByRole('switch', { name: 'Quiz mode', exact: true }).click();
+      await composer.getByRole('radio', { name: 'Option 2 is correct', exact: true }).click();
+      await composer.getByRole('textbox', { name: 'Explanation', exact: true }).fill(why);
+      await composer.getByRole('button', { name: 'Create quiz', exact: true }).click();
+      await expect(composer).toBeHidden({ timeout: 30_000 });
       const annaPoll = anna.page.getByTestId('poll-message').filter({ hasText: question });
       await expect(annaPoll).toBeVisible({ timeout: 30_000 });
 
-      const history = await callApi<{ items: PollItem[] }>(anna.page, `/chats/${chatId}/messages`);
+      let history: { items: PollItem[] } = { items: [] };
+      await expect(async () => {
+        history = await callApi<{ items: PollItem[] }>(anna.page, `/chats/${chatId}/messages`);
+        expect(history.items.some((item) => item.type === 'poll'), 'the poll is stored').toBe(true);
+      }).toPass({ timeout: 30_000 });
       const stored = history.items.find((item) => item.type === 'poll');
       expect(stored?.encrypted?.ciphertext, 'the poll is an envelope').toBeTruthy();
       expect(stored?.poll ?? null, 'no plain poll on the server').toBeNull();
       expect(stored?.sealed_poll).toMatchObject({ quiz: true, anonymous: true });
-      expect(JSON.stringify(history), 'no question, option or explanation in the history').not.toContain(run);
+      for (const secret of [question, wrong, right, why]) expect(JSON.stringify(history), 'no question, option or explanation in the history').not.toContain(secret);
 
       const benPoll = ben.page.getByTestId('poll-message').filter({ hasText: question });
       await expect(benPoll).toBeVisible({ timeout: 30_000 });

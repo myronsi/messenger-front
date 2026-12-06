@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
-  attachAndSend, bubble, callApi, callApiStatus, deleteAccounts, drawPngs, expectAttachShown, reportAsSpam, signedUp, switchedChat,
+  attachAndSend, bubble, callApi, callApiStatus, deleteAccounts, drawPngs, expectAttachShown, reportAsSpam, signedUp, signedUpWithoutProtection, switchedChat,
 } from './e2ee';
 import { sendMessage } from './helpers';
 
@@ -10,7 +10,7 @@ test.describe('E2EE franked reports on a backend with E2EE on', () => {
   test('reporting an encrypted message sends the text the reporter decrypted, and the server refuses changed text', async ({ browser }) => {
     test.setTimeout(240_000);
     const anna = await signedUp(browser, 'e2ee_anna');
-    const ben = await signedUp(browser, 'e2ee_ben');
+    const ben = await signedUpWithoutProtection(browser, 'e2ee_ben');
     const run = Date.now().toString(36);
     const texts = [`before ${run}`, `reported ${run}`, `after ${run}`];
     try {
@@ -44,7 +44,7 @@ test.describe('E2EE franked reports on a backend with E2EE on', () => {
     test.skip(process.env.E2E_E2EE_PHOTOS !== '1', 'Needs encrypted photos and franked media reports in the front (F6b); set E2E_E2EE_PHOTOS=1');
     test.setTimeout(240_000);
     const anna = await signedUp(browser, 'e2ee_anna');
-    const ben = await signedUp(browser, 'e2ee_ben');
+    const ben = await signedUpWithoutProtection(browser, 'e2ee_ben');
     const run = Date.now().toString(36);
     const caption = `reported photo ${run}`;
     try {

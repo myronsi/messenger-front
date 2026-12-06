@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  attachAndSend, bubble, callApi, deleteAccounts, drawPngs, expectAttachShown, newEncryptedChat, notDecrypted, signedUp,
+  attachAndSend, bubble, callApi, deleteAccounts, drawPngs, expectAttachShown, newEncryptedChat, notDecrypted, signedUp, signedUpWithoutProtection,
   switchedChat, turnOnHistoryProtection, type HistoryItem, type Person,
 } from './e2ee';
 import { openChatFromList } from './helpers';
@@ -26,7 +26,7 @@ test.describe('E2EE forwards between encrypted chats', () => {
   test('a photo forwarded from one encrypted chat to another shows decoded with "Forwarded from", without a new upload', async ({ browser }) => {
     test.setTimeout(360_000);
     const anna = await signedUp(browser, 'e2ee_anna');
-    const ben = await signedUp(browser, 'e2ee_ben');
+    const ben = await signedUpWithoutProtection(browser, 'e2ee_ben');
     const cleo = await signedUp(browser, 'e2ee_cleo');
     const run = Date.now().toString(36);
     const caption = `forwarded photo ${run}`;
@@ -43,7 +43,7 @@ test.describe('E2EE forwards between encrypted chats', () => {
       });
       await bubble(anna.page, caption).click({ button: 'right' });
       await anna.page.getByRole('button', { name: 'Forward', exact: true }).click();
-      await anna.page.getByTestId('forward-target').filter({ hasText: cleo.user.username }).click();
+      await anna.page.getByTestId('forward-target').filter({ hasText: cleo.user.displayName }).click();
       await expect(anna.page.getByRole('dialog')).toBeHidden({ timeout: 60_000 });
       expect(uploads, 'no upload for a forward between encrypted chats').toEqual([]);
 

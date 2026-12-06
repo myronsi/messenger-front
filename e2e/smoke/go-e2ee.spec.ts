@@ -1,5 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { callApi, callApiStatus, bubble, encryptionLine, notDecrypted, reopenChat, signedUp, signIn, switchedChat, turnOnHistoryProtection, typeAndSend, type HistoryItem } from './e2ee';
+import {
+  callApi, callApiStatus, bubble, encryptionLine, notDecrypted, reopenChat, signedUp, signedUpWithoutProtection, signIn, switchedChat, turnOnHistoryProtection,
+  typeAndSend, type HistoryItem,
+} from './e2ee';
 import {
   createEnglishContext, openPreviewChat, sendMessage, waitForMessenger,
 } from './helpers';
@@ -80,7 +83,7 @@ test.describe('E2EE milestone 1 on a backend with E2EE on', () => {
   test('a direct chat switches to encryption; text, reply, edit and delete reach the other side and survive a reload, while the server holds only envelopes', async ({ browser }) => {
     test.setTimeout(300_000);
     const anna = await signedUp(browser, 'e2ee_anna');
-    const ben = await signedUp(browser, 'e2ee_ben');
+    const ben = await signedUpWithoutProtection(browser, 'e2ee_ben');
     const run = Date.now().toString(36);
     const plainBefore = `hello before the switch ${run}`;
     const first = `first ${run}`;

@@ -1,0 +1,131 @@
+name: E2EE smoke
+
+on:
+  schedule:
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+    inputs:
+      backend:
+        description: 'Backend tag: empty for scripts/backend-version, or go-master, go-sha-<sha>, vX.Y.Z'
+        required: false
+        default: ''
+  pull_request:
+    paths:
+      - .github/workflows/e2ee-smoke.yml
+      - scripts/backend-go-env.mjs
+      - scripts/backend-go-up.sh
+      - scripts/backend-up.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2ee-smoke-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  specs:
+    runs-on: ubuntu-latest
+    outputs:
+      files: ${{ steps.list.outputs.files }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Every go-e2ee spec file
+        id: list
+        run: echo "files=$(cd e2e/smoke && ls go-e2ee*.spec.ts | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
+
+  spec:
+    needs: specs
+    name: ${{ matrix.file }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        file: ${{ fromJSON(needs.specs.outputs.files) }}
+    env:
+      SPEC_FILE: ${{ matrix.file }}
+      BACKEND_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.backend || github.event_name != 'workflow_dispatch' && 'go-master' || '' }}
+      BACKEND_ENV_E2EE_SERVER_NAME: messenger-ci
+      BACKEND_ENV_AUTH_MAX_SESSIONS: '2'
+      E2E_API_URL: http://localhost:8000/api/v2
+      E2E_E2EE: '1'
+      E2E_E2EE_SERVER_NAME: messenger-ci
+      E2E_E2EE_FILES: '1'
+      E2E_E2EE_PHOTOS: '1'
+      E2E_E2EE_VOICE: '1'
+      E2E_E2EE_FORWARDS: '1'
+      E2E_SESSION_LIMIT: '2'
+      VITE_E2EE: 'true'
+      PLAYWRIGHT_HTML_OPEN: never
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --legacy-peer-deps --ignore-scripts
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Start the backend with E2EE on and install Chromium
+        run: |
+          bash scripts/backend-up.sh $BACKEND_TAG > backend-up.log 2>&1 & backend_pid=$!
+          ./node_modules/.bin/playwright install chromium > playwright-install.log 2>&1 & install_pid=$!
+          status=0
+          wait "$backend_pid" || status=1
+          wait "$install_pid" || status=1
+          for log in backend-up playwright-install; do
+            echo "::group::$log"
+            cat "$log.log"
+            echo "::endgroup::"
+          done
+          exit "$status"
+      - name: E2E smokes with E2EE on
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: e2ee-results.json
+        run: ./node_modules/.bin/playwright test "e2e/smoke/$SPEC_FILE" --global-timeout=1500000 --reporter=list,github,html,json
+      - name: Every test in the file ran
+        run: |
+          node --input-type=module -e "
+          import { readFileSync } from 'node:fs';
+          const report = JSON.parse(readFileSync('e2ee-results.json', 'utf8'));
+          const skipped = [];
+          const walk = (suite, path) => {
+            for (const spec of suite.specs ?? []) for (const test of spec.tests) if (test.status === 'skipped') skipped.push([...path, spec.title].join(' > '));
+            for (const child of suite.suites ?? []) walk(child, [...path, child.title]);
+          };
+          for (const suite of report.suites) walk(suite, [suite.title]);
+          console.log('expected', report.stats.expected, 'skipped', report.stats.skipped);
+          for (const title of skipped) console.log('::error title=Skipped E2EE test::' + title);
+          if (report.stats.expected === 0 || skipped.length > 0) process.exit(1);
+          "
+      - name: Backend logs
+        if: failure()
+        run: docker compose -f .backend-stack/compose.stack.yaml logs --tail 300 api worker
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: e2ee-smoke-${{ matrix.file }}
+          path: |
+            playwright-report
+            test-results
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Stop the backend
+        if: always()
+        run: bash scripts/backend-up.sh down
+
+  e2ee-smoke:
+    needs: spec
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every spec file passed
+        env:
+          RESULT: ${{ needs.spec.result }}
+        run: test "$RESULT" = success
