@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LanguageProvider } from '@/shared/contexts/LanguageProvider';
 import SelectedFiles from './SelectedFiles';
@@ -28,5 +28,19 @@ describe('SelectedFiles caption target', () => {
   it('says nothing when everything goes into one message', () => {
     renderFiles([file('a.png', 'image/png'), file('b.png', 'image/png')]);
     expect(screen.queryByTestId('caption-target')).not.toBeInTheDocument();
+  });
+});
+
+describe('SelectedFiles smaller video copy', () => {
+  it('shows the progress of the smaller copy and sends without it on request', () => {
+    const copies = { progress: 0.42, whenReady: vi.fn(), sendWithoutCopy: vi.fn() };
+    render(
+      <LanguageProvider>
+        <SelectedFiles files={[file('clip.mp4', 'video/mp4')]} removeLabel="Remove" addLabel="Add" canAdd={false} onAdd={vi.fn()} onRemove={vi.fn()} copies={copies} />
+      </LanguageProvider>,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Preparing video… 42%');
+    fireEvent.click(screen.getByRole('button', { name: 'Send without smaller copy' }));
+    expect(copies.sendWithoutCopy).toHaveBeenCalledOnce();
   });
 });

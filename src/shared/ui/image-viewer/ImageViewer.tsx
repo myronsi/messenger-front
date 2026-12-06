@@ -217,7 +217,7 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ images, initialIndex = 0, onC
             <div data-testid="image-viewer-chrome" inert={!chrome.visible} aria-hidden={!chrome.visible || undefined}
               className={`pointer-events-none fixed inset-0 z-10000 transition-opacity duration-200 ease-out ${chrome.visible ? 'opacity-100' : 'opacity-0'}`}>
             <ImageViewerHeader info={image.info} index={index} total={images.length} onShowInChat={image.onShowInChat} onClose={onClose} />
-            <ViewerToolbar
+            <ViewerToolbar original={!!image.fullUrl}
               canDownload={!isBroken || isVideo} isDownloading={isDownloading} deleteButtonRef={deleteButtonRef} onForward={image.onForward}
               onZoom={zoomBy} onDownload={() => void handleDownload()} onClose={fadeClose} onDraw={!isBroken && !isVideo ? image.onDraw : undefined}
               onDelete={image.onDelete ? () => setDeleting({ url: image.url, busy: false, failed: false }) : undefined} onMakeSticker={image.onMakeSticker}

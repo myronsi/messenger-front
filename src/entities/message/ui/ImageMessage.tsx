@@ -13,6 +13,7 @@ import { DrawingOverlay, type Drawing } from '@/shared/ui/drawing';
 import { UploadProgressRing } from './UploadProgress';
 import { AnimationVideo } from './AnimationVideo';
 import { placeholderDataURL } from '@/shared/lib/thumbhash';
+import { useLowDataMode } from '@/shared/lib/lowDataMode';
 import type { MediaProcessing } from '../model/types';
 
 const MAX_HEIGHT = 300;
@@ -53,7 +54,8 @@ const ImageMessage: React.FC<ImageMessageProps> = ({
   const [dimensions, setDimensions] = useState(() => knownSize ?? (isVideo ? undefined : getImageDimensions(fileUrl)));
   const [isLoaded, setIsLoaded] = useState(false);
   const [thumbnailFailed, setThumbnailFailed] = useState(false);
-  const previewUrl = thumbnailUrl && !thumbnailFailed ? thumbnailUrl : fileUrl;
+  const lowData = useLowDataMode() && !fileUrl.startsWith('blob:');
+  const previewUrl = thumbnailUrl && !thumbnailFailed ? thumbnailUrl : lowData ? displayUrl : fileUrl;
   const [shownAtOnce, setShownAtOnce] = useState(false);
   const [fadedIn, setFadedIn] = useState(false);
   useLayoutEffect(() => {
@@ -83,11 +85,12 @@ const ImageMessage: React.FC<ImageMessageProps> = ({
   const blur = isLoaded && (shownAtOnce || fadedIn) ? undefined : placeholderDataURL(placeholder);
   const optimizing = isVideo && (processing === 'queued' || processing === 'running');
   const preparing = !isVideo && !thumbnailUrl && (processing === 'queued' || processing === 'running');
+  const held = !isVideo && !preparing && !previewUrl;
 
   return (
     <>
       <div
-        className={`relative group max-w-full overflow-hidden rounded-2xl ${isVideo || preparing ? 'bg-muted' : ''}`}
+        className={`relative group max-w-full overflow-hidden rounded-2xl ${isVideo || preparing || held ? 'bg-muted' : ''}`}
         style={{
           width: `${Math.min(MAX_WIDTH, MAX_HEIGHT * (box.width / box.height))}px`,
           aspectRatio: `${box.width} / ${box.height}`,
@@ -103,13 +106,14 @@ const ImageMessage: React.FC<ImageMessageProps> = ({
               }} />
             <VideoPlayBadge className="absolute inset-0 m-auto transition-transform duration-200 group-hover:scale-110" />
           </button>
-        ) : preparing ? (
-          <button type="button" onClick={open} title={fileName} aria-label={fileName} aria-busy="true" data-testid="image-preparing"
-            className="block h-full w-full animate-pulse cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring" />
+        ) : preparing || held ? (
+          <button type="button" onClick={open} title={fileName} aria-label={fileName} aria-busy={preparing || undefined}
+            data-testid={preparing ? 'image-preparing' : 'image-held'}
+            className={`block h-full w-full ${preparing ? 'animate-pulse' : ''} cursor-pointer focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring`} />
         ) : (
           <AuthenticatedImage
             ref={imageRef}
-            src={previewUrl}
+            src={previewUrl ?? fileUrl}
             alt={fileName}
             loading="lazy"
             decoding="async"
@@ -127,7 +131,7 @@ const ImageMessage: React.FC<ImageMessageProps> = ({
               }
             }}
             onError={() => {
-              if (previewUrl !== fileUrl) setThumbnailFailed(true);
+              if (previewUrl !== fileUrl && !thumbnailFailed) setThumbnailFailed(true);
               else {
                 setIsLoaded(true);
                 onBroken?.();
@@ -143,7 +147,7 @@ const ImageMessage: React.FC<ImageMessageProps> = ({
             draggable={false}
           />
         )}
-        {!isVideo && animationUrl && isLoaded && <AnimationVideo url={animationUrl} label={fileName} onClick={open} className="rounded-2xl" />}
+        {!isVideo && animationUrl && isLoaded && !lowData && <AnimationVideo url={animationUrl} label={fileName} onClick={open} className="rounded-2xl" />}
         {optimizing && (
           <span data-testid="media-optimizing" className="pointer-events-none absolute left-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-xs">
             {translations.mediaOptimizing}
