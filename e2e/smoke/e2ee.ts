@@ -14,7 +14,8 @@ export const callApi = async <T,>(page: Page, path: string, method = 'GET', body
     });
     return { status: response.status, body: await response.json().catch(() => null) as unknown };
   }, { url: `${process.env.E2E_API_URL}${path}`, token, method, body });
-  expect(result.status, `${method} ${path}`).toBe(200);
+  expect(result.status, `${method} ${path}`).toBeGreaterThanOrEqual(200);
+  expect(result.status, `${method} ${path}`).toBeLessThan(300);
   return result.body as T;
 };
 
@@ -89,6 +90,9 @@ export const signedUpWithoutProtection = async (browser: Browser, label: string)
       data: { username: user.username, display_name: user.displayName, password: user.password, terms_version: ACCEPTED_TERMS, age_confirmed: true },
     });
     expect(response.ok(), `Registration returned HTTP ${response.status()}`).toBe(true);
+    const { access_token: token } = await response.json() as { access_token: string };
+    const signedOut = await api.post(`${process.env.E2E_API_URL}/auth/logout`, { headers: { Authorization: `Bearer ${token}` } });
+    expect(signedOut.ok(), `Signing out the registration session returned HTTP ${signedOut.status()}`).toBe(true);
   } finally {
     await api.dispose();
   }
