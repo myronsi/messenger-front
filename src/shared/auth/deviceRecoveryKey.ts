@@ -57,7 +57,7 @@ export const parseRecoveryKey = (value: string): ParsedRecoveryKey | null => {
   return key?.length === KEY_BYTES ? { kind: 'device', key } : null;
 };
 
-const hkdf = async (key: Uint8Array<ArrayBuffer>, info: string) => {
+export const hkdf = async (key: Uint8Array<ArrayBuffer>, info: string) => {
   const base = await crypto.subtle.importKey('raw', key, 'HKDF', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits(
     { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: new TextEncoder().encode(info) }, base, 256,

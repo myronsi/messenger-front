@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
 import { Monitor, Smartphone } from 'lucide-react';
+import { findHistoryUnlock, isE2eeEnabled, removeHistoryUnlock, type PasskeyUnlock } from '@/features/e2ee';
 import { recoveryApi, useGetPasskeysQuery } from '@/features/profile';
 import { apiClient } from '@/shared/api/client';
 import { registerPasskey } from '@/shared/api/passkeys';
@@ -9,6 +10,7 @@ import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { deviceLabel } from '@/shared/lib/deviceLabel';
 import { fillTemplate } from '@/shared/lib/fillTemplate';
 import { Button } from '@/shared/ui/button';
+import { Checkbox } from '@/shared/ui/checkbox';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { isTwoFactorCancelled } from '@/shared/ui/useTwoFactorConfirm';
@@ -32,10 +34,14 @@ export const PasskeySettings = ({ locked, enabled, overview }: { locked: boolean
   const [editing, setEditing] = useState<string | null>(null);
   const [renamed, setRenamed] = useState('');
   const [removing, setRemoving] = useState<string | null>(null);
+  const [historyUnlock, setHistoryUnlock] = useState<PasskeyUnlock | null>(null);
+  const [removeUnlockToo, setRemoveUnlockToo] = useState(true);
+  const unlockLookup = useRef(0);
   const supported = browserSupportsWebAuthn();
   const locale = localeOf(language);
   const removingLast = keys.length === 1 && Boolean(removing);
   const lastMethod = removingLast && overview !== undefined && !hasRecoveryBesidesPasskeys(overview);
+  const needsPassword = keys.length === 1 || (historyUnlock !== null && removeUnlockToo);
   const refresh = () => dispatch(recoveryApi.util.invalidateTags(['Auth']));
   const add = async () => {
     setBusy(true); setMessage('');
@@ -43,13 +49,27 @@ export const PasskeySettings = ({ locked, enabled, overview }: { locked: boolean
     catch (error) { if (!isTwoFactorCancelled(error)) setMessage(error instanceof Error ? error.message : t.passkeyCancelled); }
     finally { setBusy(false); }
   };
+  const startRemoving = (id: string) => {
+    const lookup = ++unlockLookup.current;
+    setRemoving(id); setPassword(''); setHistoryUnlock(null); setRemoveUnlockToo(true);
+    if (isE2eeEnabled()) void findHistoryUnlock(id).then(found => { if (unlockLookup.current === lookup) setHistoryUnlock(found); }, () => undefined);
+  };
+  const stopRemoving = () => { unlockLookup.current += 1; setRemoving(null); setPassword(''); setHistoryUnlock(null); };
   const remove = async () => {
     if (!removing) return;
     setBusy(true); setMessage('');
+    if (historyUnlock && removeUnlockToo) {
+      try { await twoFactor.confirm(code => removeHistoryUnlock(historyUnlock, { password, ...(code ? { code } : {}) })); }
+      catch (error) {
+        if (!isTwoFactorCancelled(error)) setMessage(t.historyUnlockRemoveFailed);
+        setBusy(false);
+        return;
+      }
+    }
     try {
       const result = await apiClient.DELETE('/auth/passkeys/{passkeyId}', { params: { path: { passkeyId: removing } }, body: { password } });
       if (result.error) throw new Error();
-      setRemoving(null); setPassword(''); setMessage(t.passkeyRemoved); refresh();
+      stopRemoving(); setMessage(t.passkeyRemoved); refresh();
     } catch { setMessage(t.passkeyRemoveFailed); }
     finally { setBusy(false); }
   };
@@ -82,7 +102,7 @@ export const PasskeySettings = ({ locked, enabled, overview }: { locked: boolean
           aria-label={fillTemplate(t.renameLabel, { name: key.name })} onClick={() => { setEditing(key.id); setRenamed(key.name); }}>{t.rename}</Button>
         <Button variant="ghost" className="h-11 px-2.5 text-[13px] text-destructive hover:text-destructive" disabled={busy || locked}
           aria-label={fillTemplate(t.removeLabel, { name: key.name })}
-          onClick={() => { setRemoving(key.id); setPassword(''); }}>{t.remove}</Button>
+          onClick={() => startRemoving(key.id)}>{t.remove}</Button>
       </li>)}</ul>}
       {editing && <form className="flex flex-wrap gap-2" onSubmit={event => { event.preventDefault(); void rename(); }}>
         <Input aria-label={t.newPasskeyName} value={renamed} onChange={event => setRenamed(event.target.value)} maxLength={64} required
@@ -93,13 +113,20 @@ export const PasskeySettings = ({ locked, enabled, overview }: { locked: boolean
       {removing && <div role="alert" className="flex flex-col gap-2">
         <p className="text-sm text-muted-foreground">{t.removeConfirm}</p>
         {lastMethod && <p className="text-sm font-medium text-destructive">{t.lastMethodWarning}</p>}
+        {historyUnlock && <>
+          <p className="text-sm text-muted-foreground">{t.passkeyUnlocksHistory}</p>
+          <label className="flex items-center gap-2 text-sm text-foreground">
+            <Checkbox checked={removeUnlockToo} disabled={busy} onCheckedChange={checked => setRemoveUnlockToo(checked === true)} />
+            {t.removeHistoryUnlockToo}
+          </label>
+        </>}
         <Label htmlFor="remove-passkey-password" className={securityLabel}>{t.currentPassword}</Label>
         <Input id="remove-passkey-password" type="password" autoComplete="current-password" className={securityInput} value={password}
           onChange={event => setPassword(event.target.value)} />
         <div className="flex flex-wrap gap-2">
-          <Button variant="destructive" className="h-11 bg-destructive hover:bg-destructive/90" disabled={busy || locked || (keys.length === 1 && !password)}
+          <Button variant="destructive" className="h-11 bg-destructive hover:bg-destructive/90" disabled={busy || locked || (needsPassword && !password)}
             onClick={() => { void remove(); }}>{t.confirmRemoval}</Button>
-          <Button variant="ghost" className="h-11" onClick={() => { setRemoving(null); setPassword(''); }}>{t.cancel}</Button>
+          <Button variant="ghost" className="h-11" onClick={stopRemoving}>{t.cancel}</Button>
         </div>
       </div>}
       {!supported ? <p className="text-sm text-muted-foreground">{t.noBrowserSupport}</p> : !removing && <form id="add-passkey-form" className="flex flex-col gap-3"

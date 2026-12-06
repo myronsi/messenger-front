@@ -1,4 +1,5 @@
 import type { CryptoRuntime } from './cryptoRuntime';
+import type { KeptSecrets } from './engine';
 import type { KeyApi } from './keyApi';
 import { randomKeyId } from './secretStorage';
 import { sendKeyRequests } from './sendKeyRequests';
@@ -13,12 +14,13 @@ export interface UnlockDeps {
   api: Pick<KeyApi, 'getAccountData' | 'getBackup' | 'send'>;
 }
 
-export const unlockWithRecoveryKey = async (deps: UnlockDeps, recoveryKey: Uint8Array<ArrayBuffer>) => {
-  const { runtime, api } = deps;
-  const imported = await restoreStoredSecrets(deps, recoveryKey, null, randomKeyId());
-  if (!imported.crossSigning && !imported.backup) throw new RecoveryKeyOpensNothing();
+export const completeUnlock = async ({ runtime, api }: UnlockDeps, imported: KeptSecrets, opensNothing: () => Error) => {
+  if (!imported.crossSigning && !imported.backup) throw opensNothing();
   if (imported.crossSigning) await runtime.use(async (engine) => sendKeyRequests(engine, api.send, await engine.crossSignThisDevice()));
   runtime.flushSoon();
   runtime.keysChanged();
   return imported;
 };
+
+export const unlockWithRecoveryKey = async (deps: UnlockDeps, recoveryKey: Uint8Array<ArrayBuffer>) =>
+  completeUnlock(deps, await restoreStoredSecrets(deps, recoveryKey, null, randomKeyId()), () => new RecoveryKeyOpensNothing());

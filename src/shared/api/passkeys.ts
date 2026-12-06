@@ -62,4 +62,12 @@ export const confirmWithPasskey = async (publicKey: Record<string, unknown>) => 
   return { ...credential };
 };
 
+export type PasskeyInfo = components['schemas']['Passkey'];
+
+export const listPasskeys = async (): Promise<PasskeyInfo[]> => {
+  const result = await apiClient.GET('/auth/passkeys');
+  if (result.error || !result.data) throw new ApiProblem(result.response.status, result.error);
+  return result.data.items;
+};
+
 export const isPasskeyCancelled = (error: unknown) => error instanceof Error && (error.name === 'NotAllowedError' || error.name === 'AbortError');
