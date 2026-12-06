@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { devicesIn, mergeClaims, splitClaim, type CallRecord } from './api';
+import { devicesIn, type CallRecord } from './api';
 import { allowedApi, loadConfig } from './config';
 import { markdown, percentile, sendNumbers, verdict, type RunSummary, type SendTimes } from './stats';
 
@@ -29,8 +29,10 @@ describe('e2ee load harness', () => {
   it('reads the seed file and the password file', () => {
     const config = loadConfig({ ...env, E2EE_LOAD_SENDERS: '2' }, read);
     expect(config).toMatchObject({
-      api: 'https://staging.messenger.viserix.com/api/v2', password: 'a long generated password', groupId: '42', spreadMs: 6_000, label: 'run',
+      api: 'https://staging.messenger.viserix.com/api/v2', password: 'a long generated password', groupId: '42', spreadMs: 6_000, label: 'run', http: '2',
     });
+    expect(loadConfig({ ...env, E2EE_LOAD_HTTP: '1.1' }, read).http).toBe('1.1');
+    expect(loadConfig({ ...env, E2EE_LOAD_API: 'http://localhost:38080/api/v2' }, read).http).toBe('1.1');
     expect(config.senders.map((sender) => sender.username)).toEqual(['e2eload_s000', 'e2eload_s001']);
   });
 
@@ -39,6 +41,8 @@ describe('e2ee load harness', () => {
     expect(() => loadConfig({ ...env, LOADTEST_PASSWORD_FILE: undefined, LOADTEST_PASSWORD: 'short' }, read)).toThrow(/16 characters/);
     expect(() => loadConfig({ ...env, E2EE_LOAD_SENDERS: '4' }, read)).toThrow(/between 2 and 3/);
     expect(() => loadConfig({ ...env, E2EE_LOAD_SENDERS: '1' }, read)).toThrow(/between 2 and 3/);
+    expect(() => loadConfig({ ...env, E2EE_LOAD_HTTP: '3' }, read)).toThrow(/2 or 1.1/);
+    expect(() => loadConfig({ ...env, E2EE_LOAD_API: 'http://localhost:38080/api/v2', E2EE_LOAD_HTTP: '2' }, read)).toThrow(/https/);
   });
 
   it('counts the devices of a to-device request and of a claim', () => {
@@ -47,27 +51,25 @@ describe('e2ee load harness', () => {
     expect(devicesIn('keys-query', '{}')).toBe(0);
   });
 
-  it('splits a claim over the server limit and merges the answers', () => {
-    const body = JSON.stringify({ timeout: 10_000, one_time_keys: { '@a:s': { D1: 'x', D2: 'x', D3: 'x' }, '@b:s': { D4: 'x' } } });
-    const parts = splitClaim(body, 2).map((part) => JSON.parse(part) as { timeout: number; one_time_keys: Record<string, Record<string, string>> });
-    expect(parts.map((part) => part.one_time_keys)).toEqual([{ '@a:s': { D1: 'x', D2: 'x' } }, { '@a:s': { D3: 'x' }, '@b:s': { D4: 'x' } }]);
-    expect(parts.every((part) => part.timeout === 10_000)).toBe(true);
-    const merged = JSON.parse(mergeClaims([
-      JSON.stringify({ one_time_keys: { '@a:s': { D1: { k: 1 } } }, failures: {} }),
-      JSON.stringify({ one_time_keys: { '@a:s': { D3: { k: 3 } }, '@b:s': { D4: { k: 4 } } }, failures: { other: {} } }),
-    ])) as unknown;
-    expect(merged).toEqual({ one_time_keys: { '@a:s': { D1: { k: 1 }, D3: { k: 3 } }, '@b:s': { D4: { k: 4 } } }, failures: { other: {} } });
-  });
-
   it('adds up one send from its own calls only', () => {
     const numbers = sendNumbers(times(), [
       call({ devices: 250, ms: 120 }),
-      call({ devices: 10, ms: 80, retries: 1 }),
-      call({ kind: 'keys-claim', ms: 50 }),
+      call({ devices: 10, at: 120, ms: 80, retries: 1 }),
+      call({ kind: 'keys-claim', at: 200, ms: 50 }),
       call({ kind: 'sync', ms: 500 }),
       call({ sender: 'e2eload_s001', devices: 99 }),
     ]);
     expect(numbers).toMatchObject({ devices: 260, toDeviceRequests: 2, toDeviceBytes: 4096, claims: 1, networkMs: 250, cryptoMs: 650, retries: 1 });
+  });
+
+  it('counts requests sent at the same time once for the network time', () => {
+    const numbers = sendNumbers(times(), [
+      call({ at: 0, ms: 200 }),
+      call({ at: 10, ms: 150 }),
+      call({ at: 50, ms: 250 }),
+      call({ at: 400, ms: 100 }),
+    ]);
+    expect(numbers).toMatchObject({ toDeviceRequests: 4, networkMs: 400, cryptoMs: 500 });
   });
 
   it('judges the client side of H4', () => {

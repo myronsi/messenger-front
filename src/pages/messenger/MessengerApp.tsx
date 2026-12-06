@@ -10,7 +10,8 @@ import { AddToPlaylistHost, PollCloseHost, ReactionBurstHost, startAudioSession 
 import { ClientSyncHost } from '@/features/client-sync';
 import { AttachHost } from '@/widgets/attach-host';
 import { NowPlayingHost } from '@/features/audio-player';
-import { MediaForwardHost } from '@/features/message-actions';
+import { MediaForwardHost, setForwardMediaUpload } from '@/features/message-actions';
+import { encryptItem, registerItemSealer } from '@/features/chat-core';
 import { useMessengerController } from './model/useMessengerController';
 import { chatPanelKey } from './model/messengerRoutes';
 import { useVisualViewport, visualViewportStyle } from '@/shared/lib/useVisualViewport';
@@ -90,6 +91,8 @@ const MessengerApp = ({ username, onLogout }: MessengerAppProps) => {
   const keyboardOpen = useKeyboardOpen(isMobile);
   const [settingsNavTarget, setSettingsNavTarget] = useState<HTMLDivElement | null>(null);
   useEffect(() => startAudioSession(), []);
+  useEffect(() => { setForwardMediaUpload(encryptItem); return () => setForwardMediaUpload(undefined); }, []);
+  useEffect(() => registerItemSealer(), []);
   const mainTab = useMainTab({ routeTab: isProfileOpen ? 'settings' : isMeOpen ? 'profile' : null, showRouteTab });
   const tabPanes = <MainTabPanes tab={mainTab.active} username={username} onShowChats={() => mainTab.select('chats')} onOpenGroup={openGroupFromProfile}
     isEditingProfile={mainTab.isEditingProfile} setEditingProfile={mainTab.setEditingProfile} />;

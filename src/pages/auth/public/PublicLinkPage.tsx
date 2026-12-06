@@ -5,7 +5,7 @@ import { plainEmoji } from '@/shared/lib/customEmoji';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { Button } from '@/shared/ui/button';
 import { PublicCard } from '@/shared/ui/profile/PublicCard';
-import { AdultBadge, ChannelTopicChips, isAdultChannel } from '@/entities/group';
+import { AdultBadge, ChannelTopicChips, EncryptedBadge, isAdultChannel } from '@/entities/group';
 import { fillTemplate } from '@/shared/lib/fillTemplate';
 import { localeOf } from '@/shared/lang/languages';
 import { AuthShell } from '../ui/AuthShell';
@@ -63,7 +63,9 @@ export const PublicLinkPage = ({ target }: { target: Target }) => {
     const { group } = result;
     body = (
       <PublicCard seed={group.public_name || group.name} name={group.name} avatarUrl={group.avatar_url} text={group.description}
-        subtitle={<>{isAdultChannel(group) && <><AdultBadge /><span aria-hidden="true">·</span></>}{group.public_name && <><span>@{group.public_name}</span><span aria-hidden="true">·</span></>}<span>{members(group.member_count)}</span></>}>
+        subtitle={<>{isAdultChannel(group) && <><AdultBadge /><span aria-hidden="true">·</span></>}
+          {group.encrypted && <><EncryptedBadge /><span aria-hidden="true">·</span></>}
+          {group.public_name && <><span>@{group.public_name}</span><span aria-hidden="true">·</span></>}<span>{members(group.member_count)}</span></>}>
         <ChannelTopicChips category={group.category} tags={group.tags} />
         <p className="text-sm text-muted-foreground">{t.signUpToJoin}</p>
         {actions}

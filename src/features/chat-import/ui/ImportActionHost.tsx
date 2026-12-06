@@ -3,7 +3,7 @@ import { UserX } from 'lucide-react';
 import { ActionDialog } from '@/shared/ui/ActionDialog';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { fillTemplate } from '@/shared/lib/fillTemplate';
-import { closeImportAction, useImportActionRequest } from '@/entities/message';
+import { closeImportAction, importNameOf, useImportActionRequest, useImportNamesVersion } from '@/entities/message';
 import { useDecideImportSenderMutation, useGetChatImportsQuery } from '../api/importApi';
 import { confirmedSenderOf } from '../model/chatImports';
 import { useImportMe } from './useChatImportMenu';
@@ -21,9 +21,10 @@ export const ImportActionHost = ({ onChanged }: ImportActionHostProps) => {
   const { data: imports = [] } = useGetChatImportsQuery(request?.chatId ?? '', { skip: !request });
   const [decide, { isLoading }] = useDecideImportSenderMutation();
   const [error, setError] = useState<string | null>(null);
+  useImportNamesVersion();
   if (!request || !info) return null;
-  const name = info.sender_name ?? '';
-  const key = confirmedSenderOf(imports, info.import_id, name, meId)?.key;
+  const name = info.sender_name ?? importNameOf(info.import_id, info.sender_key, request.message.sender_id) ?? '';
+  const key = confirmedSenderOf(imports, info.import_id, { key: info.sender_key, name }, meId)?.key;
   const close = () => {
     setError(null);
     closeImportAction();

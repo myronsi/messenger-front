@@ -2,8 +2,6 @@ import { getApiBaseUrl } from '@/shared/api/config';
 import { isPersistedId, type EntityId } from '@/shared/api/entityId';
 import type { Translations } from '@/shared/contexts/LanguageContext';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { apiClient } from '@/shared/api/client';
-import { contractData } from '@/shared/api/tasks';
 import { createTempMessageId } from '@/shared/api/tempMessageId';
 import { useLatestRef } from '@/shared/lib/useLatestRef';
 import { useDraftState } from '@/shared/hooks/useDraftState';
@@ -12,8 +10,10 @@ import { Message, ModalState } from '@/entities/message';
 import { chatApi, useCreateChatMutation } from '@/entities/chat';
 import { uploadWithProgress } from '@/shared/api/uploadWithProgress';
 import type { Drawing } from '@/shared/ui/drawing';
-import { appendMessageFiles, createLocalFileContent } from '@/features/chat-core';
+import { appendMessageFiles, createLocalFileContent, createPayloadEncryption } from '@/features/chat-core';
+import { EncryptionUnavailable } from '@/shared/lib/encryptedText';
 import { createPreviewSendQueue } from './previewSendQueue';
+import { membersOf, sendFirstMessage } from './firstMessage';
 
 const BASE_URL = getApiBaseUrl();
 
@@ -54,12 +54,13 @@ export const usePreviewChat = ({
   const [isCreatingPreviewChat, setIsCreatingPreviewChat] = useState(false);
   const [hasPendingApprovalRequest, setHasPendingApprovalRequest] = useState(false);
   const [previewModal, setPreviewModal] = useState<ModalState | null>(null);
-  const latest = useLatestRef({ username, chatName, onChatCreated });
+  const latest = useLatestRef({ username, chatName, onChatCreated, userId });
+  const createWith = (field = {}) => createChat({ user1: latest.current.username, user2: latest.current.chatName, ...field }).unwrap();
   const notifiedRef = useRef(false);
   const queueRef = useRef<ReturnType<typeof createPreviewSendQueue> | null>(null);
   const sendQueue = () => {
     queueRef.current ??= createPreviewSendQueue({
-      create: (initialMessage) => createChat({ user1: latest.current.username, user2: latest.current.chatName, initial_message: initialMessage }).unwrap(),
+      create: () => createWith(),
       onBusyChange: setIsCreatingPreviewChat,
       onDrained: (response) => {
         if (!response?.chat_id || response.approval_required || notifiedRef.current) return;
@@ -216,36 +217,30 @@ export const usePreviewChat = ({
     setPreviewMessageInput('');
     const listEntry = addOptimisticChatListEntry(sending);
     await sendQueue().enqueue(async (ensureChat) => {
-      const { created, carriedMessage } = ensureChat(content);
+      const { created, first } = ensureChat();
       try {
-        const response = await created;
-        if (response.approval_required) {
-          listEntry.undo();
-          setHasPendingApprovalRequest(true);
-          if (!carriedMessage) {
-            replacePreviewMessage(sending.id, { ...sending, delivery_error: translations.waitingForApproval || 'Waiting for user approval' });
-          } else if (response.already_pending) {
-            replacePreviewMessage(sending.id, null);
-            setPreviewModal({
-              type: 'error',
-              message: translations.alreadyWaitingForApproval || 'You already sent a request. Wait for approval before sending more messages.',
-            });
-          } else {
-            replacePreviewMessage(sending.id, createPendingApprovalPreviewMessage(content));
-          }
-          return;
-        }
-        if (!response.chat_id) throw new Error('Chat was not created');
-        if (!carriedMessage) {
-          contractData(await apiClient.POST('/chats/{chat_id}/messages', {
-            params: { path: { chat_id: String(response.chat_id) } },
-            body: { client_temp_id: String(sending.client_temp_id), type: 'text', content },
-          }));
+        const outcome = await sendFirstMessage(created, first, { content, clientTempId: String(sending.client_temp_id) }, {
+          ownId: latest.current.userId == null ? null : String(latest.current.userId), createWith,
+        });
+        if (outcome === 'sent') return;
+        listEntry.undo();
+        setHasPendingApprovalRequest(true);
+        if (outcome === 'waiting') {
+          replacePreviewMessage(sending.id, { ...sending, delivery_error: translations.waitingForApproval || 'Waiting for user approval' });
+        } else if (outcome === 'already-pending') {
+          replacePreviewMessage(sending.id, null);
+          setPreviewModal({
+            type: 'error',
+            message: translations.alreadyWaitingForApproval || 'You already sent a request. Wait for approval before sending more messages.',
+          });
+        } else {
+          replacePreviewMessage(sending.id, createPendingApprovalPreviewMessage(content));
         }
       } catch (error) {
         console.error('Failed to create chat/send message:', error);
         listEntry.undo();
-        replacePreviewMessage(sending.id, { ...sending, delivery_error: getDeliveryBlockedMessage() });
+        const notEncrypted = error instanceof EncryptionUnavailable;
+        replacePreviewMessage(sending.id, { ...sending, delivery_error: notEncrypted ? translations.messageNotEncrypted : getDeliveryBlockedMessage() });
       }
     });
   };
@@ -269,7 +264,10 @@ export const usePreviewChat = ({
         formData.append('chat_id', response.chat_id.toString());
         formData.append('client_temp_id', String(optimisticMessageId));
         if (caption.trim()) formData.append('caption', caption.trim());
-        await uploadWithProgress({
+        const encrypted = response.encrypted && createPayloadEncryption({
+          chatId: String(response.chat_id), members: membersOf(userId == null ? null : String(userId), response.user_id).map((id) => ({ id })),
+        }).upload;
+        await (encrypted || uploadWithProgress)({
           url: `${BASE_URL}/messages/upload`,
           formData,
           onProgress: updatePreviewUploadProgress.bind(null, optimisticMessageId),

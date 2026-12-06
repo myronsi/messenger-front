@@ -10,7 +10,7 @@ The create dialog offers two group types when the build has end-to-end encryptio
 
 | Type | Sends | Notes |
 |---|---|---|
-| Encrypted (up to 1,000), pre-selected | `encrypted: true` | Needs history protection on this device, otherwise the option is disabled with a hint. People who have not finished setup get an invitation instead of being added (the server decides); the dialog says so once someone is picked. |
+| Encrypted (up to 500), pre-selected | `encrypted: true` | Needs history protection on this device, otherwise the option is disabled with a hint. People who have not finished setup get an invitation instead of being added (the server decides); the dialog says so once someone is picked. |
 | Large group (up to 10,000, not encrypted) | nothing | The server keeps the messages readable. |
 
 Channels never show the choice. Switching an existing group, the setup path for members without setup and the
@@ -30,8 +30,9 @@ switch back to a large group come in F11.
 - **Tracked users:** opening an encrypted group tracks all its members, which sends one `keys/query`; after that only
   `device_lists.changed` updates them.
 - **Big shares** run in the crypto worker. A share that takes over a second shows "Securing message for N members…"
-  above the composer. The library splits a share into to-device requests of 250 messages; a `429` on any key request is
-  sent again after its `Retry-After` (at most 60 s, five times).
+  above the composer. The library splits a share into to-device requests of 250 messages; the app sends up to six of
+  them at once (`roomKeyShares.ts`) and leaves out the library's `org.matrix.msgid` (a log id) from each device's
+  message. A `429` on any key request is sent again after its `Retry-After` (at most 60 s, five times).
 - **E3:** when a member you verified changed identity, the share fails and the message is marked as not sent. The
   app then finds the changed members and shows the same banner as in direct chats for each of them; after **OK** or
   verifying again, resending works.

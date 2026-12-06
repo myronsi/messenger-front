@@ -1,4 +1,5 @@
 import type { EntityId } from '@/shared/api/entityId';
+import { importNameOf } from '@/entities/message';
 import type { ChatImport, ChatImportSender } from '../api/importTypes';
 
 export type ImporterRef = EntityId | { id: EntityId; display_name?: string | null; username?: string | null };
@@ -28,7 +29,16 @@ export const pendingForMe = (imports: readonly ChatImport[], meId: EntityId | nu
   return null;
 };
 
-export const confirmedSenderOf = (imports: readonly ChatImport[], importId: EntityId, name: string, meId: EntityId | null): ChatImportSender | null => (
+export interface SenderMatch {
+  key?: string | null;
+  name: string;
+}
+
+export const confirmedSenderOf = (imports: readonly ChatImport[], importId: EntityId, match: SenderMatch, meId: EntityId | null): ChatImportSender | null => (
   imports.find((item) => same(item.id, importId))?.senders
-    .find((sender) => sender.state === 'confirmed' && sender.name === name && same(sender.user_id, meId)) ?? null
+    .find((sender) => sender.state === 'confirmed' && (match.key ? sender.key === match.key : sender.name === match.name) && same(sender.user_id, meId)) ?? null
+);
+
+export const senderNameOf = (chatImport: Pick<ChatImport, 'id' | 'imported_by'>, sender: Pick<ChatImportSender, 'key' | 'name'>, fallback: string) => (
+  sender.name ?? importNameOf(chatImport.id, sender.key, importerId(chatImport)) ?? fallback
 );

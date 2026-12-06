@@ -34,10 +34,22 @@ export interface SendNumbers extends SendTimes {
 
 const SEAL_KINDS = new Set(['keys-query', 'keys-claim', 'to-device']);
 
+export const coveredMs = (calls: CallRecord[]) => {
+  let covered = 0;
+  let until = -Infinity;
+  for (const { at, ms } of [...calls].sort((a, b) => a.at - b.at)) {
+    const end = at + ms;
+    if (end <= until) continue;
+    covered += end - Math.max(at, until);
+    until = end;
+  }
+  return covered;
+};
+
 export const sendNumbers = (times: SendTimes, calls: CallRecord[]): SendNumbers => {
   const mine = calls.filter((call) => call.sender === times.sender);
   const toDevice = mine.filter((call) => call.kind === 'to-device');
-  const networkMs = mine.filter((call) => SEAL_KINDS.has(call.kind)).reduce((sum, call) => sum + call.ms, 0);
+  const networkMs = coveredMs(mine.filter((call) => SEAL_KINDS.has(call.kind)));
   return {
     ...times,
     devices: toDevice.reduce((sum, call) => sum + call.devices, 0),
@@ -64,6 +76,7 @@ const table = (rows: SendNumbers[]) => [
 export interface RunSummary {
   label: string;
   host: string;
+  http?: string;
   startedAt: string;
   members: number;
   removed: string;
@@ -99,7 +112,7 @@ export const markdown = (summary: RunSummary) => {
   return [
     `# E2EE load run "${summary.label}"`,
     '',
-    `${summary.startedAt}, API host ${summary.host}. Group of ${summary.members} members before the leave, ${summary.afterLeave.length} senders. Sender setup took ${ms(summary.setupMs)} ms in all. The owner removed member ${summary.removed} in ${ms(summary.removeMs)} ms.`,
+    `${summary.startedAt}, API host ${summary.host}${summary.http ? ` over HTTP/${summary.http}` : ''}. Group of ${summary.members} members before the leave, ${summary.afterLeave.length} senders. Sender setup took ${ms(summary.setupMs)} ms in all. The owner removed member ${summary.removed} in ${ms(summary.removeMs)} ms.`,
     '',
     '## H4, client side',
     '',
@@ -107,7 +120,7 @@ export const markdown = (summary: RunSummary) => {
     `- PUT /to-device as this client saw it, network included: p50 ${ms(v.toDeviceP50Ms)} ms, p95 ${ms(v.toDeviceP95Ms)} ms, max ${ms(v.toDeviceMaxMs)} ms (pass mark p95 ${TO_DEVICE_P95_MS} ms, judged on the server's log): **${pass(v.toDevicePass)}**.`,
     `- Every message after the leave was decrypted by its recipient: **${v.allDecrypted ? 'yes' : 'NO'}**. Every sender used a new session after the leave: **${v.allRotated ? 'yes' : 'NO'}**. Requests answered 429 and sent again: ${v.retries}.`,
     '- Not measured here: the server log p95, inbox rows and drops, steal and CPU credits (host), the phone.',
-    '- The harness splits a one-time key claim into parts of at most 1,000 devices, because the server refuses more; the app sends one claim (see the Claims column of the first share).',
+    '- The app splits a one-time key claim into parts of at most 1,000 devices, because the server refuses more; the Claims column of the first share counts the parts.',
     '',
     '## Share after the leave',
     '',

@@ -1,4 +1,5 @@
 import type { EntityId } from '@/shared/api/entityId';
+import type { SealedItem } from '@/shared/e2eeMedia/itemSealer';
 import type { SkipReason } from './importRequest';
 import { addImportSticker, FILE_HASH_KEY, fileDigest, STICKER_HASH_KEY, STICKER_KEY, type StickerCalls } from './importStickers';
 import { importTimer } from './importTimings';
@@ -87,6 +88,7 @@ const createSignal = () => {
 
 export const createImportFiles = (options: FileOptions, deps: FileDeps) => {
   const ids = new Map(Object.entries(options.uploaded));
+  const items = new Map<string, SealedItem>();
   const skipped = new Map<string, SkipReason>();
   const skippedHashes = new Map<string, SkipReason>();
   const seen = new Set<string>();
@@ -149,13 +151,15 @@ export const createImportFiles = (options: FileOptions, deps: FileDeps) => {
 
   const uploadOnce = (file: File, attachment: ParsedAttachment, hash: string | null) => once(hash === null ? null : FILE_HASH_KEY + hash, async () => {
     const known = hash === null ? undefined : ids.get(FILE_HASH_KEY + hash);
-    if (known !== undefined) return { id: known };
+    if (known !== undefined) return { id: known, item: items.get(FILE_HASH_KEY + hash) };
     const refused = hash === null ? undefined : skippedHashes.get(hash);
     if (refused !== undefined) return { skipped: refused };
     const uploaded = await inUploadSlot(() => timer('upload', () => withRetry(() => deps.upload(file, attachment, options.importId, options.signal), retry)));
     if (hash !== null) {
-      if ('id' in uploaded) ids.set(FILE_HASH_KEY + hash, uploaded.id);
-      else skippedHashes.set(hash, uploaded.skipped);
+      if ('id' in uploaded) {
+        ids.set(FILE_HASH_KEY + hash, uploaded.id);
+        if (uploaded.item) items.set(FILE_HASH_KEY + hash, uploaded.item);
+      } else skippedHashes.set(hash, uploaded.skipped);
     }
     return uploaded;
   });
@@ -174,6 +178,7 @@ export const createImportFiles = (options: FileOptions, deps: FileDeps) => {
       return;
     }
     ids.set(attachment.path, outcome.id);
+    if (outcome.item) items.set(attachment.path, outcome.item);
   };
 
   const placeOne = async (attachment: ParsedAttachment) => {
@@ -248,5 +253,5 @@ export const createImportFiles = (options: FileOptions, deps: FileDeps) => {
   };
 
   pump();
-  return { ids, skipped, total, done: () => seen.size, advance, ready, close, save };
+  return { ids, items, skipped, total, done: () => seen.size, advance, ready, close, save };
 };

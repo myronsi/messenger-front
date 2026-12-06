@@ -260,9 +260,9 @@ export interface Chat {
   is_request?: boolean;
   is_saved?: boolean;
   my_role?: string | null; group_mode?: components['schemas']['GroupMode'] | null;
-  pending_approval_request?: boolean;
-  pending_request_id?: EntityId;
+  pending_approval_request?: boolean; pending_request_id?: EntityId;
   pinned_message_count?: number;
+  encrypted_since?: string | null; encrypted_until?: string | null;
 }
 
 export type PinScope = 'me' | 'everyone';

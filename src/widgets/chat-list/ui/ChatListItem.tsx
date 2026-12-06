@@ -16,6 +16,7 @@ import { ROW_COLLAPSE_MS, ROW_SETTLE_MS, ROW_SLIDE_MS, useRowSwipe } from '../mo
 import SwipeArchiveBackdrop from './SwipeArchiveBackdrop';
 import { REORDER_SETTLE_MS } from '../model/usePinnedReorder';
 import { selfName } from '@/shared/lib/selfName';
+import { useE2eeSetupState } from '@/shared/lib/e2eeSetupState';
 import { EmojiText } from '@/shared/ui/CustomEmoji';
 
 type RowBinding = Omit<HTMLAttributes<HTMLElement>, 'ref'> & { ref?: Ref<HTMLElement> };
@@ -74,6 +75,7 @@ const ChatListItem: React.FC<ChatListItemProps> = ({
   const callEvent = chat.last_message?.system_event?.kind === 'call' ? chat.last_message.system_event : null;
   const unreadCount = chat.unread_count || 0;
   const mentionCount = chat.unread_mentions_count || 0;
+  const needsSetup = useE2eeSetupState() === 'needed' && chat.type === 'group' && !!chat.encrypted_since && !chat.encrypted_until;
   const isMuted = !!useChatMuteStatus(chat.id).mute;
   const channel = chat.type === 'group' && isChannelMode(chat.group_mode);
   const liveTypingUsers = useTypingUsers(chat.id);
@@ -203,6 +205,11 @@ const ChatListItem: React.FC<ChatListItemProps> = ({
                 : <EmojiText text={getLastMessagePreview(chat.last_message)} />}
             </>)}
           </div>
+          {needsSetup && (
+            <span data-testid="chat-setup-badge" className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+              {translations.groupEncryption.setupBadge}
+            </span>
+          )}
           {chat.is_pinned && !unreadCount && <Pin aria-label={translations.pinned} className={`h-3.5 w-3.5 shrink-0 rotate-45 ${muted}`} />}
           {mentionCount > 0 && (
             <span data-testid="chat-mention-badge" role="img" aria-label={translations.sharing.mentionBadge} title={translations.sharing.mentionBadge}

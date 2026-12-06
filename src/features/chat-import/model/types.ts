@@ -28,6 +28,7 @@ export interface ParsedMessage {
   notice?: ParsedNotice;
   replyToIndex?: number;
   forwardedFromName?: string;
+  header?: Record<string, string>;
 }
 
 export interface ParsedSender {

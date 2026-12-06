@@ -3,20 +3,33 @@ import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { isE2eeEnabled } from '@/shared/lib/e2eeFlag';
 import { fillTemplate } from '@/shared/lib/fillTemplate';
 import { setEncryptedTextProvider } from '@/shared/lib/encryptedText';
+import { openNotificationChatInApp } from '@/shared/lib/notifications/openChat';
 import { toast } from '@/shared/ui/sonner';
 import { loadE2eeSession } from '../model/runtimeLoader';
 import { createTextProvider } from '../model/textProvider';
+import { useSetupStateSync } from '../model/useSetupStateSync';
 import { answerPushDecryption } from '../push/answerPushes';
+import { SetupToJoinDialog } from './SetupToJoinDialog';
 import { VerificationDialog } from './VerificationDialog';
 
 const INTEGRITY_TOAST_ID = 'e2ee-integrity-failed';
 
+const showSetupNeeded = (chatId: string, texts: { setupNeeded: string; open: string }) => {
+  toast(texts.setupNeeded, {
+    id: `e2ee-setup-needed-${chatId}`,
+    duration: 15_000,
+    action: { label: texts.open, onClick: () => openNotificationChatInApp(chatId) },
+  });
+};
+
 const E2eeRuntime = () => {
   const { translations } = useLanguage();
-  const texts = useRef({ message: '', reload: '', sharing: '' });
+  const texts = useRef({ message: '', reload: '', sharing: '', setupNeeded: '', open: '' });
   texts.current = {
     message: translations.historyProtection.statusIntegrityFailed, reload: translations.updateReload, sharing: translations.groupEncryption.sharingHistory,
+    setupNeeded: translations.groupEncryption.setupNeededToast, open: translations.groupEncryption.open,
   };
+  useSetupStateSync((chatId) => showSetupNeeded(chatId, texts.current));
 
   useEffect(() => {
     if (!isE2eeEnabled()) return undefined;
@@ -54,7 +67,7 @@ const E2eeRuntime = () => {
       stop?.();
     };
   }, []);
-  return isE2eeEnabled() ? <VerificationDialog /> : null;
+  return isE2eeEnabled() ? <><VerificationDialog /><SetupToJoinDialog /></> : null;
 };
 
 export default E2eeRuntime;

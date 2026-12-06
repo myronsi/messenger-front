@@ -5,9 +5,9 @@ import { isGoApi } from '@/shared/api/goSocket';
 import { Button } from '@/shared/ui/button';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { fillTemplate } from '@/shared/lib/fillTemplate';
-import { IMPORT_SOURCE_NAMES } from '@/entities/message';
+import { IMPORT_SOURCE_NAMES, useImportNamesVersion } from '@/entities/message';
 import { useDecideImportSenderMutation, useGetChatImportsQuery } from '../api/importApi';
-import { importerName, pendingForMe } from '../model/chatImports';
+import { importerName, pendingForMe, senderNameOf } from '../model/chatImports';
 import { useChatMembers } from '../model/useMemberNames';
 import type { ImportChatTarget } from '../model/useImportTargets';
 import type { ImportMember } from '../model/senderSuggestions';
@@ -32,6 +32,7 @@ export const ImportConfirmBanner = ({ chat, hidden = false, onAnswered }: Import
   const { nameOf } = useChatMembers(source, !pending);
   const [decide, { isLoading }] = useDecideImportSenderMutation();
   const [failed, setFailed] = useState(false);
+  useImportNamesVersion();
   if (!pending || hidden) return null;
   const { chatImport, sender } = pending;
   const answer = async (decision: 'confirm' | 'decline') => {
@@ -51,7 +52,7 @@ export const ImportConfirmBanner = ({ chat, hidden = false, onAnswered }: Import
           total: chatImport.message_count.toLocaleString(),
           source: IMPORT_SOURCE_NAMES[chatImport.source],
           count: sender.message_count.toLocaleString(),
-          sender: sender.name ?? '',
+          sender: senderNameOf(chatImport, sender, t.unknownSender),
         })}</span>
       </p>
       {failed && <p role="alert" className="text-destructive">{t.failed}</p>}

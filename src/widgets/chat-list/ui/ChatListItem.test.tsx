@@ -6,6 +6,7 @@ import { applyTypingFrame, clearTypingUsers } from '@/entities/typing';
 import { en } from '@/shared/lang/en';
 import type { Chat } from '@/entities/message';
 import { clearDrafts, writeDraft, writeDraftContext } from '@/shared/lib/drafts';
+import { resetE2eeSetupState, setE2eeSetupState } from '@/shared/lib/e2eeSetupState';
 import ChatListItem from './ChatListItem';
 
 let snapshot = { preferences: { enabled: true, sound: true, previews: false }, mutes: [] as { chat_id: string; until: string }[] };
@@ -260,5 +261,21 @@ at noon`));
     render(<ChatListItem {...base} chat={chat} activeChatId="8" />);
     expect(screen.getByTestId('chat-draft-preview')).toHaveTextContent('Edit: fixed text');
     act(() => clearDrafts());
+  });
+
+  it('asks a member without setup to set up encryption for an encrypted group', () => {
+    const group = { ...chat, type: 'group', encrypted_since: '2026-12-01T00:00:00Z' } as Chat;
+    const item = (next: Chat) => <ChatListItem chat={next} activeChatId="8" isContextSelected={false} translations={en} getLastMessagePreview={() => ''}
+      getLastMessageTime={() => ''} isOwnLastMessage={() => false} isOwnLastMessageRead={() => false} onClick={vi.fn()} onContextMenu={vi.fn()} />;
+    const { rerender } = render(item(group));
+    expect(screen.queryByTestId('chat-setup-badge')).not.toBeInTheDocument();
+    act(() => setE2eeSetupState('needed'));
+    expect(screen.getByTestId('chat-setup-badge')).toHaveTextContent('Set up encryption');
+    rerender(item({ ...group, encrypted_until: '2026-12-02T00:00:00Z' }));
+    expect(screen.queryByTestId('chat-setup-badge')).not.toBeInTheDocument();
+    rerender(item(group));
+    act(() => setE2eeSetupState('done'));
+    expect(screen.queryByTestId('chat-setup-badge')).not.toBeInTheDocument();
+    act(() => resetE2eeSetupState());
   });
 });

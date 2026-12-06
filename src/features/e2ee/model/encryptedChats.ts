@@ -1,11 +1,13 @@
 import type { components } from '@/shared/api/generated/schema';
 import { POLL_MSGTYPE } from '@/shared/e2eePolls';
+import { IMPORT_HEADER_MSGTYPE } from '@/shared/lib/importHeader';
 import type { CryptoRuntime } from './cryptoRuntime';
 import type { CryptoEngine } from './engine';
 import type { KeyApi } from './keyApi';
 import type { DecryptResult } from './roomCrypto';
 import { canonicalJson } from '@/shared/lib/canonicalJson';
 import { createFrankingKey, FRANKING_FIELD, frankingCommitment, isFrankingKey } from './franking';
+import { sendRoomKeyShares } from './roomKeyShares';
 import { sendKeyRequests } from './sendKeyRequests';
 
 export type Envelope = components['schemas']['E2EEEnvelope'];
@@ -36,7 +38,9 @@ export interface SealedText {
   frankingCommitment: string;
 }
 
-export type ReadResult = { kind: 'text'; text: string; confirmed: boolean; frankingKey?: string; frankingCommitment?: string; content?: Record<string, unknown> } | Exclude<DecryptResult, { kind: 'decrypted' }>;
+export type ReadResult = {
+  kind: 'text'; text: string; confirmed: boolean; frankingKey?: string; frankingCommitment?: string; content?: Record<string, unknown>; header?: Record<string, unknown>;
+} | Exclude<DecryptResult, { kind: 'decrypted' }>;
 
 type Runtime = Pick<CryptoRuntime, 'use' | 'keysChanged'>;
 type Send = KeyApi['send'];
@@ -66,7 +70,7 @@ export const encryptText = (runtime: Runtime, send: Send, chatId: string, member
     await flushKeys(engine, send);
     const claim = await engine.missingSessions(users);
     if (claim) await sendKeyRequests(engine, send, [claim]);
-    await sendKeyRequests(engine, send, await engine.shareRoomKey(roomId, users));
+    await sendRoomKeyShares(engine, send, await engine.shareRoomKey(roomId, users));
     const frankingKey = createFrankingKey();
     const content = { ...(text.content ?? { msgtype: 'm.text', body: text.body }), [FRANKING_FIELD]: frankingKey };
     const encrypted = JSON.parse(await engine.encrypt(roomId, JSON.stringify(content))) as Record<string, unknown>;
@@ -89,6 +93,7 @@ const readOne = async (engine: CryptoEngine, server: string, read: EnvelopeToRea
   const committed = msgtype === 'm.text' ? body : canonicalJson(content);
   const franking = isFrankingKey(frankingKey) ? { frankingKey, frankingCommitment: await frankingCommitment(frankingKey, committed) } : {};
   if (msgtype === 'm.text') return { kind: 'text', text: body, confirmed: result.confirmed, ...franking };
+  if (msgtype === IMPORT_HEADER_MSGTYPE) return { kind: 'text', text: body, confirmed: result.confirmed, header: content, ...franking };
   return CONTENT_TYPES.has(msgtype) ? { kind: 'text', text: body, confirmed: result.confirmed, content, ...franking } : { kind: 'failed' };
 };
 

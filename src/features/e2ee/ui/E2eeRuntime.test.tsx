@@ -11,7 +11,9 @@ const mocks = vi.hoisted(() => {
     listeners,
     progress,
     state,
-    toast: { error: vi.fn(), loading: vi.fn(), dismiss: vi.fn() },
+    toast: Object.assign(vi.fn(), { error: vi.fn(), loading: vi.fn(), dismiss: vi.fn() }),
+    setupNeeded: { handler: null as ((chatId: string) => void) | null },
+    openChat: vi.fn(),
     stop: vi.fn(),
     session: {
       runtime: {
@@ -37,6 +39,11 @@ vi.mock('../model/runtimeLoader', () => ({ loadE2eeSession: async () => mocks.se
 vi.mock('@/shared/lib/encryptedText', () => ({ setEncryptedTextProvider: vi.fn() }));
 vi.mock('../model/textProvider', () => ({ createTextProvider: () => ({}) }));
 vi.mock('./VerificationDialog', () => ({ VerificationDialog: () => null }));
+vi.mock('./SetupToJoinDialog', () => ({ SetupToJoinDialog: () => null }));
+vi.mock('../model/useSetupStateSync', () => ({
+  useSetupStateSync: (handler: (chatId: string) => void) => { mocks.setupNeeded.handler = handler; },
+}));
+vi.mock('@/shared/lib/notifications/openChat', () => ({ openNotificationChatInApp: mocks.openChat }));
 
 beforeEach(() => {
   mocks.state.status = 'starting';
@@ -73,4 +80,16 @@ it('shows the progress of a large history bundle for a new member and closes it 
   expect(mocks.toast.dismiss).toHaveBeenCalledWith('e2ee-history-77');
   unmount();
   expect(mocks.progress.size).toBe(0);
+});
+
+it('offers to open a group that turned on encryption while this user has no setup', () => {
+  render(<E2eeRuntime />);
+  mocks.setupNeeded.handler?.('12');
+  expect(mocks.toast).toHaveBeenCalledWith('A group turned on end-to-end encryption. Set up encryption to keep reading it.', expect.objectContaining({
+    id: 'e2ee-setup-needed-12',
+    action: expect.objectContaining({ label: 'Open' }),
+  }));
+  const options = mocks.toast.mock.lastCall?.[1] as { action: { onClick: () => void } };
+  options.action.onClick();
+  expect(mocks.openChat).toHaveBeenCalledWith('12');
 });

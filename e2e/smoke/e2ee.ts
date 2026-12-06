@@ -30,7 +30,7 @@ export const callApiStatus = async (page: Page, path: string, method: string, bo
   }, { url: `${process.env.E2E_API_URL}${path}`, token, method, body });
 };
 
-export const encryptionLine = (page: Page) => page.getByTestId('system-message').filter({ hasText: 'Messages below are end-to-end encrypted' });
+export const encryptionLine = (page: Page) => page.getByTestId('system-message').filter({ hasText: /end-to-end encrypted\./ });
 export const bubble = (page: Page, text: string) => page.locator('[data-message-id]').filter({ hasText: text });
 export const notDecrypted = /Encrypted message|Waiting for the key for this message|This message can't be decrypted|Sent from a device its owner hasn't verified/;
 
@@ -82,18 +82,40 @@ export const signIn = async (page: Page, user: SmokeUser) => {
 
 export type Person = Awaited<ReturnType<typeof signedUp>>;
 
-export const switchedChat = async (anna: Person, ben: Person, opener: string) => {
-  await turnOnHistoryProtection(anna.page, anna.user);
-  await turnOnHistoryProtection(ben.page, ben.user);
-  await openPreviewChat(anna.page, ben.user.username);
-  await sendMessage(anna.page, opener);
-  await expect(encryptionLine(anna.page)).toBeVisible({ timeout: 30_000 });
-  if (!await acceptChatRequestIfPresent(ben.page, anna.user.username)) await openChatFromList(ben.page, anna.user.username);
-  await expect(encryptionLine(ben.page)).toBeVisible({ timeout: 30_000 });
-  const chats = await callApi<{ items: { id: string; encrypted_since?: string | null }[] }>(ben.page, '/chats');
+export const encryptedChatId = async (page: Page) => {
+  const chats = await callApi<{ items: { id: string; encrypted_since?: string | null }[] }>(page, '/chats');
   const chat = chats.items.find((item) => item.encrypted_since);
   expect(chat, 'chat with encrypted_since').toBeDefined();
   return chat!.id;
+};
+
+const openFromAnna = async (anna: Person, ben: Person, opener: string) => {
+  await openPreviewChat(anna.page, ben.user.username);
+  await sendMessage(anna.page, opener);
+  if (!await acceptChatRequestIfPresent(ben.page, anna.user.username)) await openChatFromList(ben.page, anna.user.username);
+  await expect(bubble(ben.page, opener)).toBeVisible({ timeout: 30_000 });
+};
+
+export const switchedChat = async (anna: Person, ben: Person, opener: string) => {
+  await turnOnHistoryProtection(anna.page, anna.user);
+  await openFromAnna(anna, ben, opener);
+  await turnOnHistoryProtection(ben.page, ben.user);
+  await reopenChat(ben.page, anna.user.username);
+  await expect(encryptionLine(ben.page)).toBeVisible({ timeout: 30_000 });
+  await reopenChat(anna.page, ben.user.username);
+  await expect(encryptionLine(anna.page)).toBeVisible({ timeout: 30_000 });
+  return encryptedChatId(ben.page);
+};
+
+export const newEncryptedChat = async (anna: Person, ben: Person, opener: string) => {
+  await openFromAnna(anna, ben, opener);
+  const chatId = await encryptedChatId(ben.page);
+  const history = await callApi<{ items: HistoryItem[] }>(ben.page, `/chats/${chatId}/messages`);
+  expect(JSON.stringify(history), 'plaintext on the server').not.toContain(opener);
+  expect(history.items.map((item) => item.type), 'a new encrypted chat has no encryption_enabled line').toEqual(['text']);
+  expect(history.items[0].encrypted?.ciphertext).toBeTruthy();
+  for (const page of [anna.page, ben.page]) await expect(encryptionLine(page)).toHaveCount(0);
+  return chatId;
 };
 
 export const deleteAccounts = async (people: Person[]) => {

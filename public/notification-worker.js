@@ -10,6 +10,7 @@ const ACTION_TITLES = {
     reply: 'Reply', read: 'Mark as read', many: (n) => `${n} new messages`, call: 'Incoming call', groupCall: 'Incoming group call',
     missed: 'Missed call', ended: 'Call ended', answered: 'Answered on another device',
     birthday: (name) => `${name} has a birthday today`, someoneBirthday: 'Someone you chat with has a birthday today',
+    setupNeeded: 'This group turned on end-to-end encryption. Set up encryption to keep reading it.',
     newMessage: 'New message', photo: 'Photo', video: 'Video', audio: 'Audio', voice: 'Voice message', file: 'File', album: 'Album',
     sticker: 'Sticker', poll: 'Poll', contact: 'Contact', location: 'Location',
     mentioned: (name, chat) => (chat ? `${name} mentioned you in ${chat}` : `${name} mentioned you`), mentionHidden: 'You were mentioned',
@@ -18,6 +19,7 @@ const ACTION_TITLES = {
     reply: 'Ответить', read: 'Прочитано', many: (n) => `Новых сообщений: ${n}`, call: 'Входящий звонок', groupCall: 'Входящий групповой звонок',
     missed: 'Пропущенный звонок', ended: 'Звонок завершён', answered: 'Принят на другом устройстве',
     birthday: (name) => `У ${name} сегодня день рождения`, someoneBirthday: 'У одного из собеседников сегодня день рождения',
+    setupNeeded: 'В группе включили сквозное шифрование. Настройте шифрование, чтобы читать её дальше.',
     newMessage: 'Новое сообщение', photo: 'Фото', video: 'Видео', audio: 'Аудио', voice: 'Голосовое сообщение', file: 'Файл', album: 'Альбом',
     sticker: 'Стикер', poll: 'Опрос', contact: 'Контакт', location: 'Место',
     mentioned: (name, chat) => (chat ? `${name} упоминает вас в ${chat}` : `${name} упоминает вас`), mentionHidden: 'Вас упомянули',
@@ -26,6 +28,7 @@ const ACTION_TITLES = {
     reply: 'Responder', read: 'Marcar como leído', many: (n) => `${n} mensajes nuevos`, call: 'Llamada entrante', groupCall: 'Llamada grupal entrante',
     missed: 'Llamada perdida', ended: 'Llamada finalizada', answered: 'Respondida en otro dispositivo',
     birthday: (name) => `${name} cumple años hoy`, someoneBirthday: 'Alguien con quien chateas cumple años hoy',
+    setupNeeded: 'Este grupo activó el cifrado de extremo a extremo. Configura el cifrado para seguir leyéndolo.',
     newMessage: 'Nuevo mensaje', photo: 'Foto', video: 'Vídeo', audio: 'Audio', voice: 'Mensaje de voz', file: 'Archivo', album: 'Álbum',
     sticker: 'Sticker', poll: 'Encuesta', contact: 'Contacto', location: 'Ubicación',
     mentioned: (name, chat) => (chat ? `${name} te mencionó en ${chat}` : `${name} te mencionó`), mentionHidden: 'Te mencionaron',
@@ -34,6 +37,7 @@ const ACTION_TITLES = {
     reply: 'Antworten', read: 'Als gelesen markieren', many: (n) => `${n} neue Nachrichten`, call: 'Eingehender Anruf', groupCall: 'Eingehender Gruppenanruf',
     missed: 'Verpasster Anruf', ended: 'Anruf beendet', answered: 'Auf einem anderen Gerät angenommen',
     birthday: (name) => `${name} hat heute Geburtstag`, someoneBirthday: 'Jemand, mit dem du schreibst, hat heute Geburtstag',
+    setupNeeded: 'Diese Gruppe hat die Ende-zu-Ende-Verschlüsselung eingeschaltet. Richte die Verschlüsselung ein, um sie weiter zu lesen.',
     newMessage: 'Neue Nachricht', photo: 'Foto', video: 'Video', audio: 'Audio', voice: 'Sprachnachricht', file: 'Datei', album: 'Album',
     sticker: 'Sticker', poll: 'Umfrage', contact: 'Kontakt', location: 'Standort',
     mentioned: (name, chat) => (chat ? `${name} hat dich in ${chat} erwähnt` : `${name} hat dich erwähnt`), mentionHidden: 'Du wurdest erwähnt',
@@ -211,6 +215,16 @@ async function showBirthdayNotification(data) {
     data: { chat_id: String(data.chat_id), user_id: user, kind: 'birthday' },
   });
 }
+async function showSetupNotification(data) {
+  const user = String(data.user_id);
+  const titles = titlesFor(await notificationSettings());
+  const title = data.preview === true && typeof data.title === 'string' && data.title ? data.title : 'Messenger';
+  if (user !== await notificationAccount()) return;
+  await self.registration.showNotification(title, {
+    body: titles.setupNeeded, icon: APP_ICON, badge: '/pwa-64x64.png', tag: `e2ee-setup-${data.chat_id}`, renotify: false, silent: !data.sound,
+    data: { chat_id: String(data.chat_id), user_id: user, kind: 'e2ee_setup_needed' },
+  });
+}
 async function showChatNotification(data) {
   const tag = `chat-${data.chat_id}`;
   const user = String(data.user_id);
@@ -370,6 +384,10 @@ self.addEventListener('push', (event) => {
     }
     if (!/^\d+$/.test(String(data.chat_id))) return;
     if (!Number.isFinite(data.expires_at) || data.expires_at * 1000 < Date.now()) return;
+    if (data.kind === 'e2ee_setup_needed') {
+      await showSetupNotification(data);
+      return;
+    }
     if (data.kind === 'birthday') {
       await showBirthdayNotification(data);
       return;

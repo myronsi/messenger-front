@@ -5,6 +5,8 @@ import { ChatHeaderSearch, PostCommentsContext, asChannelPosts, type Message, ty
 import { CommentThreadPanel } from '@/features/channel-comments';
 import { unescapeCurlyBraces, useSecuringMembers } from '@/features/chat-core';
 import { ContactVerification, HistoryLoading } from '@/features/e2ee';
+import { SetupNeededComposer } from '@/features/group-encryption';
+import { useE2eeSetupState } from '@/shared/lib/e2eeSetupState';
 import { fillTemplate } from '@/shared/lib/fillTemplate';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
@@ -55,6 +57,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
   } = model;
   const securing = useSecuringMembers(String(chatId));
   const groupEncryptionText = useLanguage().translations.groupEncryption;
+  const setupNeeded = useE2eeSetupState() === 'needed' && encrypted;
   const channel = isChannelMode(groupDetails?.group_mode);
   const suspended = channel && isSuspendedChannel(groupDetails);
   const canPost = canPostAs(groupDetails?.group_mode, groupDetails?.current_user_role) && !suspended;
@@ -144,7 +147,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
             {fillTemplate(groupEncryptionText.securing, { count: securing.toLocaleString() })}
           </p>
         )}
-        {canPost ? <MessageComposer
+        {setupNeeded ? <SetupNeededComposer /> : canPost ? <MessageComposer
           ref={messageInputRef}
           draftRef={composerDraftRef} setReplyTo={setReplyTo} setEditingMessage={setEditingMessage}
           replyTo={replyTo}
@@ -276,6 +279,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
           if (!open) setForwardMessage(null);
         }}
         message={forwardMessage}
+        source={forwardMessage ? { chatId, message: forwardMessage } : null}
         username={username}
       />
     </div>

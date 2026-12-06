@@ -14,3 +14,4 @@ export {
   createPayloadEncryption, encryptingSocket, useEncryptingSocket, type EncryptedMember, type EncryptPayload, type SealContent,
 } from './model/encryptedSend';
 export { useSecuringMembers } from './model/securingStatus';
+export { encryptItem, registerItemSealer } from './model/encryptedUpload';

@@ -39,3 +39,10 @@ describe('notification worker labels for encrypted media', () => {
     expect(await encrypted('album')).toBe('Album');
   });
 });
+
+describe('notification worker setup pushes', () => {
+  it('asks to set up encryption instead of showing a message line', async () => {
+    expect(await shownBody({ kind: 'e2ee_setup_needed', message_id: '', title: 'Team', body: 'Mai turned on end-to-end encryption.' }))
+      .toBe('This group turned on end-to-end encryption. Set up encryption to keep reading it.');
+  });
+});

@@ -5,14 +5,15 @@ import type { GroupSharingView } from './GroupSharingPage';
 
 interface Props {
   publicName: string | null;
+  encrypted?: boolean;
   onOpen: (view: GroupSharingView) => void;
 }
 
-const GroupSharingRows: React.FC<Props> = ({ publicName, onOpen }) => {
+const GroupSharingRows: React.FC<Props> = ({ publicName, encrypted = false, onOpen }) => {
   const t = useLanguage().translations.sharing;
   const rows: { view: GroupSharingView; label: string; icon: typeof Link2; value?: string }[] = [
     { view: 'invites', label: t.inviteLinks, icon: Link2 },
-    { view: 'public', label: t.publicGroup, icon: Globe, value: publicName ? `@${publicName}` : undefined },
+    ...(encrypted ? [] : [{ view: 'public' as const, label: t.publicGroup, icon: Globe, value: publicName ? `@${publicName}` : undefined }]),
     { view: 'bans', label: t.removedMembers, icon: Ban },
   ];
   return (

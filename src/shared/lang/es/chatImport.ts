@@ -28,6 +28,8 @@ export const chatImport = {
       busy: 'Ya tienes una importación en curso en otro chat. Termínala o elimínala primero.',
       otherTab: 'Ya hay una importación en curso en otra pestaña o ventana. Espera a que termine.',
       wrongFile: 'Este no es el archivo con el que empezó la importación.',
+      encryptionUnavailable: 'Este chat tiene cifrado de extremo a extremo y el cifrado aún no está listo en este dispositivo. Termina la configuración o inténtalo de nuevo en un momento.',
+      refused: 'El servidor rechazó los mensajes {from} a {to}, así que la importación se detuvo ahí.',
     },
     preview: {
       messages: '{count} mensajes',
@@ -66,6 +68,7 @@ export const chatImport = {
     },
     done: '{count} mensajes importados.',
     stickerPack: 'Stickers importados',
+    encryptedHeader: 'Historial importado de {source}. Personas: {names}.',
     resume: {
       title: '¿Continuar la importación?',
       hint: 'La importación de «{name}» se detuvo en el mensaje {index} de {total}. Elige la misma exportación para continuar. Sin progreso durante 24 horas se elimina.',
@@ -140,6 +143,7 @@ export const chatImport = {
       yes: 'Sí, son míos',
       no: 'No',
       failed: 'No se pudo guardar tu respuesta. Inténtalo de nuevo.',
+      unknownSender: 'una persona de la importación',
     },
     notMine: 'No son mis mensajes',
     notMineTitle: '¿Desvincular estos mensajes?',
