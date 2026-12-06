@@ -37,6 +37,7 @@ export const buildMessageFromSocketEvent = (
   system_event: event.system_event,
   sticker: event.sticker,
   poll: event.poll,
+  sealed_poll: event.sealed_poll,
   contact: event.contact,
   location: event.location,
   is_deleted: event.is_deleted || false,

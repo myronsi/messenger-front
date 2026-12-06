@@ -1,6 +1,8 @@
 import type { EntityId } from '@/shared/api/entityId';
 import { describe, expect, it, vi } from 'vitest';
-import type { Message } from '@/entities/message';
+import type { ServerEvent } from '@myronsi/messenger-api';
+import { applySealedPollUpdate, type Message } from '@/entities/message';
+import { goServerEvent } from '@/shared/api/goSocket';
 import {
   addReadReceipts,
   addReaction,
@@ -42,6 +44,25 @@ describe('buildMessageFromSocketEvent', () => {
   it('keeps the signature of a signed channel post', () => {
     expect(buildMessageFromSocketEvent(event({ signature: 'Adam' }), { currentUserId: 2, username: 'bob' }).signature).toBe('Adam');
     expect(buildMessageFromSocketEvent(event(), { currentUserId: 2, username: 'bob' }).signature).toBeNull();
+  });
+
+  it('keeps the sealed poll of an encrypted poll that arrives live, so it is drawn as a poll and takes vote updates', () => {
+    const sealed = {
+      anonymous: true, quiz: false, close_at: null, closed_at: null, can_close: false, version: 0, total_voters: 0, my_vote: null,
+      reveal_key: null, votes_visible: true,
+    };
+    const envelope = { algorithm: 'm.megolm.v1.aes-sha2', ciphertext: 'cipher', session_id: 's', sender_key: 'k', device_id: 'd' };
+    const message = {
+      id: '30', chat_id: '5', type: 'poll', content: null, created_at: '2026-12-06T16:00:00Z', reactions: [],
+      sender: { id: '7', username: 'anna', display_name: 'Anna' }, encrypted: envelope, franking: { commitment: 'c', tag: 't', key_id: 'k1' },
+      sealed_poll: sealed,
+    };
+    const live = goServerEvent({ type: 'message', event_id: '1', chat_id: '5', data: { message } } as unknown as ServerEvent, '5');
+
+    const result = buildMessageFromSocketEvent(live as NewMessageEvent, { currentUserId: '8', username: 'ben' });
+
+    expect(result).toMatchObject({ id: '30', encrypted: envelope, sealed_poll: sealed });
+    expect(applySealedPollUpdate([result], '30', { ...sealed, version: 1, total_voters: 1 })[0].sealed_poll).toMatchObject({ version: 1, total_voters: 1 });
   });
 });
 
