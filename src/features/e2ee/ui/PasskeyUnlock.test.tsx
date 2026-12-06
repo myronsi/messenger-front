@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PasskeyOpensNothing, PasskeyWithoutPrf, type PasskeyUnlock } from '../model/passkeyUnlock';
 import { PasskeyUnlockSettings } from './PasskeyUnlockSettings';
 import { UnlockWithPasskey } from './UnlockWithPasskey';
+import { HISTORY_UNLOCK_PRF_SALT } from '@/shared/auth/historyUnlockPrf';
+import { encodeBase64 } from '@/shared/lib/secretCipher';
 
 const listUnlocks = vi.fn();
 const enroll = vi.fn();
@@ -53,6 +55,16 @@ describe('passkey unlock settings', () => {
     expect(await screen.findByText('Laptop')).toBeInTheDocument();
     expect(screen.getByText(/A synced passkey unlocks every device that has it/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Stop Laptop from unlocking your history' })).toBeInTheDocument();
+  });
+
+  it('asks to add an older unlock again so that it works right at sign-in', async () => {
+    const atSignIn = unlock('cred-b');
+    atSignIn.description.passkey.prf_salt = encodeBase64(HISTORY_UNLOCK_PRF_SALT);
+    listUnlocks.mockResolvedValue([unlock('cred-a'), atSignIn]);
+    render(<PasskeyUnlockSettings runtime={runtime} />);
+    expect(await screen.findByText('Phone')).toBeInTheDocument();
+    expect(screen.getAllByTestId('passkey-add-again')).toHaveLength(1);
+    expect(screen.getByText('Laptop').parentElement).toHaveTextContent('Add this passkey again to unlock your history right when you sign in with it.');
   });
 
   it('confirms with the password, then enrolls with one of the sign-in passkeys', async () => {

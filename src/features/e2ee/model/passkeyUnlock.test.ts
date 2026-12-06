@@ -1,6 +1,7 @@
 import { initAsync } from '@matrix-org/matrix-sdk-crypto-wasm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
+import { HISTORY_UNLOCK_PRF_SALT } from '@/shared/auth/historyUnlockPrf';
 import { FakeKeyServer } from '../test/fakeKeyServer';
 import { device, otherSession, readSeeds, runtimes, userId } from '../test/setupDevice';
 import {
@@ -72,7 +73,7 @@ describe('passkey unlock', () => {
     expect(server.getAccountData(userId, DEFAULT_KEY_TYPE)).toEqual(defaultBefore);
     const description = server.getAccountData(userId, `m.secret_storage.key.${keyId}`) as { passkey: { credential_id: string; prf_salt: string } };
     expect(description.passkey.credential_id).toBe(CREDENTIAL_ID);
-    expect(decodeBase64(description.passkey.prf_salt)).toHaveLength(32);
+    expect([...decodeBase64(description.passkey.prf_salt)]).toEqual([...HISTORY_UNLOCK_PRF_SALT]);
     const request = passkey.get.mock.calls[0][0]?.publicKey;
     expect(new Uint8Array(request?.extensions?.prf?.eval?.first as ArrayBuffer)).toEqual(decodeBase64(description.passkey.prf_salt));
     const passkeyStorageKey = await derivePasskeyStorageKey(new Uint8Array(PRF_OUTPUT));

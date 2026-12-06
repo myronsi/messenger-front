@@ -66,6 +66,7 @@ export const e2ee: typeof en = {
     passkeyChoose: "Passkey auswählen",
     passkeyChooseHint: "Wähle den Passkey, der deinen Verlauf auf neuen Geräten entsperren soll.",
     passkeyAdded: "Dieser Passkey entsperrt jetzt deinen Verlauf.",
+    passkeyAddAgain: "Füge diesen Passkey erneut hinzu, damit er deinen Verlauf schon bei der Anmeldung entsperrt.",
     passkeyRemoved: "Dieser Passkey entsperrt deinen Verlauf nicht mehr.",
     passkeyNoPrf: "Dieser Passkey kann deinen Verlauf nicht entsperren.",
     passkeyCancelled: "Es wurde kein Passkey verwendet. Nichts wurde geändert.",
@@ -74,6 +75,7 @@ export const e2ee: typeof en = {
     passkeyRemove: "Entfernen",
     passkeyRemoveLabel: "{name} soll deinen Verlauf nicht mehr entsperren",
     unlockWithPasskey: "Mit einem Passkey entsperren",
+    unlockedAtSignIn: "Dein Verlauf ist auf diesem Gerät mit deinem Passkey entsperrt.",
     passkeyOpensNothing: "Dieser Passkey öffnet deinen Verlaufsschutz nicht.",
   },
   verification: {

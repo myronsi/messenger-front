@@ -66,6 +66,7 @@ export const e2ee: typeof en = {
     passkeyChoose: "Elegir la llave de acceso",
     passkeyChooseHint: "Elige la llave de acceso que debe desbloquear tu historial en dispositivos nuevos.",
     passkeyAdded: "Esta llave de acceso ahora desbloquea tu historial.",
+    passkeyAddAgain: "Vuelve a añadir esta llave de acceso para desbloquear tu historial al iniciar sesión con ella.",
     passkeyRemoved: "Esta llave de acceso ya no desbloquea tu historial.",
     passkeyNoPrf: "Esta llave de acceso no puede desbloquear tu historial.",
     passkeyCancelled: "No se usó ninguna llave de acceso. No cambió nada.",
@@ -74,6 +75,7 @@ export const e2ee: typeof en = {
     passkeyRemove: "Quitar",
     passkeyRemoveLabel: "Hacer que {name} ya no desbloquee tu historial",
     unlockWithPasskey: "Desbloquear con una llave de acceso",
+    unlockedAtSignIn: "Tu historial está desbloqueado en este dispositivo con tu llave de acceso.",
     passkeyOpensNothing: "Esta llave de acceso no abre la protección de tu historial.",
   },
   verification: {
