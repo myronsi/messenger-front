@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { callApi, bubble, encryptionLine, reopenChat, signedUp, turnOnHistoryProtection } from './e2ee';
-import { acceptChatRequestIfPresent, openChatFromList, openPreviewChat, sendMessage } from './helpers';
+import { callApi, bubble, newEncryptedChat, reopenChat, signedUp, turnOnHistoryProtection } from './e2ee';
+import { sendMessage } from './helpers';
 
 type ReactionHistory = {
   items: { id: string; reactions?: unknown[]; encrypted_reactions?: { reaction_id: string; encrypted: { ciphertext: string } }[]; reaction_total?: number }[];
@@ -24,11 +24,8 @@ test.describe('E2EE reactions on a backend with E2EE on', () => {
     try {
       await turnOnHistoryProtection(anna.page, anna.user);
       await turnOnHistoryProtection(ben.page, ben.user);
-      await openPreviewChat(anna.page, ben.user.username);
-      await sendMessage(anna.page, `hello ${text}`);
-      await expect(encryptionLine(anna.page)).toBeVisible({ timeout: 30_000 });
+      const chatId = await newEncryptedChat(anna, ben, `hello ${text}`);
       await sendMessage(anna.page, text);
-      if (!await acceptChatRequestIfPresent(ben.page, anna.user.username)) await openChatFromList(ben.page, anna.user.username);
       await expect(bubble(ben.page, text).last()).toBeVisible({ timeout: 30_000 });
 
       await react(anna.page, bubble(anna.page, text).last(), '👍');
@@ -39,10 +36,7 @@ test.describe('E2EE reactions on a backend with E2EE on', () => {
         await expect(reactionOn(bubble(viewer, text).last(), '👍').getByTestId('reaction-count')).toHaveText('2', { timeout: 30_000 });
       }
 
-      const chats = await callApi<{ items: { id: string; encrypted_since?: string | null }[] }>(ben.page, '/chats');
-      const chat = chats.items.find((item) => item.encrypted_since);
-      expect(chat, 'chat with encrypted_since').toBeDefined();
-      const history = await callApi<ReactionHistory>(ben.page, `/chats/${chat!.id}/messages`);
+      const history = await callApi<ReactionHistory>(ben.page, `/chats/${chatId}/messages`);
       const target = history.items.find((item) => (item.encrypted_reactions ?? []).length > 0);
       expect(target?.encrypted_reactions).toHaveLength(2);
       expect(target?.reaction_total).toBe(2);
