@@ -91,7 +91,11 @@ describe('useGroupManagement delete', () => {
 describe('useGroupManagement add participant', () => {
   beforeEach(() => authFetch.mockReset());
 
-  it('says the group is full when the server answers limit_reached', async () => {
+  it.each([
+    [{}, 'This group is full (10,000 members)'],
+    [{ encrypted_since: '2026-12-01T00:00:00Z' }, 'Encrypted groups have up to 1,000 members'],
+    [{ encrypted_since: '2026-12-01T00:00:00Z', encrypted_until: '2026-12-02T00:00:00Z' }, 'This group is full (10,000 members)'],
+  ])('says the group is full when the server answers limit_reached (%o)', async (encryption, message) => {
     authFetch.mockResolvedValue(new Response(JSON.stringify({ code: 'limit_reached', status: 409 }), { status: 409, headers: { 'Content-Type': 'application/problem+json' } }));
     const setModal = vi.fn();
     const applyGroupDetails = vi.fn();
@@ -99,11 +103,11 @@ describe('useGroupManagement add participant', () => {
       chatId: '31', token: 't', groupForm: { name: 'News', description: '' }, setModal,
       translations: en as unknown as GroupTranslations, setIsSavingGroup: vi.fn(), applyGroupDetails,
       participantInput: 'zed', setParticipantInput: vi.fn(), refreshGroupDetails: vi.fn(), setGroupConfirm: vi.fn(),
-      groupDetails: { name: 'News', current_user_role: 'owner' } as unknown as GroupDetails, onBack: vi.fn(),
+      groupDetails: { name: 'News', current_user_role: 'owner', ...encryption } as unknown as GroupDetails, onBack: vi.fn(),
       undoText: { undo: 'Undo', countdown: 'Undo, {seconds} seconds left' },
     }));
     await result.current.handleAddParticipant();
-    expect(setModal).toHaveBeenCalledWith({ type: 'error', message: 'This group is full (10,000 members)' });
+    expect(setModal).toHaveBeenCalledWith({ type: 'error', message });
     expect(applyGroupDetails).not.toHaveBeenCalled();
   });
 });
