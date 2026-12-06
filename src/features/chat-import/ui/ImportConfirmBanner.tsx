@@ -51,7 +51,7 @@ export const ImportConfirmBanner = ({ chat, hidden = false, onAnswered }: Import
           total: chatImport.message_count.toLocaleString(),
           source: IMPORT_SOURCE_NAMES[chatImport.source],
           count: sender.message_count.toLocaleString(),
-          sender: sender.name,
+          sender: sender.name ?? '?',
         })}</span>
       </p>
       {failed && <p role="alert" className="text-destructive">{t.failed}</p>}

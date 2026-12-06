@@ -17,7 +17,7 @@ vi.mock('@/entities/chat', () => ({ useGetGroupDetailsQuery: () => ({ data: unde
 
 const at = '2019-03-12T14:05:00Z';
 const chatImport = (senderState: ChatImport['senders'][number]['state'], userId = '2'): ChatImport => ({
-  id: '9', chat_id: '7', source: 'whatsapp', state: 'done', message_count: 3214, file_count: 0, created_at: at, finished_at: null,
+  id: '9', chat_id: '7', encrypted: false, source: 'whatsapp', state: 'done', message_count: 3214, file_count: 0, created_at: at, finished_at: null,
   first_at: at, last_at: at, next_index: 3214, imported_by: '1',
   senders: [
     { key: 'Anna', name: 'Anna', message_count: 1712, state: 'me', user_id: '1' },

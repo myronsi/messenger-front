@@ -11,7 +11,7 @@ import type { components } from '@/shared/api/generated/schema';
 const groupMemberModel = ({ user, role, joined_at }: components['schemas']['GroupMember']) => ({ ...userModel(user), role, joined_at });
 import type { EntityId } from '@/shared/api/entityId';
 import { messengerApi } from '@/shared/api/baseApi';
-import type { ApprovalRequestInboxResponse, CreateChatResponse, GroupChatResponse, GroupRoleLog, MarkChatReadRequest, MarkChatReadResponse, OneOnOneChatResponse, RawGroupDetails } from '../model/types';
+import type { ApprovalRequestInboxResponse, CreateChatArgs, CreateChatResponse, GroupChatResponse, GroupRoleLog, MarkChatReadRequest, MarkChatReadResponse, OneOnOneChatResponse, RawGroupDetails } from '../model/types';
 
 // Both list endpoints project the same paginated server response. Share only
 // concurrent reads so invalidation and reconnect still fetch fresh data.
@@ -86,14 +86,20 @@ export const chatApi = messengerApi.injectEndpoints({
       providesTags: (result, error, chatId) => [{ type: 'Chat', id: `group-role-log-${chatId}` }],
     }),
 
-    createChat: builder.mutation<CreateChatResponse, { user1: string; user2: string; initial_message?: string }>({
-      queryFn: ({ user2, initial_message }, { signal }) => apiTask(async () => {
+    createChat: builder.mutation<CreateChatResponse, CreateChatArgs>({
+      queryFn: ({ user2, initial_message, initial_encrypted }, { signal }) => apiTask(async () => {
         const user = await resolveUsername(user2, signal);
-        const result = await apiClient.POST('/chats', { body: { user_id: user.id, initial_message }, signal });
+        const result = await apiClient.POST('/chats', { body: { user_id: user.id, initial_message, initial_encrypted }, signal });
         const data = contractData(result);
-        return result.response.status === 202
-          ? { message: 'Approval required', approval_required: true, request_id: data.id }
-          : { message: 'Chat created', chat_id: data.id };
+        if (result.response.status !== 202) {
+          const chat = data as components['schemas']['Chat'];
+          return { message: 'Chat created', chat_id: chat.id, user_id: user.id, encrypted: !!chat.encrypted_since };
+        }
+        const request = data as components['schemas']['ApprovalRequest'];
+        return {
+          message: 'Approval required', approval_required: true, request_id: request.id, user_id: user.id, reserved_chat_id: request.chat_id,
+          already_pending: !!(request.preview || request.preview_encrypted),
+        };
       }),
       invalidatesTags: ['Chat', 'Request'],
     }),

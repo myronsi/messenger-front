@@ -1804,6 +1804,13 @@ export interface paths {
          *     When the other user does not count the caller as a contact (no shared chat they took
          *     part in, no allow exception), the new chat lands in their Requests folder
          *     (`is_request: true` for them only) and its messages send them no push notification.
+         *
+         *     When both people finished end-to-end encryption setup (for "Saved Messages": the caller), a new chat
+         *     starts encrypted (`encrypted_since` set at creation, no system line), and so does the chat a request
+         *     between them opens: the request reserves its id at once (`ApprovalRequest.chat_id`). The first message
+         *     then goes in `initial_encrypted`; a plain `initial_message` answers `409 chat_encrypted`, and
+         *     `initial_encrypted` when either person has no setup, or while a plain request of the pair waits (the chat
+         *     then starts plain), answers `409 chat_not_encrypted`; nothing is written then (`docs/e2ee-chats.md`).
          */
         post: operations["createChat"];
         delete?: never;
@@ -2713,6 +2720,10 @@ export interface paths {
          *     `senders` lists every name of the export. `me: true` marks the caller's own messages. `user_id` suggests a
          *     member of the chat for a name; that member confirms it after the import is finished. Every other name is
          *     shown as text.
+         *
+         *     In a chat with end-to-end encryption the import is encrypted (`encrypted: true`): `senders` carry opaque
+         *     keys and no names (a name there is `422`), and suggesting, confirming and declining work on the keys
+         *     (`docs/chat-import.md`).
          */
         post: operations["startChatImport"];
         delete?: never;
@@ -2770,6 +2781,10 @@ export interface paths {
          * @description Only the importer. `from_index` must be the import's `next_index`; a batch that was stored already answers
          *     with the current `next_index`, so a retry after a lost answer is safe. Another `from_index` is `409`.
          *     Attachments must be the importer's own uploads. Imported messages send no push and count as read.
+         *
+         *     In an encrypted import every message is an envelope with a franking commitment, and its files are encrypted
+         *     uploads made with `import_id`. A plain message there, or an envelope in a plain import, is `422`. The
+         *     envelopes of one batch may have at most 900 KB of ciphertext (`413`), besides the 500-message limit.
          */
         put: operations["addImportedMessages"];
         post?: never;
@@ -8373,7 +8388,8 @@ export interface components {
         ImportSenderState: "me" | "unassigned" | "pending" | "confirmed" | "declined";
         ChatImportSender: {
             key: components["schemas"]["ImportSenderKey"];
-            name: string;
+            /** @description `null` in an encrypted import: the key is opaque and the name is inside the envelopes. */
+            name: string | null;
             message_count: number;
             state: components["schemas"]["ImportSenderState"];
             user_id: components["schemas"]["Id"] | null;
@@ -8381,6 +8397,8 @@ export interface components {
         ChatImport: {
             id: components["schemas"]["Id"];
             chat_id: components["schemas"]["Id"];
+            /** @description The import of an end-to-end encrypted chat; its messages are envelopes. */
+            encrypted: boolean;
             source: components["schemas"]["ImportSource"];
             state: components["schemas"]["ChatImportState"];
             message_count: number;
@@ -8399,7 +8417,8 @@ export interface components {
         };
         StartChatImportSender: {
             key: components["schemas"]["ImportSenderKey"];
-            name: string;
+            /** @description Required in a plain chat. In an encrypted chat it must be absent and `key` is opaque. */
+            name?: string;
             message_count: number;
             /** @description The caller's own messages; at most one sender. */
             me?: boolean;
@@ -8436,6 +8455,15 @@ export interface components {
             sticker_id?: components["schemas"]["Id"];
             /** @description `index` of an earlier message of the import that this one answers. */
             reply_to_index?: number;
+            /**
+             * @description Encrypted imports only, and there on every message: the envelope instead of `content` (`type` `text`,
+             *     `file` or `voice`; no `note` or `sticker`). `device_id` is the importing session.
+             */
+            encrypted?: components["schemas"]["E2EEEnvelope"];
+            /** @description Required with `encrypted`; stamped like a sent message. */
+            franking_commitment?: string;
+            /** @description With `encrypted`, the encrypted thumbnails and display copies of the files (`docs/e2ee-media.md`). */
+            attachment_parts?: components["schemas"]["AttachmentRef"][];
         };
         AddImportedMessagesRequest: {
             from_index: number;
@@ -8456,7 +8484,9 @@ export interface components {
             import_id: components["schemas"]["Id"];
             source: components["schemas"]["ImportSource"];
             original_at: components["schemas"]["Timestamp"];
-            /** @description The name in the export; absent on system messages. */
+            /** @description The sender's key in the import (opaque in an encrypted import); absent on system messages. */
+            sender_key?: string;
+            /** @description The name in the export; absent on system messages and in encrypted imports. */
             sender_name?: string;
             /**
              * @description `me`: the importer's own message, `sender` is the importer. `confirmed`: the member confirmed the name,
@@ -8475,7 +8505,20 @@ export interface components {
         };
         CreateChatRequest: {
             user_id: components["schemas"]["Id"];
+            /** @description The first message of a plain chat; `409 chat_encrypted` when the chat starts encrypted. */
             initial_message?: string | null;
+            initial_encrypted?: components["schemas"]["InitialEncrypted"];
+        };
+        /**
+         * @description The first message of a direct chat or request between two people who both finished end-to-end encryption
+         *     setup: an envelope for the room of the chat (`!<chat id>:<E2EE_SERVER_NAME>`, with the id of the chat or of
+         *     `ApprovalRequest.chat_id`) and its franking commitment. It becomes the requester's first message, stamped
+         *     (`Message.franking`) when it is stored.
+         */
+        InitialEncrypted: {
+            encrypted: components["schemas"]["E2EEEnvelope"];
+            /** @description `HMAC-SHA-256(franking key, text)` as unpadded base64, as on `POST /chats/{chat_id}/messages`. */
+            franking_commitment: string;
         };
         GroupMemberPage: {
             items: components["schemas"]["GroupMember"][];
@@ -8779,6 +8822,16 @@ export interface components {
             group_name?: string | null;
             /** @description First message of a direct-message request */
             preview?: string | null;
+            /**
+             * @description The encrypted first message of a direct-message request between two set-up people. The server deletes
+             *     it when the request is approved (it becomes the first message), rejected, or either account is deleted.
+             */
+            preview_encrypted?: components["schemas"]["E2EEEnvelope"];
+            /**
+             * @description Direct-message requests between two set-up people: the id the chat gets when the request is approved,
+             *     reserved when the request was made. The chat is encrypted from the start.
+             */
+            chat_id?: components["schemas"]["Id"];
             created_at: components["schemas"]["Timestamp"];
         };
         DeviceRecoveryStart: {
@@ -12109,6 +12162,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
             426: components["responses"]["ClientOutdated"];
             429: components["responses"]["TooManyRequests"];
@@ -13525,6 +13579,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
             422: components["responses"]["ValidationFailed"];
             426: components["responses"]["ClientOutdated"];
         };

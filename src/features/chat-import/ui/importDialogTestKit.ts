@@ -4,7 +4,7 @@ import type { ChatImport } from '../api/importTypes';
 const at = '2021-03-14T12:00:00.000Z';
 
 export const runningImport: ChatImport = {
-  id: '9', chat_id: '7', source: 'telegram', state: 'running', message_count: 3, file_count: 0, created_at: at, finished_at: null,
+  id: '9', chat_id: '7', encrypted: false, source: 'telegram', state: 'running', message_count: 3, file_count: 0, created_at: at, finished_at: null,
   first_at: at, last_at: at, next_index: 0, imported_by: '1', senders: [],
 };
 

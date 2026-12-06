@@ -39,4 +39,16 @@ describe('switching a direct chat', () => {
     await expect(switchDirectChat(deps('ready', ready, async () => { throw problem(501, 'internal_error'); }), 'chat-1')).resolves.toEqual({ kind: 'unavailable' });
     await expect(switchDirectChat(deps('ready', ready, async () => { throw problem(500, 'internal_error'); }), 'chat-1')).rejects.toBeDefined();
   });
+
+  it('switches Saved Messages on a later open when the first one met e2ee_not_ready, without an error in between', async () => {
+    const ready = { crossSigning: true, backup: true };
+    const encryptChat = vi.fn()
+      .mockRejectedValueOnce(problem(409, 'e2ee_not_ready'))
+      .mockResolvedValueOnce('2026-12-06T09:00:00Z');
+
+    await expect(switchDirectChat(deps('ready', ready, encryptChat), 'saved-1')).resolves.toEqual({ kind: 'not-ready' });
+    await expect(switchDirectChat(deps('ready', ready, encryptChat), 'saved-1'))
+      .resolves.toEqual({ kind: 'switched', encryptedSince: '2026-12-06T09:00:00Z' });
+    expect(encryptChat).toHaveBeenCalledTimes(2);
+  });
 });
