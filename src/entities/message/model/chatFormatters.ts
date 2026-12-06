@@ -3,7 +3,7 @@ import { systemEventText } from './systemEvents';
 import type { ChatLastMessage } from './types';
 import { richLabel } from './richMessage';
 import { encryptedPreview, envelopeOf } from './encryptedMessage';
-import { envelopeText, useEncryptedTextVersion } from '@/shared/lib/encryptedText';
+import { envelopeText, textAt, useEncryptedTextVersion } from '@/shared/lib/encryptedText';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { formatDateLabel, formatTime, parseUtcDate } from '@/shared/utils/dateFormatters';
 
@@ -27,6 +27,10 @@ export function useChatFormatters(currentUserId?: EntityId) {
     if (lastMessage.system_event) return systemEventText(lastMessage.system_event, translations, (id) => !!id && id === currentUserId);
     const read = envelopeOf(lastMessage);
     if (read && !lastMessage.delivery_error) return encryptedPreview(lastMessage, envelopeText(read), translations);
+    if (lastMessage.encrypted_truncated && !lastMessage.delivery_error) {
+      const known = lastMessage.chat_id != null ? textAt(String(lastMessage.chat_id), String(lastMessage.id)) : null;
+      return known ? encryptedPreview(lastMessage, known, translations) : translations.encryptedMessage;
+    }
     if (lastMessage.type === 'file' && typeof lastMessage.content !== 'string') {
       const fileType = lastMessage.content.file_type;
       const fileName = lastMessage.content.file_name || '';

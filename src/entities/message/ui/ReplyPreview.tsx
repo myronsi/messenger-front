@@ -9,6 +9,7 @@ import { DrawingOverlay, type Drawing } from '@/shared/ui/drawing';
 import { attachmentAspect } from '../model/drawAction';
 import { EmojiText } from '@/shared/ui/CustomEmoji';
 import { encryptedPreview, useMessageEnvelope } from '../model/encryptedMessage';
+import { useQuotedMessage } from '../model/quotedMessage';
 
 interface ReplyPreviewProps {
   replyMessage: Message | undefined;
@@ -20,9 +21,10 @@ interface ReplyPreviewProps {
 
 const IMAGE_NAME = /\.(jpg|jpeg|png|gif|webp)$/i;
 
-const ReplyPreview: React.FC<ReplyPreviewProps> = ({ replyMessage, isMine, isReplyToOwn = false, isImage = false, onClick }) => {
+const ReplyPreview: React.FC<ReplyPreviewProps> = ({ replyMessage: given, isMine, isReplyToOwn = false, isImage = false, onClick }) => {
   const { translations } = useLanguage();
   const { getFileTypeConfig } = useFileTypes();
+  const replyMessage = useQuotedMessage(given);
   const envelope = useMessageEnvelope(replyMessage);
 
   const describe = (message: Message | undefined): { text: string; imageUrl?: string; drawing?: Drawing | null; aspect?: number; muted?: boolean } => {
@@ -30,6 +32,7 @@ const ReplyPreview: React.FC<ReplyPreviewProps> = ({ replyMessage, isMine, isRep
     if (message.removed_by_moderation) return { text: translations.moderation.removedByModeration, muted: true };
     if (message.is_deleted) return { text: translations.messageDeleted, muted: true };
     if (message.encrypted) return { text: encryptedPreview(message, envelope ?? { kind: 'reading' }, translations), muted: envelope?.kind !== 'text' };
+    if (message.sealed_reply) return { text: translations.encryptedMessage, muted: true };
     if (message.sticker) return { text: `${message.sticker.emoji} ${translations.sticker}`, imageUrl: message.sticker.image_url && resolveMediaUrl(message.sticker.image_url) };
     const rich = richLabel(message, translations);
     if (rich) return { text: rich };

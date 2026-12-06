@@ -92,6 +92,8 @@ export const profile = {
   profileVisibilityDescription: "Кто может видеть ваше описание.",
   readReceipts: "Отчеты о прочтении",
   readReceiptsDescription: "Показывать другим, когда вы прочитали сообщения.",
+  linkPreviews: "Превью ссылок",
+  linkPreviewsDescription: "Показывать карточку для ссылок в сообщениях. Если выключено, приложение не загружает превью.",
   saveDisplayName: "Сохранить имя",
   searchVisibility: "Видимость в поиске",
   searchVisibilityDescription: "Показывать ли вас в поиске пользователей.",

@@ -2,6 +2,7 @@ import { Loader2, Lock, Pin } from 'lucide-react';
 import { useGetPinnedMessagesQuery, useLoadMorePinnedMessagesMutation } from '@/entities/message';
 import type { EntityId } from '@/shared/api/entityId';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
+import { useEncryptedTextVersion } from '@/shared/lib/encryptedText';
 import { EmojiText } from '@/shared/ui/CustomEmoji';
 import { formatDateLabel } from '@/shared/utils/dateFormatters';
 import { pinsEnabled } from '../model/usePinnedMessages';
@@ -14,6 +15,7 @@ interface ProfilePinnedPanelProps {
 
 export const ProfilePinnedPanel = ({ chatId, onJumpToMessage }: ProfilePinnedPanelProps) => {
   const { translations, language } = useLanguage();
+  useEncryptedTextVersion();
   const t = translations.messagePins;
   const { data, isLoading, isError, refetch } = useGetPinnedMessagesQuery(chatId, { skip: !pinsEnabled(chatId) });
   const [loadMore, { isLoading: isLoadingMore }] = useLoadMorePinnedMessagesMutation();
