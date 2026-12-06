@@ -77,6 +77,8 @@ export interface GroupChatResponse {
     my_role?: string | null;
     group_mode?: GroupMode | null;
     unread_mentions_count?: number;
+    encrypted_since?: string | null;
+    encrypted_until?: string | null;
   }>;
 }
 
@@ -96,6 +98,8 @@ export interface ApprovalRequest {
   responded_at?: string | null;
   requester: User | null;
   group?: ApprovalRequestGroup | null;
+  preview_encrypted?: components['schemas']['E2EEEnvelope'];
+  chat_id?: EntityId;
 }
 
 export interface ApprovalRequestInboxResponse {
