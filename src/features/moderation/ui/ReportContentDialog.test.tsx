@@ -83,7 +83,6 @@ describe('ReportContentDialog', () => {
   it.each([
     [429, undefined, 'You sent too many reports today. Try again tomorrow.'],
     [500, undefined, 'Could not send the report. Try again.'],
-    [422, { errors: [{ field: '/franked/0/franking_key', message: 'does not open' }] }, 'This report could not be checked. Try again later.'],
   ])(
     'stays open and explains a %s failure',
     async (status, data, text) => {
@@ -96,4 +95,36 @@ describe('ReportContentDialog', () => {
       expect(onClose).not.toHaveBeenCalled();
     },
   );
+
+  const NOT_VERIFIABLE = /can't be verified, so the report goes without any message text/;
+  const franked = [{ message_id: '99', text: 'hi', franking_key: 'A'.repeat(43) }];
+
+  it('reports a message that cannot be verified without its text and says so', async () => {
+    mocks.reportMessage.mockReturnValue(result(Promise.resolve()));
+    const onClose = vi.fn();
+    render(<ReportContentDialog request={{ ...message, unverifiable: true }} onClose={onClose} />);
+    expect(screen.getByText(NOT_VERIFIABLE)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Harassment or bullying' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Report without text' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(mocks.reportMessage).toHaveBeenCalledWith({ chatId: '7', messageId: '99', reason: 'harassment', note: null });
+    expect(mocks.reportMessage.mock.calls[0][0]).not.toHaveProperty('franked');
+  });
+
+  it('offers to report without text when the server refuses the verified text', async () => {
+    mocks.reportMessage
+      .mockReturnValueOnce(result(Promise.reject({ status: 422, data: { errors: [{ field: '/franked/0/franking_key', message: 'does not open' }] } })))
+      .mockReturnValueOnce(result(Promise.resolve()));
+    const onClose = vi.fn();
+    render(<ReportContentDialog request={{ ...message, franked }} onClose={onClose} />);
+    expect(screen.queryByText(NOT_VERIFIABLE)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Spam' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send report' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Report without text' }));
+    expect(screen.getByText(NOT_VERIFIABLE)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(mocks.reportMessage.mock.calls[0][0]).toMatchObject({ franked });
+    expect(mocks.reportMessage.mock.calls[1][0]).toEqual({ chatId: '7', messageId: '99', reason: 'spam', note: null });
+  });
 });
