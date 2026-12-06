@@ -126,11 +126,12 @@ it('leaves pinned messages out of the menu on the old API', () => {
   expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Clear history', 'Delete chat', 'Block', 'Report']);
 });
 
-it('has no three-dot menu on phones', () => {
+it('has no three-dot menu on phones but still opens Delete older messages from the line', () => {
   mobile.current = true;
   peer.current = { id: '42' };
   render(<ChatHeader chatId="77" chatName="eve" chatDisplayName="Eve" interlocutorDeleted={false} onBack={vi.fn()} onChatDeleted={vi.fn()}
     onOpenProfile={vi.fn()} interlocutorAvatar="/e.png" />);
   expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument();
+  expect(screen.getByTestId('older-host')).toHaveAttribute('data-everyone', 'true');
 });
 

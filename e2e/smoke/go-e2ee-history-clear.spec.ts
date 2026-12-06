@@ -4,6 +4,7 @@ import { acceptChatRequestIfPresent, openChatFromList, openPreviewChat, sendMess
 
 const OLDER = 'Messages above this line are not end-to-end encrypted.';
 const ALL = 'Messages are end-to-end encrypted.';
+const CLEAR_URL = /\/chats\/[^/]+\/clear$/;
 
 test.describe('E2EE old history clear on a backend with E2EE on', () => {
   test.skip(process.env.E2E_E2EE !== '1', 'Needs a backend with E2EE on; see e2e/smoke/README.md');
@@ -28,13 +29,19 @@ test.describe('E2EE old history clear on a backend with E2EE on', () => {
 
       await encryptionLine(anna.page).getByRole('button', { name: 'Delete older messages' }).click();
       const dialog = anna.page.getByRole('dialog', { name: 'Delete older messages?' });
-      await dialog.getByRole('checkbox', { name: 'Delete for everyone' }).check();
-      const isClear = (response: Response) => /\/chats\/[^/]+\/clear$/.test(response.url()) && response.request().method() === 'POST';
+      await dialog.getByTestId('action-dialog-option').click();
+      await expect(dialog.getByRole('checkbox', { name: 'Delete for everyone' })).toBeChecked();
+      const sent: { body?: unknown } = {};
+      await anna.page.route(CLEAR_URL, async (route) => {
+        if (route.request().method() === 'POST') sent.body = route.request().postDataJSON();
+        await route.continue();
+      });
+      const isClear = (response: Response) => CLEAR_URL.test(response.url()) && response.request().method() === 'POST';
       const cleared = anna.page.waitForResponse(isClear, { timeout: 30_000 });
       await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
       const clear = await cleared;
       expect(clear.status()).toBeLessThan(300);
-      expect(clear.request().postDataJSON()).toEqual({ scope: 'everyone', up_to: 'encryption' });
+      expect(sent.body).toEqual({ scope: 'everyone', up_to: 'encryption' });
 
       for (const page of [anna.page, ben.page]) {
         await expect(encryptionLine(page)).toHaveText(ALL, { timeout: 30_000 });
