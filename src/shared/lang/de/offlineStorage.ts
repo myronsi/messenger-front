@@ -13,6 +13,8 @@ export const offlineStorage = {
       '2000': "2 GB",
       none: "Kein Limit",
     },
+    lowData: "Datensparmodus",
+    lowDataHint: "Fotos zeigen eine kleine Vorschau und öffnen eine kleinere Kopie; Videos, Sprachnachrichten, Musik und Dateien laden erst, wenn du sie antippst. Originale laden nur über Original herunterladen. Gilt für alle Chats auf diesem Gerät.",
     clear: "Offline-Daten löschen",
     clearTitle: "Offline-Daten auf diesem Gerät löschen?",
     clearBody: "Nachrichten und Medien werden nur von diesem Gerät entfernt. Sie werden wieder vom Server geladen, wenn du einen Chat öffnest.",

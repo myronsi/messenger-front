@@ -130,6 +130,8 @@ export class EncryptionUnavailable extends Error {
   constructor() { super('End-to-end encryption is not available on this device.'); }
 }
 
+export const encryptionUserId = () => provider?.ownUserId() ?? null;
+
 export const encryptText = async (text: TextToEncrypt) => {
   if (!provider) throw new EncryptionUnavailable();
   const { envelope, frankingKey, frankingCommitment } = await provider.encrypt(text);

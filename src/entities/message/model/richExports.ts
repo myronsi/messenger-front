@@ -6,5 +6,6 @@ export * from './attachRequest';
 export * from './messageChat';
 export * from './pollTime';
 export * from './pollActions';
+export { forgetSealedPolls, takeBackSealedVote } from './sealedPolls';
 export { PollCloseHost } from '../ui/PollCloseHost';
 export { PollMessage } from '../ui/PollMessage';

@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { setLowDataMode } from '@/shared/lib/lowDataMode';
 
 const authFetch = vi.hoisted(() => vi.fn());
 const offline = vi.hoisted(() => {
@@ -16,7 +17,7 @@ const offline = vi.hoisted(() => {
 vi.mock('@/shared/auth/session', () => ({ authFetch, getAccessToken: () => null, subscribeToAccessToken: () => () => undefined }));
 vi.mock('@/shared/offline', () => ({ getOfflineDb: async () => offline.db, enforceStorageCapSoon: vi.fn() }));
 
-import { keepOfflineCopy } from './mediaCache';
+import { keepOfflineCopy, preloadMedia } from './mediaCache';
 
 const attachment = (id: string) => `${window.location.origin}/api/v2/attachments/${id}/content`;
 const avatar = `${window.location.origin}/api/v2/users/7/avatar`;
@@ -27,6 +28,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   authFetch.mockImplementation(async () => new Response('video', { status: 200, headers: { 'Content-Type': 'video/mp4', 'Cache-Control': 'private, max-age=3600' } }));
 });
+
+afterEach(() => setLowDataMode(false));
 
 describe('keepOfflineCopy', () => {
   it('keeps an offline copy in the background only when none is stored yet', async () => {
@@ -42,5 +45,18 @@ describe('keepOfflineCopy', () => {
 
     expect(authFetch).toHaveBeenCalledTimes(1);
     expect(offline.db.saveMedia).toHaveBeenCalledTimes(1);
+  });
+
+  it('fetches nothing in the background in low-data mode: no offline copy and no hover preload', async () => {
+    setLowDataMode(true);
+    keepOfflineCopy(attachment('c1'));
+    preloadMedia(attachment('c2'));
+    await flush();
+    expect(authFetch).not.toHaveBeenCalled();
+
+    setLowDataMode(false);
+    keepOfflineCopy(attachment('c1'));
+    await flush();
+    expect(authFetch).toHaveBeenCalledWith(attachment('c1'), { priority: 'low' });
   });
 });

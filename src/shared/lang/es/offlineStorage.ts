@@ -13,6 +13,8 @@ export const offlineStorage = {
       '2000': "2 GB",
       none: "Sin límite",
     },
+    lowData: "Modo de ahorro de datos",
+    lowDataHint: "Las fotos muestran una vista previa pequeña y abren una copia reducida; los vídeos, mensajes de voz, música y archivos solo se cargan al tocarlos. Los originales solo se cargan con Descargar original. Se aplica a todos los chats en este dispositivo.",
     clear: "Borrar datos sin conexión",
     clearTitle: "¿Borrar los datos sin conexión de este dispositivo?",
     clearBody: "Los mensajes y archivos solo se eliminan de este dispositivo. Se vuelven a cargar desde el servidor cuando abres un chat.",

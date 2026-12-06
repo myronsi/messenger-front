@@ -7,6 +7,7 @@ import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { fillTemplate } from '@/shared/lib/fillTemplate';
 import { DrawingEditor, DrawingOverlay } from '@/shared/ui/drawing';
 import type { FileDrawing, FileDrawings } from '../model/useFileDrawings';
+import type { VideoCopies } from '../model/useVideoCopies';
 import SelectedFileChip from './SelectedFileChip';
 
 const isVideoFile = (file: File) => file.type.startsWith('video/') || /\.(mp4|mov|webm)$/i.test(file.name);
@@ -89,6 +90,7 @@ interface SelectedMediaStripProps {
   drawings?: FileDrawings;
   onDrawingChange?: (file: File, value: FileDrawing | null) => void;
   onReplace?: (index: number, file: File) => void;
+  copies?: VideoCopies;
 }
 
 function SelectedMediaStrip({ files, removeLabel, addLabel, canAdd, onAdd, onRemove, drawings, onDrawingChange, onReplace }: SelectedMediaStripProps) {
@@ -124,6 +126,22 @@ function AddTile({ label, onAdd, className }: AddTileProps) {
   );
 }
 
+function VideoCopyProgress({ progress, onSkip }: { progress: number; onSkip: () => void }) {
+  const { translations: t } = useLanguage();
+  const percent = Math.round(progress * 100);
+  return (
+    <div data-testid="video-copy-progress" className="flex items-center gap-2 px-2 text-xs text-muted-foreground">
+      <span role="status" className="min-w-0 flex-1 truncate">{fillTemplate(t.preparingVideo, { percent: String(percent) })}</span>
+      <div aria-hidden="true" className="h-1 w-16 shrink-0 overflow-hidden rounded-full bg-muted">
+        <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${percent}%` }} />
+      </div>
+      <button type="button" onClick={onSkip} data-testid="send-without-copy" className="shrink-0 font-medium text-primary hover:underline">
+        {t.sendWithoutSmallerCopy}
+      </button>
+    </div>
+  );
+}
+
 const GroupLabel = ({ text }: { text: string }) => <div className="px-2 text-xs font-medium text-muted-foreground">{text}</div>;
 
 export default function SelectedFiles(props: SelectedMediaStripProps) {
@@ -151,6 +169,7 @@ export default function SelectedFiles(props: SelectedMediaStripProps) {
           {!media.length && props.canAdd && <AddTile label={props.addLabel} onAdd={props.onAdd} className="size-15" />}
         </div>
       )}
+      {props.copies && props.copies.progress !== null && <VideoCopyProgress progress={props.copies.progress} onSkip={props.copies.sendWithoutCopy} />}
       {messageCount > 1 && <p data-testid="caption-target" className="truncate px-2 text-xs text-muted-foreground">{captionTarget}</p>}
     </div>
   );

@@ -1,6 +1,7 @@
 import { Film, ImageOff } from 'lucide-react';
 import { AuthenticatedImage } from '@/shared/ui/AuthenticatedImage';
 import { VideoPlayBadge } from '@/shared/ui/VideoPlayBadge';
+import { useLowDataMode } from '@/shared/lib/lowDataMode';
 import type { ViewerImage } from './ImageViewer';
 
 interface Props {
@@ -16,8 +17,10 @@ interface Props {
 const slideClass = 'h-full w-full max-w-none select-none object-contain';
 
 export function NeighborSlide({ image, direction, offset, gesturing, broken, onLoad, onError }: Props) {
+  const preview = useLowDataMode() && image.previewUrl;
   const content = () => {
     if (broken) return <ImageOff className="h-10 w-10 text-white/70" />;
+    if (!image.isVideo && preview) return <AuthenticatedImage src={preview} loading="eager" alt="" className={slideClass} draggable={false} />;
     if (!image.isVideo) {
       return <AuthenticatedImage src={image.url} loading="eager" alt="" className={slideClass} draggable={false} onLoad={onLoad} onError={onError} />;
     }

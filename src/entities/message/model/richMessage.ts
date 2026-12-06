@@ -69,7 +69,7 @@ export const richCopyText = (message: RichFields): string | null => {
   return null;
 };
 
-export const isPollClosed = (poll: MessagePoll, now = Date.now()) =>
+export const isPollClosed = (poll: Pick<MessagePoll, 'closed_at' | 'close_at'>, now = Date.now()) =>
   !!poll.closed_at || (!!poll.close_at && Date.parse(poll.close_at) <= now);
 
 export const pollShowsResults = (poll: MessagePoll) =>

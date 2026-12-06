@@ -2,6 +2,7 @@ import type { EntityId } from '@/shared/api/entityId';
 import type { components } from '@/shared/api/generated/schema';
 import type { Translations } from '@/shared/contexts/LanguageContext';
 import { envelopeText, useEnvelopeText, type EnvelopeText, type EnvelopeToRead } from '@/shared/lib/encryptedText';
+import { POLL_MSGTYPE } from '@/shared/e2eePolls';
 import { mediaPreview } from './encryptedMedia';
 import type { Message } from './types';
 
@@ -29,7 +30,7 @@ export const encryptedNotice = (state: EnvelopeText, translations: Translations)
 };
 
 export const encryptedPreview = (message: Pick<Message, 'content'>, state: EnvelopeText, translations: Translations) => (
-  state.kind === 'text' && state.content
+  state.kind === 'text' && state.content && state.content.msgtype !== POLL_MSGTYPE
     ? mediaPreview(message, state.content, state.text, translations) || translations.fileMessagePreview
     : encryptedNotice(state, translations)
 );
