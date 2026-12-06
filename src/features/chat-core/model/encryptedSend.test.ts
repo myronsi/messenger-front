@@ -41,4 +41,20 @@ describe('encrypted sends', () => {
     await vi.waitFor(() => expect(deliver).toHaveBeenCalled());
     expect(JSON.stringify(deliver.mock.calls)).not.toContain('secret');
   });
+
+  it('edits the caption of a photo by sending its whole content again, never the file key in plain', async () => {
+    encryptText.mockResolvedValue({ envelope, frankingCommitment: 'commitment' });
+    const media = { msgtype: 'm.image', body: 'old', file: { url: 'a1', key: { k: 'secret-file-key' } }, info: { mimetype: 'image/webp', size: 3 } };
+    const encrypt = createPayloadEncryption({ chatId: 'chat-1', members: [{ id: 'ben-id' }] });
+
+    const sent = await encrypt({ type: 'edit', message_id: 'm1', content: 'new caption', media_content: media });
+
+    expect(encryptText).toHaveBeenLastCalledWith({ chatId: 'chat-1', memberIds: ['ben-id'], body: 'new caption', content: { ...media, body: 'new caption' } });
+    expect(sent).toEqual({ type: 'edit', message_id: 'm1', encrypted: envelope, franking_commitment: 'commitment' });
+    const deliver = vi.fn();
+    const failed = vi.fn();
+    withEncryption(deliver, undefined, failed)({ type: 'edit', message_id: 'm1', content: 'x', media_content: media });
+    expect(deliver).not.toHaveBeenCalled();
+    expect(failed).toHaveBeenCalledWith('m1');
+  });
 });

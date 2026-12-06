@@ -36,9 +36,10 @@ interface AlbumMessageProps {
   messageId: EntityId;
   items: MessageAttachment[];
   viewerInfo: ViewerImageInfo;
+  encrypted?: boolean;
 }
 
-export default function AlbumMessage({ messageId, items, viewerInfo }: AlbumMessageProps) {
+export default function AlbumMessage({ messageId, items, viewerInfo, encrypted = false }: AlbumMessageProps) {
   const [viewer, setViewer] = useState<OpenGallery | null>(null);
   const closeViewer = useCallback(() => setViewer(null), []);
   const openGallery = useGalleryOpener(messageId, closeViewer);
@@ -49,12 +50,12 @@ export default function AlbumMessage({ messageId, items, viewerInfo }: AlbumMess
     const draw = isVideo ? undefined : drawActionFor(drawing, messageId, item, url);
     return {
       index, ratio: ratioOf(item), isVideo, url, name: item.file_name, drawing: item.drawing, aspect: attachmentAspect(item),
-      poster: item.thumbnail_url && !mayBeAnimatedWebP(item) ? resolveMediaUrl(item.thumbnail_url) : undefined,
+      poster: item.thumbnail_url && (encrypted || !mayBeAnimatedWebP(item)) ? resolveMediaUrl(item.thumbnail_url) : undefined,
       display: !isVideo && item.display_url ? resolveMediaUrl(item.display_url) : undefined,
       placeholder: item.placeholder,
-      onDraw: draw && (() => draw(closeViewer)), onMakeSticker: makeStickerAction(item),
+      onDraw: draw && (() => draw(closeViewer)), onMakeSticker: encrypted ? undefined : makeStickerAction(item),
     };
-  }), [closeViewer, drawing, items, messageId]);
+  }), [closeViewer, drawing, encrypted, items, messageId]);
   const viewerItems = useMemo<ViewerImage[]>(() => media.map((item) => ({
     url: item.display ?? item.url, fullUrl: item.display ? item.url : undefined, name: item.name, downloadName: item.name,
     previewUrl: item.poster, isVideo: item.isVideo, info: viewerInfo,
