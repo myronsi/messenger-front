@@ -49,7 +49,13 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create an account */
+        /**
+         * Create an account
+         * @description With `recovery_verifier` the device made the recovery key (the same key also unlocks history protection) and
+         *     the response has no `recovery_key`; without it the server makes one and returns it once. The new session gets
+         *     the 5-minute E2EE re-auth grant (`POST /e2ee/reauth`), so history protection can be set up right after signup
+         *     without asking for the password again.
+         */
         post: operations["register"];
         delete?: never;
         options?: never;
@@ -84,7 +90,9 @@ export interface paths {
         put?: never;
         /**
          * Sign in with username and password
-         * @description Answers with a login challenge instead of tokens when two-factor authentication is enabled.
+         * @description Answers with a login challenge instead of tokens when two-factor authentication is enabled. A sign-in that
+         *     returns tokens opens the 5-minute E2EE re-auth grant (`POST /e2ee/reauth`) for the new session; a challenge
+         *     opens nothing.
          */
         post: operations["login"];
         delete?: never;
@@ -118,7 +126,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Finish a login with a two-factor code */
+        /**
+         * Finish a login with a two-factor code
+         * @description Opens the 5-minute E2EE re-auth grant (`POST /e2ee/reauth`) for the new session.
+         */
         post: operations["loginTwoFactor"];
         delete?: never;
         options?: never;
@@ -161,6 +172,7 @@ export interface paths {
          *     session was already gone), the chosen session stays signed out and the answer is `409` `session_limit_reached`
          *     again with a new `pending_login`, the original deadline and the remaining sessions: pick another one.
          *     An unknown, used or expired `pending_login` answers `401` `unauthenticated`: sign in again.
+         *     Opens the E2EE re-auth grant when the original sign-in would have (password, passkey, two-factor; not QR).
          */
         post: operations["resolveSessionLimit"];
         delete?: never;
@@ -5489,7 +5501,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Verify a passkey and create a session */
+        /**
+         * Verify a passkey and create a session
+         * @description Opens the 5-minute E2EE re-auth grant (`POST /e2ee/reauth`) for the new session.
+         */
         post: operations["verifyPasskeyLogin"];
         delete?: never;
         options?: never;
@@ -5945,8 +5960,10 @@ export interface paths {
          *     code) when two-factor is on. On success this session may send the protected E2EE writes (replacing cross-signing
          *     keys, changing secret storage, creating, replacing or deleting a backup version, changing its `auth_data`) without
          *     `auth` for `expires_in` seconds. The grant belongs to this session only and ends with it; it is not extended by
-         *     use. A successful `auth` in one of those writes opens the same grant. Not allowed for 24 hours after an account
-         *     recovery (`409` `conflict`).
+         *     use. A successful `auth` in one of those writes opens the same grant, and so do registration and every
+         *     completed password, passkey or two-factor sign-in, for the new session (not a QR sign-in, an account recovery
+         *     or a sign-in during the 24 hours after one). Not allowed for 24 hours after an account recovery (`409`
+         *     `conflict`).
          */
         post: operations["reauthenticateE2EE"];
         delete?: never;
@@ -6117,6 +6134,9 @@ export interface paths {
          *     of `queryE2EEKeys` applies; messages to anyone else are dropped without an error. `*` means every device of
          *     that user. Each inbox holds at most 10,000 messages or 64 MiB, and at most 200 of them from one other user;
          *     messages over these limits are dropped. At most 120 requests per minute (burst 120) per user. Every device that received something gets `e2ee_sync`.
+         *
+         *     The body may be sent with `Content-Encoding: gzip`; the server inflates it only up to the normal body limit
+         *     (`413` above it, without inflating the rest). Other encodings are `415`.
          */
         put: operations["sendE2EEToDevice"];
         post?: never;
@@ -19622,6 +19642,8 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
             426: components["responses"]["ClientOutdated"];
             429: components["responses"]["TooManyRequests"];
         };
