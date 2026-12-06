@@ -235,8 +235,8 @@ const Chat: React.FC<ChatProps> = ({ chatId, chatName, chatDisplayName, interloc
             setMessageInput={isPreview ? setPreviewMessageInput : undefined}
             replyTo={replyTo} editingMessage={editingMessage}
             onSendMessage={isPreview ? handleSendMessagePreview : request.withReply(handleSendMessage)}
-            onSendSticker={isPreview || encrypted || !handleSendSticker ? undefined : request.withReply(handleSendSticker)}
-            onSendRich={isPreview || encrypted || !handleSendRich ? undefined : request.withReply(handleSendRich)}
+            onSendSticker={isPreview || !handleSendSticker ? undefined : request.withReply(handleSendSticker)}
+            onSendRich={isPreview || !handleSendRich ? undefined : request.withReply(handleSendRich)}
             onFileUpload={isPreview ? handleFileUploadPreview : request.withReply(handleFileUpload)}
             onCancelReplyOrEdit={() => {
               if (isPreview) {
@@ -248,7 +248,7 @@ const Chat: React.FC<ChatProps> = ({ chatId, chatName, chatDisplayName, interloc
               }
             }}
             chatId={chatId} token={token}
-            disableVoice={isPreview} voiceVideoBlocked={voiceVideoBlocked} singleFile={encrypted} voiceUpload={encryptedUpload}
+            disableVoice={isPreview} voiceVideoBlocked={voiceVideoBlocked} singleFile={encrypted} noPolls={encrypted} voiceUpload={encryptedUpload}
             isSending={isPreview && isCreatingPreviewChat}
             disabled={isPreview && hasPendingApprovalRequest}
             onVoiceUploadStart={createOptimisticUploadMessage}

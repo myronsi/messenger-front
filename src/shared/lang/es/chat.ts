@@ -66,6 +66,7 @@ export const chat = {
   messageEncryptionChanged: "El cifrado de este chat cambió mientras se enviaba el mensaje. Vuelve a intentarlo.",
   encryptionEnabled: "Los mensajes a partir de aquí están cifrados de extremo a extremo",
   encryptedMessage: "Mensaje cifrado",
+  reactionLimit: "Puedes añadir hasta 20 reacciones",
   encryptedWaiting: "Esperando la clave de este mensaje",
   encryptedUnverified: "Enviado desde un dispositivo que su propietario no ha verificado",
   encryptedFailed: "Este mensaje no se puede descifrar",

@@ -2,6 +2,7 @@ import { FileText, Lock, MessageSquare, Mic, PinOff } from 'lucide-react';
 import { requestPinChange, type PinnedMessage } from '@/entities/message';
 import type { EntityId } from '@/shared/api/entityId';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
+import { useEncryptedTextVersion } from '@/shared/lib/encryptedText';
 import { cn } from '@/shared/lib/utils';
 import { useSwipeAction } from '@/shared/lib/useSwipeAction';
 import { formatDateLabel } from '@/shared/utils/dateFormatters';
@@ -25,6 +26,7 @@ const iconFor = (pin: PinnedMessage) => {
 
 export const PinnedRow = ({ chatId, pin, swipeToUnpin, onJump }: PinnedRowProps) => {
   const { translations, language } = useLanguage();
+  useEncryptedTextVersion();
   const t = translations.messagePins;
   const unpin = () => requestPinChange({ chatId, message: pin.message, pin });
   const swipe = useSwipeAction(-1, swipeToUnpin ? unpin : undefined);

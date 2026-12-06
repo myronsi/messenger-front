@@ -3,13 +3,19 @@ import { getApiBaseUrl } from '@/shared/api/config';
 import type { ClientEvent, ServerEvent } from '@myronsi/messenger-api';
 import type { EntityId } from './entityId';
 import { attachmentModel, groupModel, messageModel } from './goModels';
+import type { components } from './generated/schema';
+
+type Schema = components['schemas'];
+interface ReactionData {
+  message_id: EntityId; reaction?: Schema['Reaction']; encrypted_reaction?: Schema['EncryptedReaction']; reaction_id?: EntityId; user_id?: EntityId;
+}
 
 export const isGoApi = () => /\/api\/v2\/?$/.test(String(getApiBaseUrl()));
 
 interface OutgoingEvent {
   type: string;
   client_temp_id?: EntityId; message_id?: EntityId; reply_to?: EntityId | null;
-  content?: string; reaction?: string; emoji?: string;
+  content?: string; reaction?: string; emoji?: string; reaction_id?: EntityId;
   encrypted?: unknown; franking_commitment?: string; mentions?: EntityId[];
 }
 const textBody = (raw: OutgoingEvent) => (raw.encrypted
@@ -28,7 +34,14 @@ export const goClientEvent = (raw: OutgoingEvent, chatId: EntityId): ClientEvent
     case 'message': data = { type: 'text', ...textBody(raw), reply_to: raw.reply_to ? String(raw.reply_to) : null }; break;
     case 'edit': data = { message_id: messageId, ...textBody(raw) }; break;
     case 'delete': data = { message_id: messageId, scope: 'everyone' }; break;
-    case 'reaction_add': case 'reaction_remove': data = { message_id: messageId, emoji: raw.reaction || raw.emoji }; break;
+    case 'reaction_add': data = raw.encrypted
+      ? { message_id: messageId, encrypted: raw.encrypted, ...(raw.franking_commitment ? { franking_commitment: raw.franking_commitment } : {}) }
+      : { message_id: messageId, emoji: raw.reaction || raw.emoji };
+      break;
+    case 'reaction_remove': data = raw.reaction_id !== undefined
+      ? { message_id: messageId, reaction_id: String(raw.reaction_id) }
+      : { message_id: messageId, emoji: raw.reaction || raw.emoji };
+      break;
     case 'resend': data = { message_id: messageId }; break;
     default: throw new Error(`Unsupported outgoing event: ${raw.type}`);
   }
@@ -77,7 +90,12 @@ export const goServerEvent = (event: ServerEvent, chatId: EntityId): unknown => 
         ? { type: 'delete', message_id: data.message_id, removed_by_moderation: true, moderation_reason: data.moderation_reason ?? null }
         : { type: 'delete', message_id: data.message_id };
     }
-    case 'reaction_add': case 'reaction_remove': return { type: event.type, message_id: event.data.message_id, user_id: event.data.reaction.user_id, reaction: event.data.reaction.emoji };
+    case 'reaction_add': case 'reaction_remove': {
+      const { message_id: messageId, reaction, encrypted_reaction: sealed, reaction_id: reactionId, user_id: userId } = event.data as unknown as ReactionData;
+      if (sealed) return { type: event.type, message_id: messageId, user_id: sealed.user_id, encrypted_reaction: sealed };
+      if (reactionId !== undefined && userId !== undefined) return { type: event.type, message_id: messageId, user_id: userId, reaction_id: reactionId };
+      return reaction ? { type: event.type, message_id: messageId, user_id: reaction.user_id, reaction: reaction.emoji } : null;
+    }
     case 'read': return { type: 'is_read', message_id: event.data.message_id, user_id: event.data.user_id, read_at: event.data.read_at };
     case 'error': if (!event.client_temp_id) return null;
       return event.client_temp_id.startsWith('op:')

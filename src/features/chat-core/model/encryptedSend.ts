@@ -1,3 +1,6 @@
+import { useMemo, type MutableRefObject } from 'react';
+import { reactionContent } from '@/entities/message';
+import type { SocketSender } from '@/shared/api/realtime';
 import { encryptText } from '@/shared/lib/encryptedText';
 import { mentionedNames } from '@/shared/lib/mentions';
 import type { EntityId } from '@/shared/api/entityId';
@@ -9,13 +12,23 @@ export interface ChatEncryption {
   members: { id: string; username?: string }[];
 }
 
-export type EncryptPayload = ((payload: OutgoingPayload) => Promise<OutgoingPayload>) & { upload?: EncryptedUpload };
+export type SealContent = (body: string, content: Record<string, unknown>) => Promise<{ encrypted: unknown; franking_commitment: string }>;
+export type EncryptPayload = ((payload: OutgoingPayload) => Promise<OutgoingPayload>) & { upload?: EncryptedUpload; seal?: SealContent };
 
 const isTextEvent = (payload: OutgoingPayload) => (payload.type === 'message' || payload.type === 'edit') && typeof payload.content === 'string';
+const isPlainReaction = (payload: OutgoingPayload) => payload.type === 'reaction_add' && typeof payload.reaction === 'string' && !payload.encrypted;
 
 export const createPayloadEncryption = ({ chatId, members }: ChatEncryption): EncryptPayload => {
   const memberIds = members.map((member) => member.id);
+  const seal: SealContent = async (body, content) => {
+    const { envelope, frankingCommitment } = await encryptText({ chatId, memberIds, body, content });
+    return { encrypted: envelope, franking_commitment: frankingCommitment };
+  };
   const encrypt = async (payload: OutgoingPayload) => {
+    if (isPlainReaction(payload)) {
+      const emoji = payload.reaction as string;
+      return { type: 'reaction_add', message_id: payload.message_id, ...(await seal(emoji, reactionContent(emoji))) };
+    }
     if (!isTextEvent(payload)) return payload;
     const body = payload.content as string;
     const named = new Set(mentionedNames(body));
@@ -25,7 +38,7 @@ export const createPayloadEncryption = ({ chatId, members }: ChatEncryption): En
     delete rest.content;
     return { ...rest, encrypted: envelope, franking_commitment: frankingCommitment, ...(mentions.length ? { mentions } : {}) };
   };
-  return Object.assign(encrypt, { upload: createEncryptedUpload(chatId, memberIds) });
+  return Object.assign(encrypt, { upload: createEncryptedUpload(chatId, memberIds), seal });
 };
 
 export const withEncryption = (deliver: (payload: OutgoingPayload) => void, encrypt: EncryptPayload | undefined, onFailed: (id: EntityId) => void) => (
@@ -36,4 +49,30 @@ export const withEncryption = (deliver: (payload: OutgoingPayload) => void, encr
     }
     void encrypt(payload).then(deliver, () => onFailed((payload.client_temp_id ?? payload.message_id) as EntityId));
   }
+);
+
+export const encryptingSocket = (current: () => SocketSender | null, encrypt: EncryptPayload, onFailed: () => void): SocketSender => ({
+  get readyState() { return current()?.readyState ?? WebSocket.CLOSED; },
+  close: (code?: number, reason?: string) => current()?.close(code, reason),
+  send: (payload) => {
+    const socket = current();
+    if (!socket) throw new Error('Realtime is disconnected');
+    const event = typeof payload === 'string' ? JSON.parse(payload) as OutgoingPayload : null;
+    if (!event || !isPlainReaction(event)) {
+      socket.send(payload);
+      return;
+    }
+    void encrypt(event).then((sealed) => {
+      const live = current();
+      if (!live) throw new Error('Realtime is disconnected');
+      live.send(JSON.stringify(sealed));
+    }).catch(onFailed);
+  },
+});
+
+export const useEncryptingSocket = (
+  wsRef: MutableRefObject<SocketSender | null>, encrypt: EncryptPayload | undefined, onFailed: () => void,
+): MutableRefObject<SocketSender | null> => useMemo(
+  () => (encrypt ? { current: encryptingSocket(() => wsRef.current, encrypt, onFailed) } : wsRef),
+  [wsRef, encrypt, onFailed],
 );

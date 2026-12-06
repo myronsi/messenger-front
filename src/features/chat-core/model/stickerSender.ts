@@ -3,7 +3,11 @@ import { contractData } from '@/shared/api/tasks';
 import { createTempMessageId } from '@/shared/api/tempMessageId';
 import type { EntityId } from '@/shared/api/entityId';
 import type { Translations } from '@/shared/contexts/LanguageContext';
-import { richFields, richSendBody, richSummary, type Message, type MessageSticker, type RichSend } from '@/entities/message';
+import type { components } from '@/shared/api/generated/schema';
+import {
+  contactContent, locationContent, richFields, richSendBody, richSummary, stickerContent, type Message, type MessageSticker, type RichSend,
+} from '@/entities/message';
+import type { SealContent } from './encryptedSend';
 import type { Sticker } from '@/entities/sticker';
 import { createOptimisticMessage } from './optimisticMessage';
 import { mergeIncomingMessage } from './messageUpdates';
@@ -19,6 +23,7 @@ interface StickerSenderOptions {
   markMessageFailed: (messageId: EntityId, message?: string) => void;
   notSent: () => string;
   richNotSent?: (send: RichSend) => string;
+  seal?: () => SealContent | undefined;
 }
 
 export const messageSticker = (sticker: Sticker): MessageSticker => ({
@@ -32,6 +37,9 @@ export const messageSticker = (sticker: Sticker): MessageSticker => ({
   is_animated: sticker.is_animated,
 });
 
+type SendRequest = components['schemas']['SendMessageRequest'];
+type SendBody = Omit<SendRequest, 'client_temp_id' | 'reply_to'> | ReturnType<typeof richSendBody> | Record<string, unknown>;
+
 const RICH_WORDS = { poll: 'polls', contact: 'contactShare', location: 'locationShare' } as const;
 
 export const richNotSentText = (send: RichSend, translations: Translations) => translations[RICH_WORDS[send.type]].notSent;
@@ -44,14 +52,13 @@ const privacyDetail = (error: unknown) => {
 };
 
 export const createStickerSender = ({
-  chatId, username, senderId, setMessages, takeReply, markMessageFailed, notSent, richNotSent,
+  chatId, username, senderId, setMessages, takeReply, markMessageFailed, notSent, richNotSent, seal,
 }: StickerSenderOptions) => {
-  const deliver = async (tempId: EntityId, body: ReturnType<typeof richSendBody> | { type: 'sticker'; sticker_id: string }, replyTo: EntityId | null | undefined,
-    failure: () => string) => {
+  const deliver = async (tempId: EntityId, body: () => Promise<SendBody>, replyTo: EntityId | null | undefined, failure: () => string) => {
     try {
       const created = contractData(await apiClient.POST('/chats/{chat_id}/messages', {
         params: { path: { chat_id: String(chatId) } },
-        body: { ...body, client_temp_id: String(tempId), ...(replyTo != null ? { reply_to: String(replyTo) } : {}) },
+        body: { ...(await body()), client_temp_id: String(tempId), ...(replyTo != null ? { reply_to: String(replyTo) } : {}) } as SendRequest,
       }));
       const saved = createdMessage(created);
       if (saved) setMessages((previous) => mergeIncomingMessage(previous, saved));
@@ -62,11 +69,23 @@ export const createStickerSender = ({
 
   const post = async (tempId: EntityId, sticker: MessageSticker, replyTo?: EntityId | null) => {
     if (sticker.id == null) return;
-    await deliver(tempId, { type: 'sticker', sticker_id: String(sticker.id) }, replyTo, notSent);
+    const stickerId = String(sticker.id);
+    const sealer = seal?.();
+    await deliver(tempId, async () => (sealer
+      ? { type: 'sticker', sticker_id: stickerId, ...(await sealer(sticker.emoji, stickerContent(stickerId, sticker.emoji))) }
+      : { type: 'sticker', sticker_id: stickerId }), replyTo, notSent);
   };
 
-  const postRich = (tempId: EntityId, send: RichSend, replyTo?: EntityId | null) =>
-    deliver(tempId, richSendBody(send), replyTo, () => richNotSent?.(send) ?? notSent());
+  const sealedRich = async (sealer: SealContent, send: RichSend): Promise<SendBody> => {
+    if (send.type === 'poll') throw new Error('polls in encrypted chats are sealed polls');
+    const content = send.type === 'contact' ? contactContent(send.contact.user_id) : locationContent(send.location);
+    return { type: 'text', ...(await sealer(content.body, content)) };
+  };
+
+  const postRich = (tempId: EntityId, send: RichSend, replyTo?: EntityId | null) => {
+    const sealer = seal?.();
+    return deliver(tempId, async () => (sealer ? sealedRich(sealer, send) : richSendBody(send)), replyTo, () => richNotSent?.(send) ?? notSent());
+  };
 
   const resend = (tempId: EntityId, message: Message) => {
     if (message.outgoing) return postRich(tempId, message.outgoing, message.reply_to);

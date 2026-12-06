@@ -16,7 +16,9 @@ export interface EncryptedText {
   content?: Record<string, unknown>;
 }
 
-const MEDIA_TYPES = new Set(['m.file', 'm.image', 'm.video', 'm.audio', 'io.messenger.album']);
+const CONTENT_TYPES = new Set([
+  'm.file', 'm.image', 'm.video', 'm.audio', 'io.messenger.album', 'm.location', 'io.messenger.sticker', 'io.messenger.contact', 'io.messenger.reaction',
+]);
 
 export interface EnvelopeToRead {
   chatId: string;
@@ -88,7 +90,7 @@ export const decryptEnvelope = (runtime: Runtime, send: Send, read: EnvelopeToRe
     if (typeof body !== 'string' || typeof msgtype !== 'string') return { kind: 'failed' };
     const franking = isFrankingKey(frankingKey) ? { frankingKey, frankingCommitment: await frankingCommitment(frankingKey, body) } : {};
     if (msgtype === 'm.text') return { kind: 'text', text: body, confirmed: result.confirmed, ...franking };
-    return MEDIA_TYPES.has(msgtype) ? { kind: 'text', text: body, confirmed: result.confirmed, content, ...franking } : { kind: 'failed' };
+    return CONTENT_TYPES.has(msgtype) ? { kind: 'text', text: body, confirmed: result.confirmed, content, ...franking } : { kind: 'failed' };
   },
 );
 

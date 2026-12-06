@@ -66,6 +66,8 @@ export const useMessageSender = ({
   };
 
   const replyToRef = useRef(replyTo);
+  const encryptPayloadRef = useRef(encryptPayload);
+  encryptPayloadRef.current = encryptPayload;
   replyToRef.current = replyTo;
   const { uploadSourcesRef, uploadingRef, releasedRef, releaseSource, dropCancelledUpload } = useUnsentMessageRelease(chatId, setMessages, translationsRef);
   const sentRef = useRef(new Map<string, OutgoingPayload>());
@@ -74,6 +76,7 @@ export const useMessageSender = ({
     chatId, username, setMessages, markMessageFailed, senderId: () => currentUserIdRef.current || currentUserId || undefined,
     takeReply: () => { const reply = replyToRef.current; if (reply) setReplyTo(null); return reply; },
     notSent: () => translationsRef.current.stickerNotSent, richNotSent: (send) => richNotSentText(send, translationsRef.current),
+    seal: () => encryptPayloadRef.current?.seal,
   });
 
   const createOptimisticFileMessage = (files: UploadFile[], caption: string, fileType?: string) => {

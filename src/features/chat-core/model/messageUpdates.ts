@@ -1,6 +1,8 @@
 import { isPersistedId } from '@/shared/api/entityId';
 import type { EntityId } from '@/shared/api/entityId';
-import { plainText, sortMessages, withCountChange, type FileMessageContent, type Message, type MessageAttachment, type ReactionInfo } from '@/entities/message';
+import {
+  forgetSealedReaction, plainText, sortMessages, withCountChange, type EncryptedReaction, type FileMessageContent, type Message, type MessageAttachment, type ReactionInfo,
+} from '@/entities/message';
 import { resolveMediaUrl } from '@/shared/lib/resolveMediaUrl';
 import type { NewMessageEvent, PostStatsItem } from './socketEvents';
 
@@ -115,6 +117,24 @@ export const addReaction = (previous: Message[], messageId: EntityId, reaction: 
     if (reactions.some((item) => item.user_id === reaction.user_id && item.reaction === reaction.reaction)) return message;
     const counts = message.reaction_counts ? { reaction_counts: withCountChange(message.reaction_counts, reaction.reaction, 1) } : {};
     return { ...message, reactions: [...reactions, reaction], ...counts };
+  });
+
+export const addSealedReaction = (previous: Message[], messageId: EntityId, reaction: EncryptedReaction): Message[] =>
+  previous.map((message) => {
+    if (message.id !== messageId) return message;
+    const sealed = message.encrypted_reactions ?? [];
+    if (sealed.some((item) => String(item.reaction_id) === String(reaction.reaction_id))) return message;
+    return { ...message, encrypted_reactions: [...sealed, reaction], reaction_total: (message.reaction_total ?? sealed.length) + 1 };
+  });
+
+export const removeSealedReaction = (previous: Message[], messageId: EntityId, reactionId: EntityId): Message[] =>
+  previous.map((message) => {
+    if (message.id !== messageId) return message;
+    if (message.chat_id != null) forgetSealedReaction(message.chat_id, messageId, reactionId);
+    const sealed = message.encrypted_reactions ?? [];
+    const kept = sealed.filter((item) => String(item.reaction_id) !== String(reactionId));
+    const total = Math.max(0, (message.reaction_total ?? sealed.length) - 1);
+    return { ...message, encrypted_reactions: kept, reaction_total: total };
   });
 
 export const removeReaction = (previous: Message[], messageId: EntityId, userId: EntityId, reaction: string): Message[] =>

@@ -92,7 +92,7 @@ export interface ChatLastMessage extends RichFields {
   delivery_error?: string | null;
   forwarded_from?: ForwardedFrom | null;
   system_event?: SystemEventInfo;
-  sticker?: MessageSticker; encrypted?: components['schemas']['E2EEEnvelope']; chat_id?: EntityId;
+  sticker?: MessageSticker; encrypted?: components['schemas']['E2EEEnvelope']; encrypted_truncated?: boolean; chat_id?: EntityId;
 }
 
 export interface UserMessageMeta {
@@ -104,6 +104,7 @@ export interface UserMessageMeta {
 
 export interface ReactionInfo extends UserMessageMeta {
   reaction: string;
+  reaction_ids?: EntityId[];
 }
 
 export interface ReadReceiptInfo extends UserMessageMeta {
@@ -145,9 +146,10 @@ export interface Message extends RichFields, CommentFields {
   delivery_error?: string;
   forwarded_from?: ForwardedFrom | null;
   reactions?: ReactionInfo[]; reaction_counts?: components['schemas']['ReactionCount'][] | null; view_count?: number | null;
+  encrypted_reactions?: components['schemas']['EncryptedReaction'][]; reaction_total?: number;
   read_by: ReadReceiptInfo[];
   mentions?: EntityId[];
-  mentions_all?: boolean; encrypted?: components['schemas']['E2EEEnvelope']; chat_id?: EntityId; decrypted_text?: string;
+  mentions_all?: boolean; encrypted?: components['schemas']['E2EEEnvelope']; chat_id?: EntityId; decrypted_text?: string; sealed_reply?: boolean;
   franking?: components['schemas']['E2EEFranking'];
   import?: MessageImportInfo | null; signature?: string | null; posted_as_channel?: boolean;
 }

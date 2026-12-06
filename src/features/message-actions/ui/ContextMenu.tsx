@@ -103,7 +103,7 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
     const pinsOn = isGoApi() && isPersistedId(chatId);
     const { data: pinState } = useGetPinnedMessagesQuery(chatId, { skip: !pinsOn });
     const pin = message ? findPin(pinState, message.id) : null;
-    const canPin = pinsOn && !!message && !message.encrypted && isPinnableMessage(message);
+    const canPin = pinsOn && !!message && isPinnableMessage(message);
     const reportable = isGoApi() && !!message && !contextMenu.isMine && !message.is_own && isPersistedId(message.id)
       && !message.is_deleted && !message.system_event && !message.is_system;
     const withoutText = reportable && !!message?.encrypted && !frankedOf(message);

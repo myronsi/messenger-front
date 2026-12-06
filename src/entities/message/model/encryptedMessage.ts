@@ -3,6 +3,8 @@ import type { components } from '@/shared/api/generated/schema';
 import type { Translations } from '@/shared/contexts/LanguageContext';
 import { envelopeText, useEnvelopeText, type EnvelopeText, type EnvelopeToRead } from '@/shared/lib/encryptedText';
 import { mediaPreview } from './encryptedMedia';
+import { sealedLabel } from './sealedContent';
+import { REACTION_MSGTYPE } from './encryptedReactions';
 import type { Message } from './types';
 
 type Readable = Pick<Message, 'id' | 'encrypted' | 'chat_id' | 'sender_id' | 'timestamp' | 'is_deleted'>;
@@ -28,11 +30,11 @@ export const encryptedNotice = (state: EnvelopeText, translations: Translations)
   }
 };
 
-export const encryptedPreview = (message: Pick<Message, 'content'>, state: EnvelopeText, translations: Translations) => (
-  state.kind === 'text' && state.content
-    ? mediaPreview(message, state.content, state.text, translations) || translations.fileMessagePreview
-    : encryptedNotice(state, translations)
-);
+export const encryptedPreview = (message: Pick<Message, 'content'>, state: EnvelopeText, translations: Translations) => {
+  if (state.kind !== 'text' || !state.content) return encryptedNotice(state, translations);
+  if (state.content.msgtype === REACTION_MSGTYPE) return translations.encryptedFailed;
+  return sealedLabel(state.content, state.text, translations) ?? (mediaPreview(message, state.content, state.text, translations) || translations.fileMessagePreview);
+};
 
 export const decryptedText = (message: Readable | undefined | null): string | null => {
   const read = envelopeOf(message);

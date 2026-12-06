@@ -3,6 +3,10 @@ export * from './model/history';
 export * from './model/historyNormalizers';
 export * from './model/historyWindow';
 export * from './model/reactions';
+export { contactContent, locationContent, stickerContent } from './model/sealedContent';
+export {
+  forgetSealedReaction, loadAllReactions, noticeReactionLimit, reactionContent, reactionsOf, REACTION_MSGTYPE, useReactionsOf, type EncryptedReaction,
+} from './model/encryptedReactions';
 export * from './model/useConversationMessages';
 export * from './model/systemEvents'; export * from './model/channelPosts';
 export { isAudioAttachment, isVisualMediaMessage, isVoiceAttachment } from './model/videoAttachment';

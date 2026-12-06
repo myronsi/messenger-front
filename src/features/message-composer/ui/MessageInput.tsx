@@ -51,6 +51,7 @@ interface MessageInputProps {
   mentions?: ComposerMentions;
   textOnly?: boolean;
   singleFile?: boolean;
+  noPolls?: boolean;
   voiceUpload?: VoiceUpload;
 }
 
@@ -61,7 +62,7 @@ const sendsOnEnter = () => !window.matchMedia?.('(pointer: coarse)').matches;
 const MessageInput = forwardRef<HTMLTextAreaElement, MessageInputProps>(({
   messageInput, setMessageInput, replyTo, editingMessage,
   onSendMessage, onSendSticker, onSendRich,
-  onFileUpload, textOnly = false, singleFile = false, voiceUpload,
+  onFileUpload, textOnly = false, singleFile = false, noPolls = false, voiceUpload,
   onCancelReplyOrEdit,
   chatId,
   disableVoice = false, voiceVideoBlocked = false,
@@ -247,7 +248,7 @@ const MessageInput = forwardRef<HTMLTextAreaElement, MessageInputProps>(({
         <div className="flex items-end gap-2">
           <div className="relative flex min-w-0 flex-1 items-end gap-2 rounded-[28px] border border-border/60 bg-background/95 px-2 py-2 md:bg-background/70 md:backdrop-blur-md">
             {!isRecording && !voicePreview && !textOnly && (
-              <AttachMenu chatId={chatId} onPickFile={() => fileInputRef.current?.click()} onSendRich={isGoApi() ? onSendRich : undefined}
+              <AttachMenu chatId={chatId} onPickFile={() => fileInputRef.current?.click()} onSendRich={isGoApi() ? onSendRich : undefined} noPolls={noPolls}
                 title={isEditing ? translations.attachDisabledWhileEditing : voiceVideoBlocked ? translations.voiceVideoBlocked : undefined}
                 disabled={isDisabled || isRecording || isStarting || isEditing} />
             )}
