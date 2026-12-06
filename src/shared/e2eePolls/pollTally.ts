@@ -75,7 +75,7 @@ export const resultsOf = (tally: Tally, optionCount: number): PollResults => {
   const counts = Array.from({ length: optionCount }, () => 0);
   const voters = Array.from({ length: optionCount }, (): string[] => []);
   const seen = new Set<string>();
-  const keys = [...tally.entries.keys()].sort();
+  const keys = [...tally.entries.keys()].sort((a, b) => Number(a > b) - Number(a < b));
   for (const key of keys) {
     const vote = tally.entries.get(key)?.vote;
     if (!vote || seen.has(vote.ciphertext)) continue;
