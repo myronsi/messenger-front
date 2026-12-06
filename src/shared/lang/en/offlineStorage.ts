@@ -13,6 +13,8 @@ export const offlineStorage = {
       '2000': "2 GB",
       none: "No limit",
     },
+    lowData: "Low-data mode",
+    lowDataHint: "Photos show a small preview and open a smaller copy; videos, voice messages, music and files load only when you tap them. Originals load only on Download original. Applies to every chat on this device.",
     clear: "Clear offline data",
     clearTitle: "Clear offline data on this device?",
     clearBody: "Messages and media are removed from this device only. They load again from the server when you open a chat.",

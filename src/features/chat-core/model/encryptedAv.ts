@@ -2,6 +2,7 @@ import {
   audioContent, THUMBNAIL_LIMIT, videoContent, voiceContent, WAVEFORM_BARS, type FileSource, type MediaContent, type MediaKind,
 } from '@/shared/e2eeMedia/content';
 import { MAX_THUMBHASH_SIDE, rgbaToThumbHash, thumbHashBase64 } from '@/shared/lib/thumbhash';
+import { smallerCopyOf } from '@/shared/lib/videoCopy';
 import { readWaveform } from '@/shared/lib/waveform';
 import type { EncryptedItem } from './encryptedItem';
 
@@ -140,12 +141,14 @@ export const prepareAv = async (file: File, voice: boolean): Promise<EncryptedIt
   if (kind === 'video') {
     const video = await probeVideo(file);
     if (!video) return { kind, parts: [], content: plainVideo };
+    const copy = smallerCopyOf(file);
     return {
       kind,
-      parts: video.poster ? [{ part: 'thumbnail', ...video.poster }] : [],
+      parts: [...(video.poster ? [{ part: 'thumbnail' as const, ...video.poster }] : []), ...(copy ? [{ part: 'display' as const, ...copy }] : [])],
       content: (source, caption, parts) => videoContent({
         ...source, w: video.w, h: video.h, duration: video.duration,
-        ...(parts.thumbnail ? { thumbnail: parts.thumbnail } : {}), ...(video.thumbhash ? { thumbhash: video.thumbhash } : {}),
+        ...(parts.thumbnail ? { thumbnail: parts.thumbnail } : {}), ...(parts.display ? { display: parts.display } : {}),
+        ...(video.thumbhash ? { thumbhash: video.thumbhash } : {}),
       }, caption),
     };
   }

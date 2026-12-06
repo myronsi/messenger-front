@@ -22,6 +22,7 @@ import { AppLinkCard } from './AppLinkCard';
 import { appLinkFrom } from '../model/appLink';
 import { messageLinks } from '@/shared/lib/messageLinks';
 import { useImageDrawing } from '@/shared/ui/drawing';
+import { useLowDataMode } from '@/shared/lib/lowDataMode';
 import { drawActionFor } from '../model/drawAction';
 import { StickerMessage } from './StickerMessage';
 import { PollMessage } from './PollMessage';
@@ -56,6 +57,7 @@ const MessageContent: React.FC<MessageContentProps> = ({
   onMediaBroken,
 }) => {
   const imageDrawing = useImageDrawing();
+  const lowData = useLowDataMode();
   if (message.sticker && !message.is_deleted && !mediaBroken) return <StickerMessage sticker={message.sticker} onBroken={onMediaBroken} />;
   if (!message.is_deleted && message.sealed_poll && message.encrypted) {
     return <SealedPollMessage message={message} sealed={message.sealed_poll} isMine={isOwnMessage(message)} />;
@@ -155,7 +157,8 @@ const MessageContent: React.FC<MessageContentProps> = ({
     <ImageMessage
       messageId={message.id}
       fileUrl={fullFileUrl}
-      thumbnailUrl={message.content.thumbnail_url && !mayBeAnimatedWebP(message.content) ? resolveMediaUrl(message.content.thumbnail_url) : undefined}
+      thumbnailUrl={message.content.thumbnail_url && (lowData || !mayBeAnimatedWebP(message.content))
+        ? resolveMediaUrl(message.content.thumbnail_url) : undefined}
       displayUrl={message.content.display_url ? resolveMediaUrl(message.content.display_url) : undefined}
       animationUrl={message.content.animation_url}
       placeholder={message.content.placeholder}
