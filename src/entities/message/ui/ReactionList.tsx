@@ -7,6 +7,8 @@ import { ReactionGroup, type ReactionCountInfo, channelReactionGroups, groupAndS
 import { ReactionCount } from './ReactionCount';
 import { ReactionEmoji } from '@/entities/emoji';
 import { toggleReaction as sendToggle } from '../model/reactionToggle';
+import { useReactionLimitNotice } from '../model/encryptedReactions';
+import type { Message } from '../model/types';
 import { elementCenter } from '../model/reactionBurst';
 import { useLeavingReactions } from '../model/useLeavingReactions';
 
@@ -19,6 +21,7 @@ interface ReactionListProps {
   /** Image bubbles keep their time badge inside the image, so the strip overlaps the bubble less. */
   isImage?: boolean;
   wsRef: React.MutableRefObject<SocketSender | null>;
+  source?: Pick<Message, 'id' | 'chat_id' | 'reactions' | 'encrypted_reactions'>;
   onOpenReactionDetails?: (reaction: string, reactions: ReactionInfo[]) => void;
 }
 
@@ -40,8 +43,10 @@ const ReactionList: React.FC<ReactionListProps> = ({
   isMine,
   isImage = false,
   wsRef,
+  source,
   onOpenReactionDetails,
 }) => {
+  const noticeLimit = useReactionLimitNotice();
   // Same ordering for one-on-one and group chats: count desc, then most recently added first.
   const { visible, hidden } = useMemo(
     () => splitVisibleReactions(counts ? channelReactionGroups(counts, reactions) : groupAndSortReactions(reactions)),
@@ -136,8 +141,9 @@ const ReactionList: React.FC<ReactionListProps> = ({
     };
   }, [overflowOpen, closeOverflow]);
 
-  const toggleReaction = (reaction: string, source?: Element) => {
-    sendToggle(wsRef.current, { id: messageId, reactions }, userId, reaction, source ? elementCenter(source) : undefined);
+  const toggleReaction = (reaction: string, origin?: Element) => {
+    const target = source ?? { id: messageId, reactions };
+    noticeLimit(sendToggle(wsRef.current, target, userId, reaction, origin ? elementCenter(origin) : undefined));
   };
 
   const detailHandlers = (group: ReactionGroup) => ({

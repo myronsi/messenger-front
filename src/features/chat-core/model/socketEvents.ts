@@ -1,8 +1,8 @@
 import type { EntityId } from '@/shared/api/entityId';
 import { isPersistedId } from '@/shared/api/entityId';
 import type {
-  FileMessageContent, ForwardedFrom, Message, MessageAttachment, MessagePoll, MessageSticker, ReactionCountInfo, ReactionInfo, ReadReceiptInfo, RichFields,
-  SealedPoll, SystemEventInfo,
+  EncryptedReaction, FileMessageContent, ForwardedFrom, Message, MessageAttachment, MessagePoll, MessageSticker, ReactionCountInfo, ReactionInfo,
+  ReadReceiptInfo, RichFields, SealedPoll, SystemEventInfo,
 } from '@/entities/message';
 
 export interface NewMessageEvent extends Omit<RichFields, 'outgoing'> {
@@ -67,14 +67,16 @@ export interface ReactionAddEvent {
   username?: string | null;
   display_name?: string | null;
   avatar_url?: string | null;
-  reaction: string;
+  reaction?: string;
+  encrypted_reaction?: EncryptedReaction;
 }
 
 export interface ReactionRemoveEvent {
   type: 'reaction_remove';
   message_id: EntityId;
   user_id: EntityId;
-  reaction: string;
+  reaction?: string;
+  reaction_id?: EntityId;
 }
 
 interface ReaderFields {

@@ -8,12 +8,13 @@ import { formatDateLabel, formatTime } from '@/shared/utils/dateFormatters';
 
 
 import {
-  unescapeCurlyBraces, useChatSocket, useChatTransport, useLatest, useMessageEvents, useMessageHistory, useMessageSender,
+  unescapeCurlyBraces, useChatSocket, useChatTransport, useEncryptingSocket, useLatest, useMessageEvents, useMessageHistory, useMessageSender,
   useUnsentMessageStorage, useServerOutbox,
   type ServerEvent,
 } from '@/features/chat-core';
 import type { ComposerDraftHandle } from '@/features/message-composer';
 import { useShortcodeEncoder } from '@/entities/emoji';
+import { toast } from '@/shared/ui/sonner';
 import { useDirectEncryption } from './useDirectEncryption';
 
 const renderMessageContent = (message: Message) => (
@@ -67,6 +68,8 @@ export const useChat = (
   });
 
   const { encrypted, encryptPayload, encryptedPeerId } = useDirectEncryption(chatId, username);
+  const reactionFailed = useCallback(() => toast.error(translationsRef.current.messageNotEncrypted), [translationsRef]);
+  const reactionSocketRef = useEncryptingSocket(wsRef, encryptPayload, reactionFailed);
   const {
     markMessageFailed,
     markLatestPendingMessageFailed,
@@ -165,7 +168,7 @@ export const useChat = (
     getFormattedDateLabel,
     getMessageTime,
     renderMessageContent,
-    wsRef,
+    wsRef: reactionSocketRef,
     encrypted,
     encryptedPeerId,
     encryptedUpload: encryptPayload?.upload,

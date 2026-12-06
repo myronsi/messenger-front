@@ -236,8 +236,8 @@ const Chat: React.FC<ChatProps> = ({ chatId, chatName, chatDisplayName, interloc
             setMessageInput={isPreview ? setPreviewMessageInput : undefined}
             replyTo={replyTo} editingMessage={editingMessage}
             onSendMessage={isPreview ? handleSendMessagePreview : request.withReply(handleSendMessage)}
-            onSendSticker={isPreview || encrypted || !handleSendSticker ? undefined : request.withReply(handleSendSticker)}
-            onSendRich={isPreview || !handleSendRich ? undefined : request.withReply(handleSendRich)} richKinds={encrypted ? ['poll'] : undefined}
+            onSendSticker={isPreview || !handleSendSticker ? undefined : request.withReply(handleSendSticker)}
+            onSendRich={isPreview || !handleSendRich ? undefined : request.withReply(handleSendRich)}
             onFileUpload={isPreview ? handleFileUploadPreview : request.withReply(handleFileUpload)}
             onCancelReplyOrEdit={() => {
               if (isPreview) {
