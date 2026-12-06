@@ -152,7 +152,7 @@ const MessageItem: React.FC<MessageItemProps> = ({
   const dateSeparator = showDateSeparator && isValidTimestamp(message.timestamp) && <DateSeparator label={getFormattedDateLabel(message.timestamp)} />;
   if (message.system_event) {
     const isMe = (id?: EntityId | null) => !!id && isOwnMessage({ ...message, is_own: false, sender_id: id, sender_username: null, sender: '' });
-    return <>{dateSeparator}<SystemMessageLine event={message.system_event} isMe={isMe} /></>;
+    return <>{dateSeparator}<SystemMessageLine event={message.system_event} isMe={isMe} hasOlder={!!prevMessage} /></>;
   }
   if (message.removed_by_moderation) {
     return <>{dateSeparator}<RemovedMessageLine message={message} isMine={isMine} time={timeLabel} rowRef={setRowRef} /></>;

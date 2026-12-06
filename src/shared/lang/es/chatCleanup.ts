@@ -39,6 +39,22 @@ export const chatCleanup = {
     cleared: "Historial vaciado",
     undo: "Deshacer",
     undoCountdown: "Deshacer, quedan {seconds} segundos",
+    older: {
+      section: "Cifrado",
+      action: "Eliminar mensajes anteriores",
+      infoRow: "Eliminar el historial sin cifrar",
+      title: "¿Eliminar mensajes anteriores?",
+      points: [
+        "Se eliminan los mensajes de antes de activar el cifrado de extremo a extremo.",
+        "La línea de cifrado y todo lo posterior se mantienen.",
+      ],
+      forMe: "Para ti desaparecen al instante. El servidor los elimina cuando todos los miembros hayan hecho lo mismo.",
+      everyone: "Eliminar para todos",
+      everyoneHint: "Se eliminan del servidor para todos los miembros. Los archivos desaparecen en 24 horas. Los mensajes denunciados se quedan con la denuncia.",
+      confirm: "Eliminar",
+      deleted: "Mensajes anteriores eliminados",
+      nothing: "No hay mensajes anteriores que eliminar.",
+    },
   },
   blockUser: {
     title: "¿Bloquear a {name}?",

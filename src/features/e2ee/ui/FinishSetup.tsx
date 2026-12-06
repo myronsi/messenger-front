@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { problemCode, problemStatus } from '@/shared/api/problem';
+import { isOnboardingClosed } from '@/shared/lib/e2eeOnboarding';
 import { deriveRecoveryVerifier, parseRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { Button } from '@/shared/ui/button';
@@ -41,6 +42,7 @@ export const FinishSetup = ({ runtime, marker, onDone, onCancel, onStartOver }: 
   }, []);
 
   const failure = (caught: unknown) => {
+    if (isOnboardingClosed(caught)) return t.paused;
     if (caught instanceof PreviousKeyMismatch) return t.previousKeyWrong;
     if (caught instanceof ReauthAfterRecovery || (problemStatus(caught) === 409 && problemCode(caught) === 'conflict')) return t.afterRecovery;
     return [400, 403].includes(problemStatus(caught) ?? 0) ? t.finishWrongKey : t.failed;

@@ -26,4 +26,6 @@ export const helpSiteUrl = (page?: LegalPage, language?: string, base = helpSite
   return `${base}#/${page}/${lang}`;
 };
 
+export const helpTopicUrl = (topic: string, base = helpSiteBase()) => `${base}#${topic}`;
+
 export const leaveFor = (url: string) => window.location.replace(url);

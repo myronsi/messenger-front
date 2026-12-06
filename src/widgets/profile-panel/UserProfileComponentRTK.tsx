@@ -15,6 +15,7 @@ import {
 } from '@/entities/user';
 import AvatarHistoryViewer from './ui/AvatarHistoryViewer';
 import UserProfileInfoPanel from './ui/UserProfileInfoPanel';
+import { DirectUnencryptedHistory } from './ui/DirectUnencryptedHistory';
 import UserProfileHero from './ui/UserProfileHero';
 import { UserProfileShell, UserProfileState } from './ui/UserProfileShell';
 import { PublicGroupFallback } from '@/features/sharing';
@@ -212,6 +213,7 @@ const UserProfileComponentRTK: React.FC<UserProfileComponentRTKProps> = ({
       birthday={userData.birthday}
       music={userData.music}
       ownerName={displayName}
+      encryption={<DirectUnencryptedHistory chatId={chatId} name={displayName} currentUsername={currentUser?.username} />}
     />
   );
 

@@ -16,6 +16,7 @@ const actions = vi.hoisted(() => ({ openDelete: vi.fn(), openClear: vi.fn(), ope
 vi.mock('@/features/chat-cleanup', async () => {
   const { useState } = await vi.importActual<typeof import('react')>('react');
   return {
+    DeleteOlderHost: ({ target }: { target: { canClearForEveryone: boolean } | null }) => <i data-testid="older-host" data-everyone={String(!!target?.canClearForEveryone)} />,
     useChatActions: () => {
       const [reporting, setReporting] = useState<{ userId: string; name: string } | null>(null);
       return {
@@ -104,6 +105,7 @@ it('offers pinned messages, clear history, delete chat, block and report in the 
     onOpenProfile={vi.fn()} interlocutorAvatar="/e.png" />);
   openMenu();
   expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Pinned messages', 'Chat background', 'Clear history', 'Delete chat', 'Block', 'Report']);
+  expect(screen.getByTestId('older-host')).toHaveAttribute('data-everyone', 'true');
   const target = expect.objectContaining({ chatId: '77', username: 'eve', name: 'Eve', userId: '42' });
   fireEvent.click(screen.getByRole('menuitem', { name: 'Clear history' }));
   expect(actions.openClear).toHaveBeenCalledWith(target);
@@ -124,11 +126,12 @@ it('leaves pinned messages out of the menu on the old API', () => {
   expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Clear history', 'Delete chat', 'Block', 'Report']);
 });
 
-it('has no three-dot menu on phones', () => {
+it('has no three-dot menu on phones but still opens Delete older messages from the line', () => {
   mobile.current = true;
   peer.current = { id: '42' };
   render(<ChatHeader chatId="77" chatName="eve" chatDisplayName="Eve" interlocutorDeleted={false} onBack={vi.fn()} onChatDeleted={vi.fn()}
     onOpenProfile={vi.fn()} interlocutorAvatar="/e.png" />);
   expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument();
+  expect(screen.getByTestId('older-host')).toHaveAttribute('data-everyone', 'true');
 });
 
