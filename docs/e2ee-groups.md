@@ -30,8 +30,9 @@ switch back to a large group come in F11.
 - **Tracked users:** opening an encrypted group tracks all its members, which sends one `keys/query`; after that only
   `device_lists.changed` updates them.
 - **Big shares** run in the crypto worker. A share that takes over a second shows "Securing message for N members…"
-  above the composer. The library splits a share into to-device requests of 250 messages; a `429` on any key request is
-  sent again after its `Retry-After` (at most 60 s, five times).
+  above the composer. The library splits a share into to-device requests of 250 messages; the app sends up to six of
+  them at once (`roomKeyShares.ts`) and leaves out the library's `org.matrix.msgid` (a log id) from each device's
+  message. A `429` on any key request is sent again after its `Retry-After` (at most 60 s, five times).
 - **E3:** when a member you verified changed identity, the share fails and the message is marked as not sent. The
   app then finds the changed members and shows the same banner as in direct chats for each of them; after **OK** or
   verifying again, resending works.

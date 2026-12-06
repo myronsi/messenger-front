@@ -7,6 +7,7 @@ import type { KeyApi } from './keyApi';
 import type { DecryptResult } from './roomCrypto';
 import { canonicalJson } from '@/shared/lib/canonicalJson';
 import { createFrankingKey, FRANKING_FIELD, frankingCommitment, isFrankingKey } from './franking';
+import { sendRoomKeyShares } from './roomKeyShares';
 import { sendKeyRequests } from './sendKeyRequests';
 
 export type Envelope = components['schemas']['E2EEEnvelope'];
@@ -69,7 +70,7 @@ export const encryptText = (runtime: Runtime, send: Send, chatId: string, member
     await flushKeys(engine, send);
     const claim = await engine.missingSessions(users);
     if (claim) await sendKeyRequests(engine, send, [claim]);
-    await sendKeyRequests(engine, send, await engine.shareRoomKey(roomId, users));
+    await sendRoomKeyShares(engine, send, await engine.shareRoomKey(roomId, users));
     const frankingKey = createFrankingKey();
     const content = { ...(text.content ?? { msgtype: 'm.text', body: text.body }), [FRANKING_FIELD]: frankingKey };
     const encrypted = JSON.parse(await engine.encrypt(roomId, JSON.stringify(content))) as Record<string, unknown>;
