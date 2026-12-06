@@ -1,6 +1,7 @@
 import type { RefObject } from 'react';
 import { Brush, Download, MoreVertical, Forward, Sticker, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
+import { useLowDataMode } from '@/shared/lib/lowDataMode';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu';
 
 const buttonClass = 'p-2 bg-black/30 hover:bg-black/40 rounded-full text-white transition-colors backdrop-blur-xs';
@@ -8,6 +9,7 @@ const desktopOnly = 'max-sm:sr-only max-sm:focus-visible:not-sr-only';
 
 interface ViewerToolbarProps {
   canDownload: boolean;
+  original?: boolean;
   isDownloading: boolean;
   deleteButtonRef: RefObject<HTMLButtonElement | null>;
   onZoom: (factor: number) => void;
@@ -20,9 +22,10 @@ interface ViewerToolbarProps {
 }
 
 export function ViewerToolbar({
-  canDownload, isDownloading, deleteButtonRef, onZoom, onDownload, onDelete, onDraw, onForward, onMakeSticker, onClose,
+  canDownload, original = false, isDownloading, deleteButtonRef, onZoom, onDownload, onDelete, onDraw, onForward, onMakeSticker, onClose,
 }: ViewerToolbarProps) {
   const { translations } = useLanguage();
+  const downloadLabel = useLowDataMode() && original ? translations.downloadOriginal : translations.download || 'Download';
   const options = [
     onForward && { key: 'forward', label: translations.forward, icon: Forward, onSelect: onForward, testId: 'viewer-forward' },
     onDraw && { key: 'draw', label: translations.drawOnImage, icon: Brush, onSelect: onDraw, testId: 'viewer-draw' },
@@ -42,7 +45,7 @@ export function ViewerToolbar({
         </button>
       ))}
       {canDownload && (
-        <button type="button" disabled={isDownloading} onClick={onDownload} aria-label={translations.download || 'Download'} className={`${buttonClass} disabled:opacity-50`}>
+        <button type="button" disabled={isDownloading} onClick={onDownload} aria-label={downloadLabel} title={downloadLabel} className={`${buttonClass} disabled:opacity-50`}>
           <Download className={`w-5 h-5 ${isDownloading ? 'animate-pulse' : ''}`} />
         </button>
       )}

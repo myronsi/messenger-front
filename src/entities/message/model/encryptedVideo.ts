@@ -61,3 +61,14 @@ export const useEncryptedPoster = (item: MediaContent | null | undefined, attach
   const decrypted = source && thumbnail && source.id === thumbnail.url ? source.url : undefined;
   return decrypted ?? placeholderDataURL(item?.info['io.messenger.thumbhash']);
 };
+
+export interface VideoSource { url: string; file: EncryptedFileInfo; mimetype: string; size: number }
+
+export const playbackSource = (item: MediaContent, url: string, attachments: EncryptedAttachment[], playable = canPlayVideo): VideoSource => {
+  const copy = item.info['io.messenger.display_file'];
+  const copyInfo = item.info['io.messenger.display_info'];
+  if (copy && copyInfo && playable(copyInfo.mimetype)) {
+    return { url: partUrl(attachments, copy.url), file: copy, mimetype: copyInfo.mimetype, size: copyInfo.size };
+  }
+  return { url, file: item.file, mimetype: item.info.mimetype, size: item.info.size };
+};

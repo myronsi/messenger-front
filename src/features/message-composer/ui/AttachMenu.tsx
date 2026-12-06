@@ -11,6 +11,7 @@ interface AttachMenuProps {
   title?: string;
   onPickFile: () => void;
   onSendRich?: (send: RichSend) => void;
+  kinds?: AttachKind[];
 }
 
 const ITEMS: { kind: AttachKind; icon: LucideIcon }[] = [
@@ -27,7 +28,7 @@ const PaperclipButton = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<'
 ));
 PaperclipButton.displayName = 'PaperclipButton';
 
-const AttachItems = ({ chatId, onPickFile, onSendRich }: Pick<AttachMenuProps, 'chatId' | 'onPickFile'> & { onSendRich: (send: RichSend) => void }) => {
+const AttachItems = ({ chatId, onPickFile, onSendRich, kinds }: Pick<AttachMenuProps, 'chatId' | 'onPickFile' | 'kinds'> & { onSendRich: (send: RichSend) => void }) => {
   const { translations } = useLanguage();
   const t = translations.attachMenu;
   return (
@@ -35,7 +36,7 @@ const AttachItems = ({ chatId, onPickFile, onSendRich }: Pick<AttachMenuProps, '
       <DropdownMenuItem onSelect={onPickFile}>
         <FileImage className="mr-2 h-4 w-4" aria-hidden="true" />{t.file}
       </DropdownMenuItem>
-      {ITEMS.map(({ kind, icon: Icon }) => (
+      {ITEMS.filter(({ kind }) => !kinds || kinds.includes(kind)).map(({ kind, icon: Icon }) => (
         <DropdownMenuItem key={kind} onSelect={() => requestAttach({ kind, chatId, onSend: onSendRich })}>
           <Icon className="mr-2 h-4 w-4" aria-hidden="true" />{t[kind]}
         </DropdownMenuItem>
@@ -44,7 +45,7 @@ const AttachItems = ({ chatId, onPickFile, onSendRich }: Pick<AttachMenuProps, '
   );
 };
 
-export const AttachMenu = ({ chatId, disabled, title, onPickFile, onSendRich }: AttachMenuProps) => {
+export const AttachMenu = ({ chatId, disabled, title, onPickFile, onSendRich, kinds }: AttachMenuProps) => {
   const { translations } = useLanguage();
   const label = translations.attachFile || 'Attach file';
   if (!onSendRich) return <PaperclipButton aria-label={label} title={title} disabled={disabled} onClick={onPickFile} />;
@@ -54,7 +55,7 @@ export const AttachMenu = ({ chatId, disabled, title, onPickFile, onSendRich }: 
         <PaperclipButton aria-label={label} title={title} disabled={disabled} data-testid="attach-menu-button" />
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" sideOffset={8} className="min-w-48">
-        <AttachItems chatId={chatId} onPickFile={onPickFile} onSendRich={onSendRich} />
+        <AttachItems chatId={chatId} onPickFile={onPickFile} onSendRich={onSendRich} kinds={kinds} />
       </DropdownMenuContent>
     </DropdownMenu>
   );

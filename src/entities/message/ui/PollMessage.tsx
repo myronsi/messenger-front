@@ -78,19 +78,22 @@ interface PollMessageProps {
   message: Message;
   poll: MessagePoll;
   isMine: boolean;
+  voted?: boolean;
+  onVote?: (options: number[]) => Promise<boolean>;
+  votersOf?: (option: number) => string[];
 }
 
-export const PollMessage = ({ message, poll, isMine }: PollMessageProps) => {
+export const PollMessage = ({ message, poll, isMine, voted: votedHere, onVote, votersOf }: PollMessageProps) => {
   const { translations, language } = useLanguage();
   const t = translations.polls;
   const chatId = useMessageChatId();
   const now = usePollNow(poll);
   const [picked, setPicked] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
-  const [voters, setVoters] = useState<number | null>(null);
+  const [voters, setVoters] = useState<{ option: number; ids?: string[] } | null>(null);
   const closed = isPollClosed(poll, now);
   const results = pollShowsResults(poll);
-  const voted = poll.my_votes.length > 0;
+  const voted = votedHere ?? poll.my_votes.length > 0;
   const live = isPersistedId(message.id) && chatId !== undefined;
   const canVote = live && !closed && !voted;
   const showBars = results && (!canVote || picked.length === 0);
@@ -102,13 +105,13 @@ export const PollMessage = ({ message, poll, isMine }: PollMessageProps) => {
   const vote = async (options: number[]) => {
     if (chatId === undefined || !live || busy) return;
     setBusy(true);
-    if (await submitPollVote({ chatId, messageId: message.id }, options, t)) setPicked([]);
+    if (await (onVote ? onVote(options) : submitPollVote({ chatId, messageId: message.id }, options, t))) setPicked([]);
     setBusy(false);
   };
   const press = (index: number) => {
     if (canVote && !poll.multiple_answers) return () => { void vote([index]); };
     if (canVote) return () => setPicked((current) => (current.includes(index) ? current.filter((item) => item !== index) : [...current, index]));
-    if (results && !poll.anonymous && live && (poll.options[index]?.voter_count ?? 0) > 0) return () => setVoters(index);
+    if (results && !poll.anonymous && live && (poll.options[index]?.voter_count ?? 0) > 0) return () => setVoters({ option: index, ids: votersOf?.(index) });
     return undefined;
   };
   const footer = closed ? t.closed
@@ -147,7 +150,8 @@ export const PollMessage = ({ message, poll, isMine }: PollMessageProps) => {
         </p>
       )}
       {voters !== null && chatId !== undefined && (
-        <PollVotersDialog chatId={chatId} messageId={message.id} option={voters} optionText={poll.options[voters]?.text ?? ''}
+        <PollVotersDialog chatId={chatId} messageId={message.id} option={voters.option} optionText={poll.options[voters.option]?.text ?? ''}
+          userIds={voters.ids}
           onClose={() => setVoters(null)} />
       )}
     </div>

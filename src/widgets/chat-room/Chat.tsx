@@ -4,7 +4,7 @@ import { useLatestRef } from '@/shared/lib/useLatestRef';
 import { ChatHeaderSearch, Message } from '@/entities/message';
 import ChatHeader from './ui/ChatHeader';
 import { MessageList } from '@/features/message-list';
-import { ImageDrawingProvider } from '@/features/image-drawing';
+import { encryptedDrawingSender, ImageDrawingProvider } from '@/features/image-drawing';
 import { MessageComposer } from '@/features/message-composer';
 import { useStableCallback } from '@/shared/lib/useStableCallback';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
@@ -186,7 +186,8 @@ const Chat: React.FC<ChatProps> = ({ chatId, chatName, chatDisplayName, interloc
       {request.isRequest && !isSearchOpen && <ChatRequestBanner request={request} chatName={chatName} displayName={chatDisplayName || chatName}
         avatar={interlocutorAvatar} translations={translations} onOpenProfile={onOpenProfile} />}
       {encryptedPeerId && !isSearchOpen && <ContactVerification userId={encryptedPeerId} name={chatDisplayName || chatName} banner />}
-      <ImageDrawingProvider chatId={chatId} enabled={!isPreview && !encrypted} onSent={settleOptimisticUpload}>
+      <ImageDrawingProvider chatId={chatId} enabled={!isPreview && (!encrypted || !!encryptedUpload)} onSent={settleOptimisticUpload}
+        send={encrypted && encryptedUpload ? encryptedDrawingSender(encryptedUpload) : undefined}>
       <MessageList
           ref={chatWindowRef}
           chatId={chatId}
@@ -236,7 +237,7 @@ const Chat: React.FC<ChatProps> = ({ chatId, chatName, chatDisplayName, interloc
             replyTo={replyTo} editingMessage={editingMessage}
             onSendMessage={isPreview ? handleSendMessagePreview : request.withReply(handleSendMessage)}
             onSendSticker={isPreview || encrypted || !handleSendSticker ? undefined : request.withReply(handleSendSticker)}
-            onSendRich={isPreview || encrypted || !handleSendRich ? undefined : request.withReply(handleSendRich)}
+            onSendRich={isPreview || !handleSendRich ? undefined : request.withReply(handleSendRich)} richKinds={encrypted ? ['poll'] : undefined}
             onFileUpload={isPreview ? handleFileUploadPreview : request.withReply(handleFileUpload)}
             onCancelReplyOrEdit={() => {
               if (isPreview) {
@@ -248,7 +249,7 @@ const Chat: React.FC<ChatProps> = ({ chatId, chatName, chatDisplayName, interloc
               }
             }}
             chatId={chatId} token={token}
-            disableVoice={isPreview} voiceVideoBlocked={voiceVideoBlocked} singleFile={encrypted} voiceUpload={encryptedUpload}
+            disableVoice={isPreview} voiceVideoBlocked={voiceVideoBlocked} voiceUpload={encryptedUpload}
             isSending={isPreview && isCreatingPreviewChat}
             disabled={isPreview && hasPendingApprovalRequest}
             onVoiceUploadStart={createOptimisticUploadMessage}

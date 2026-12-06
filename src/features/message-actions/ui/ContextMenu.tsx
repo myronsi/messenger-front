@@ -9,7 +9,7 @@ import { useDeleteMessageForMeMutation } from '@/entities/message';
 import { discardServerUnsent, notifyMessageDeletedLocally } from '@/entities/message';
 import { messageAudioTrack, queueLast, queueNext, requestAddToPlaylist, requestContentReport } from '@/entities/message';
 import { findPin, isPinnableMessage, requestPinChange, richCopyText, useGetPinnedMessagesQuery } from '@/entities/message';
-import { isConfirmedImport, requestImportAction, stickerSourceOf, decryptedText, frankedAround, frankedOf, plainText } from '@/entities/message';
+import { isConfirmedImport, requestImportAction, stickerSourceOf, encryptedEditable, frankedAround, frankedOf, plainText } from '@/entities/message';
 import { usePollMenuActions } from '../model/pollMenuActions';
 import { isPersistedId } from '@/shared/api/entityId';
 import ContextMenuComponent, { type MenuAction } from '@/shared/ui/ContextMenuComponent';
@@ -94,8 +94,9 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
     const message = messages.find((m) => m.id === contextMenu.messageId);
     const isFile = message?.type === 'file';
     const fileContent = message && typeof message.content !== 'string' ? message.content : null;
-    const canEdit = !!message && !message.import && !message.forwarded_from && !message.sticker && !message.poll && !message.contact && !message.location
-      && (message.type === 'message' || (isFile && fileContent?.file_type !== 'voice')) && (message.encrypted ? message.type === 'message' && decryptedText(message) !== null : !encryptedChat);
+    const canEdit = !!message && !message.import && !message.forwarded_from && !message.sticker && !message.poll && !message.sealed_poll
+      && !message.contact && !message.location
+      && (message.type === 'message' || (isFile && fileContent?.file_type !== 'voice')) && (message.encrypted ? encryptedEditable(message) : !encryptedChat);
     const stickerSource = fileContent && !fileContent.album?.length ? stickerSourceOf(fileContent) : null;
     const canDelete = message ? (canDeleteMessage ? canDeleteMessage(message) : contextMenu.isMine) : contextMenu.isMine;
     const song = message ? messageAudioTrack(message, translations.voiceMessage, isPersistedId(chatId) ? chatId : undefined) : null;

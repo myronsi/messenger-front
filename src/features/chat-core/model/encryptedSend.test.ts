@@ -41,4 +41,40 @@ describe('encrypted sends', () => {
     await vi.waitFor(() => expect(deliver).toHaveBeenCalled());
     expect(JSON.stringify(deliver.mock.calls)).not.toContain('secret');
   });
+
+  it('edits the caption of a photo by sending its whole content again, never the file key in plain', async () => {
+    encryptText.mockResolvedValue({ envelope, frankingCommitment: 'commitment' });
+    const media = { msgtype: 'm.image', body: 'old', file: { url: 'a1', key: { k: 'secret-file-key' } }, info: { mimetype: 'image/webp', size: 3 } };
+    const encrypt = createPayloadEncryption({ chatId: 'chat-1', members: [{ id: 'ben-id' }] });
+
+    const sent = await encrypt({ type: 'edit', message_id: 'm1', content: 'new caption', media_content: media });
+
+    expect(encryptText).toHaveBeenLastCalledWith({ chatId: 'chat-1', memberIds: ['ben-id'], body: 'new caption', content: { ...media, body: 'new caption' } });
+    expect(sent).toEqual({ type: 'edit', message_id: 'm1', encrypted: envelope, franking_commitment: 'commitment' });
+    const deliver = vi.fn();
+    const failed = vi.fn();
+    withEncryption(deliver, undefined, failed)({ type: 'edit', message_id: 'm1', content: 'x', media_content: media });
+    expect(deliver).not.toHaveBeenCalled();
+    expect(failed).toHaveBeenCalledWith('m1');
+  });
+});
+
+describe('encrypted polls', () => {
+  it('seals the poll into the envelope and sends only the cleartext the server needs', async () => {
+    encryptText.mockReset();
+    encryptText.mockResolvedValue({ envelope, frankingCommitment: 'commitment' });
+    const encrypt = createPayloadEncryption({ chatId: 'chat-1', members: [{ id: 'ben-id' }] });
+
+    const sent = await encrypt.poll!({ question: 'Lunch?', options: ['Pizza', 'Soup'], multiple_answers: false, anonymous: true, close_at: '2026-12-07T10:00:00Z' });
+
+    type Sealed = { chatId: string; memberIds: string[]; body: string; content: Record<string, unknown> };
+    const [{ chatId, memberIds, body, content }] = encryptText.mock.calls[0] as [Sealed];
+    expect({ chatId, memberIds, body }).toEqual({ chatId: 'chat-1', memberIds: ['ben-id'], body: '📊 Lunch?' });
+    expect(content).toMatchObject({ msgtype: 'io.messenger.poll', question: 'Lunch?', options: ['Pizza', 'Soup'], anonymous: true, quiz: false });
+    expect(content.poll_key).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(sent).toEqual({
+      type: 'poll', encrypted: envelope, franking_commitment: 'commitment', sealed_poll: { anonymous: true, quiz: false, close_at: '2026-12-07T10:00:00Z' },
+    });
+    expect(JSON.stringify(sent)).not.toContain('Lunch');
+  });
 });

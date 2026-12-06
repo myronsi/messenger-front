@@ -6,17 +6,18 @@ import { resolveMediaUrl } from '@/shared/lib/resolveMediaUrl';
 import { AuthenticatedImage } from '@/shared/ui/AuthenticatedImage';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
 import { EmojiText } from '@/shared/ui/CustomEmoji';
-import { fetchPollVoters, type PollVotersPage } from '../api/pollApi';
+import { fetchPollVoters, fetchVotersById, type PollVotersPage } from '../api/pollApi';
 
 interface PollVotersDialogProps {
   chatId: EntityId;
   messageId: EntityId;
   option: number;
   optionText: string;
+  userIds?: string[];
   onClose: () => void;
 }
 
-export const PollVotersDialog = ({ chatId, messageId, option, optionText, onClose }: PollVotersDialogProps) => {
+export const PollVotersDialog = ({ chatId, messageId, option, optionText, userIds, onClose }: PollVotersDialogProps) => {
   const { translations } = useLanguage();
   const t = translations.polls;
   const [open, setOpen] = useState(true);
@@ -26,13 +27,13 @@ export const PollVotersDialog = ({ chatId, messageId, option, optionText, onClos
   const load = useCallback(async (after: string | null) => {
     setState('loading');
     try {
-      const next = await fetchPollVoters(chatId, messageId, option, after);
+      const next = userIds ? await fetchVotersById(userIds, after) : await fetchPollVoters(chatId, messageId, option, after);
       setPage((current) => ({ items: after ? [...current.items, ...next.items] : next.items, next_cursor: next.next_cursor }));
       setState('ready');
     } catch {
       setState('failed');
     }
-  }, [chatId, messageId, option]);
+  }, [chatId, messageId, option, userIds]);
 
   useEffect(() => { void load(null); }, [load]);
 

@@ -8,8 +8,8 @@ import { uploadWithProgress } from '@/shared/api/uploadWithProgress';
 import { uploadAbortSignal } from '@/shared/lib/uploadCancellation';
 import { isGoApi } from '@/shared/api/goSocket';
 import { escapeCurlyBraces } from './messageText';
-import { applyMessageEdit, editableText, mergeIncomingMessage } from './messageUpdates';
-import { createdMessage, deliveryErrorText, unconfirmedSends, useUnsentMessageRelease, voiceVideoRefusal } from './unsentMessages';
+import { applyMessageEdit, editableText, mediaEdit, mergeIncomingMessage } from './messageUpdates';
+import { createdMessage, deliveryErrorText, unconfirmedSends, uploadRefusal, useUnsentMessageRelease } from './unsentMessages';
 import { appendMessageFiles, createLocalFileContent, type UploadFile } from './uploadFileType';
 import { withUploadActivity } from './uploadActivity';
 import type { Drawing } from '@/shared/ui/drawing';
@@ -71,7 +71,7 @@ export const useMessageSender = ({
   const sentRef = useRef(new Map<string, OutgoingPayload>());
   const enqueueUpload = useRef(createUploadQueue()).current;
   const stickers = createStickerSender({
-    chatId, username, setMessages, markMessageFailed, senderId: () => currentUserIdRef.current || currentUserId || undefined,
+    encryptPoll: encryptPayload?.poll, chatId, username, setMessages, markMessageFailed, senderId: () => currentUserIdRef.current || currentUserId || undefined,
     takeReply: () => { const reply = replyToRef.current; if (reply) setReplyTo(null); return reply; },
     notSent: () => translationsRef.current.stickerNotSent, richNotSent: (send) => richNotSentText(send, translationsRef.current),
   });
@@ -140,7 +140,7 @@ export const useMessageSender = ({
       settleOptimisticUpload(messageId, created);
     } catch (error) {
       if (signal.aborted) return dropCancelledUpload(String(messageId));
-      markOptimisticUploadFailed(messageId, voiceVideoRefusal(error, translations) || translations.errorLoading || 'Upload failed');
+      markOptimisticUploadFailed(messageId, uploadRefusal(error, translations) || translations.errorLoading || 'Upload failed');
     }
   };
 
@@ -191,7 +191,7 @@ export const useMessageSender = ({
 
     if (editingMessage) {
       if (!isGoApi()) setMessages((previous) => applyMessageEdit(previous, editingMessage.id, contentToSend));
-      payload = { type: 'edit', message_id: editingMessage.id, content: escapedMessage };
+      payload = { type: 'edit', message_id: editingMessage.id, content: escapedMessage, ...mediaEdit(editingMessage) };
     } else {
       const tempId = createTempMessageId();
       const optimisticMessage = createOptimisticMessage(tempId, username, currentUserId || undefined, {

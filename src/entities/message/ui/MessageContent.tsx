@@ -22,9 +22,11 @@ import { AppLinkCard } from './AppLinkCard';
 import { appLinkFrom } from '../model/appLink';
 import { messageLinks } from '@/shared/lib/messageLinks';
 import { useImageDrawing } from '@/shared/ui/drawing';
+import { useLowDataMode } from '@/shared/lib/lowDataMode';
 import { drawActionFor } from '../model/drawAction';
 import { StickerMessage } from './StickerMessage';
 import { PollMessage } from './PollMessage';
+import { SealedPollMessage } from './SealedPollMessage';
 import { ContactMessage } from './ContactMessage';
 import { LocationMessage } from './LocationMessage';
 import { EncryptedMessageText } from './EncryptedMessageText';
@@ -55,14 +57,22 @@ const MessageContent: React.FC<MessageContentProps> = ({
   onMediaBroken,
 }) => {
   const imageDrawing = useImageDrawing();
+  const lowData = useLowDataMode();
   if (message.sticker && !message.is_deleted && !mediaBroken) return <StickerMessage sticker={message.sticker} onBroken={onMediaBroken} />;
+  if (!message.is_deleted && message.sealed_poll && message.encrypted) {
+    return <SealedPollMessage message={message} sealed={message.sealed_poll} isMine={isOwnMessage(message)} />;
+  }
   if (!message.is_deleted && message.poll) return <PollMessage message={message} poll={message.poll} isMine={isOwnMessage(message)} />;
   if (!message.is_deleted && message.contact) return <ContactMessage contact={message.contact} isMine={isOwnMessage(message)} />;
   if (!message.is_deleted && message.location) return <LocationMessage location={message.location} isMine={isOwnMessage(message)} />;
+  const viewerInfo = {
+    sender: isOwnMessage(message) ? translations.replyFromYou : message.sender,
+    avatarName: message.sender, avatarUrl: message.avatar_url, sentAt: message.timestamp,
+  };
   if (message.encrypted && !message.is_deleted) {
     return (
       <EncryptedMessageText message={message} trailing={trailing} isMobile={isMobile} getFileTypeConfig={getFileTypeConfig}
-        isMine={isOwnMessage(message)} onPlayAudio={onPlayAudio} />
+        isMine={isOwnMessage(message)} onPlayAudio={onPlayAudio} viewerInfo={viewerInfo} />
     );
   }
   if (message.type !== 'file' || typeof message.content === 'string') {
@@ -101,10 +111,6 @@ const MessageContent: React.FC<MessageContentProps> = ({
       )}
     </>
   );
-  const viewerInfo = {
-    sender: isOwnMessage(message) ? translations.replyFromYou : message.sender,
-    avatarName: message.sender, avatarUrl: message.avatar_url, sentAt: message.timestamp,
-  };
   const uploadProgress = message.upload_status === 'uploading' ? message.upload_progress ?? 0 : undefined;
   if (message.content.album?.length) {
     return withCaption(
@@ -151,7 +157,8 @@ const MessageContent: React.FC<MessageContentProps> = ({
     <ImageMessage
       messageId={message.id}
       fileUrl={fullFileUrl}
-      thumbnailUrl={message.content.thumbnail_url && !mayBeAnimatedWebP(message.content) ? resolveMediaUrl(message.content.thumbnail_url) : undefined}
+      thumbnailUrl={message.content.thumbnail_url && (lowData || !mayBeAnimatedWebP(message.content))
+        ? resolveMediaUrl(message.content.thumbnail_url) : undefined}
       displayUrl={message.content.display_url ? resolveMediaUrl(message.content.display_url) : undefined}
       animationUrl={message.content.animation_url}
       placeholder={message.content.placeholder}

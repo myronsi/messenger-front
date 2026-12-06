@@ -2,6 +2,7 @@ import type { EntityId } from '@/shared/api/entityId';
 import type { components } from '@/shared/api/generated/schema';
 import type { Translations } from '@/shared/contexts/LanguageContext';
 import { envelopeText, useEnvelopeText, type EnvelopeText, type EnvelopeToRead } from '@/shared/lib/encryptedText';
+import { POLL_MSGTYPE } from '@/shared/e2eePolls';
 import { mediaPreview } from './encryptedMedia';
 import type { Message } from './types';
 
@@ -29,7 +30,7 @@ export const encryptedNotice = (state: EnvelopeText, translations: Translations)
 };
 
 export const encryptedPreview = (message: Pick<Message, 'content'>, state: EnvelopeText, translations: Translations) => (
-  state.kind === 'text' && state.content
+  state.kind === 'text' && state.content && state.content.msgtype !== POLL_MSGTYPE
     ? mediaPreview(message, state.content, state.text, translations) || translations.fileMessagePreview
     : encryptedNotice(state, translations)
 );
@@ -40,6 +41,16 @@ export const decryptedText = (message: Readable | undefined | null): string | nu
   const state = envelopeText(read);
   return state.kind === 'text' ? state.text : null;
 };
+
+export const decryptedContent = (message: Readable | undefined | null) => {
+  const read = envelopeOf(message);
+  const state = read ? envelopeText(read) : null;
+  return state?.kind === 'text' ? state.content ?? null : null;
+};
+
+export const encryptedEditable = (message: Readable & Pick<Message, 'type'>) => (
+  decryptedText(message) !== null && (message.type === 'message' || (message.type === 'file' && decryptedContent(message) !== null))
+);
 
 export const decryptedPreview = (message: Readable & Pick<Message, 'content'>, translations: Translations) => {
   const read = envelopeOf(message);
@@ -55,7 +66,7 @@ export const frankedOf = (message: Message): FrankedMessage | null => {
   const read = message.franking ? envelopeOf(message) : null;
   const state = read ? envelopeText(read) : null;
   return state?.kind === 'text' && state.frankingKey && state.frankingCommitment === message.franking?.commitment
-    ? { message_id: String(message.id), text: state.text, franking_key: state.frankingKey }
+    ? { message_id: String(message.id), ...(state.content ? { content: state.content } : { text: state.text }), franking_key: state.frankingKey }
     : null;
 };
 

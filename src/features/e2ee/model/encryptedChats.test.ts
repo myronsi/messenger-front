@@ -1,7 +1,9 @@
 import { initAsync } from '@matrix-org/matrix-sdk-crypto-wasm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
-import { fileContent } from '@/shared/e2eeMedia/content';
+import { albumContent, fileContent, imageContent } from '@/shared/e2eeMedia/content';
+import type { EncryptedFile } from '@/shared/e2eeMedia/encryptedFile';
+import { canonicalJson } from '@/shared/lib/canonicalJson';
 import { decryptFile, encryptFile } from '@/shared/e2eeMedia/encryptedFile';
 import { parseMediaContent } from '@/shared/e2eeMedia/parseContent';
 import { FakeKeyServer } from '../test/fakeKeyServer';
@@ -95,6 +97,41 @@ describe('encrypted direct chats', () => {
     expect(received).toEqual(content);
     const opened = await decryptFile(ciphertext, (received as typeof content).file, 'application/pdf');
     expect(Array.from(new Uint8Array(await opened.arrayBuffer()))).toEqual(Array.from(plain));
+  });
+
+  it('sends an album of ten photos in one envelope under 24 KiB, committed in canonical JSON, and a long caption does not fit', async () => {
+    const server = new FakeKeyServer();
+    const annaDevice = await ready(server, sessionId, userId);
+    const benDevice = await ready(server, benSession, benId);
+    const base64 = (size: number) => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(size)))).replace(/=+$/, '');
+    const file = (url: string): EncryptedFile => ({
+      url, key: { kty: 'oct', alg: 'A256CTR', key_ops: ['encrypt', 'decrypt'], ext: true, k: base64(32).replace(/\+/g, '-').replace(/\//g, '_') },
+      iv: `${base64(8)}AAAAAAAAAAA`, hashes: { sha256: base64(32) }, v: 'v2',
+    });
+    const id = (n: number, part: number) => `730122499351244${String(n * 3 + part).padStart(4, '0')}`;
+    const items = Array.from({ length: 10 }, (_, n) => imageContent({
+      file: file(id(n, 0)), name: `IMG_20261205_14300${n}.webp`, mimetype: 'image/webp', size: 1_500_000 + n, w: 2560, h: 1920,
+      thumbnail: { file: file(id(n, 1)), info: { mimetype: 'image/webp', size: 41_000, w: 480, h: 360 } },
+      display: { file: file(id(n, 2)), info: { mimetype: 'image/webp', size: 310_000, w: 1600, h: 1200 } },
+      thumbhash: '1QcSHQRnh493V4dIh4eXh1h4kJUI',
+    }));
+    const album = albumContent(items, 'Отпуск 2026');
+    const declared = items.flatMap((_, n) => [
+      { id: id(n, 0), kind: 'image' as const, part: null }, { id: id(n, 1), kind: 'image' as const, part: 'thumbnail' as const },
+      { id: id(n, 2), kind: 'image' as const, part: 'display' as const },
+    ]);
+
+    const sealed = await encryptText(annaDevice.runtime, annaDevice.api.send, chatId, [ben], { body: album.body, content: { ...album } });
+    expect(sealed.envelope.ciphertext.length).toBeLessThanOrEqual(24 * 1024);
+    expect(sealed.frankingCommitment).toBe(await frankingCommitment(sealed.frankingKey, canonicalJson(album)));
+    const result = (await readSoon(benDevice, anna, 'm3', sealed.envelope)) as ReadResult;
+    expect(result).toMatchObject({ kind: 'text', text: 'Отпуск 2026', frankingCommitment: sealed.frankingCommitment });
+    expect(result.kind === 'text' ? parseMediaContent(result.content, declared) : null).toEqual(album);
+
+    const long = albumContent(items, 'Привет, мир! '.repeat(315));
+    expect(long.body.length).toBeLessThanOrEqual(4096);
+    const tooLong = await encryptText(annaDevice.runtime, annaDevice.api.send, chatId, [ben], { body: long.body, content: { ...long } });
+    expect(tooLong.envelope.ciphertext.length).toBeGreaterThan(24 * 1024);
   });
 
   it('refuses an envelope that the server claims another member sent', async () => {

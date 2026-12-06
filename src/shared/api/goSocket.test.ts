@@ -67,3 +67,14 @@ describe('goClientEvent encrypted text', () => {
     expect(JSON.stringify(goClientEvent({ type: 'edit', message_id: 9, encrypted: envelope }, 'chat-1'))).not.toContain('content');
   });
 });
+
+describe('goServerEvent sealed polls', () => {
+  it('passes a sealed poll update on without a plain poll', () => {
+    const sealed = {
+      anonymous: true, quiz: false, close_at: null, closed_at: null, can_close: false, version: 3, total_voters: 2, my_vote: null, reveal_key: null,
+      votes_visible: true,
+    };
+    const event = { type: 'poll_updated', event_id: '1', chat_id: '5', data: { message_id: '30', sealed_poll: sealed } } as ServerEvent;
+    expect(goServerEvent(event, '5')).toEqual({ type: 'poll_updated', message_id: '30', poll: undefined, sealed_poll: sealed });
+  });
+});

@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { Message, RichSend } from '@/entities/message';
 import { en } from '@/shared/lang/en';
 import { createStickerSender, richNotSentText } from './stickerSender';
+import type { EncryptPoll } from './encryptedSend';
 
 const post = vi.fn();
 vi.mock('@/shared/api/client', () => ({ apiClient: { POST: (...args: unknown[]) => post(...args) } }));
@@ -10,7 +11,7 @@ vi.mock('@/shared/api/goSocket', () => ({ isGoApi: () => true }));
 const user = { id: '1', username: 'bob', display_name: 'Bob', contact_name: null, avatar_url: null, bio: null, is_online: true, last_seen: null, is_deleted: false };
 const pollSend: RichSend = { type: 'poll', poll: { question: 'Lunch?', options: ['Pizza', 'Soup'], multiple_answers: false, anonymous: true } };
 
-const setup = (reply: Message | null = null) => {
+const setup = (reply: Message | null = null, encryptPoll?: EncryptPoll) => {
   let messages: Message[] = [];
   const setMessages = vi.fn((update: Message[] | ((previous: Message[]) => Message[])) => {
     messages = typeof update === 'function' ? update(messages) : update;
@@ -18,7 +19,7 @@ const setup = (reply: Message | null = null) => {
   const markMessageFailed = vi.fn();
   const sender = createStickerSender({
     chatId: '5', username: 'bob', senderId: () => '1', setMessages, markMessageFailed,
-    takeReply: () => reply, notSent: () => 'The sticker was not sent.', richNotSent: (send) => richNotSentText(send, en),
+    takeReply: () => reply, notSent: () => 'The sticker was not sent.', richNotSent: (send) => richNotSentText(send, en), encryptPoll,
   });
   return { sender, markMessageFailed, messages: () => messages };
 };
@@ -65,4 +66,25 @@ it('resends a kept poll as a poll and never as text', async () => {
   await sender.resend(-9, kept);
   expect(post.mock.calls[0][1].body).toMatchObject({ type: 'poll', client_temp_id: '-9' });
   expect(markMessageFailed).toHaveBeenCalledWith(-9, 'The poll was not sent.');
+});
+
+it('seals a poll in an encrypted chat and never posts the question in plain text', async () => {
+  post.mockImplementation(() => new Promise(() => undefined));
+  const sealed = { type: 'poll' as const, encrypted: { algorithm: 'm.megolm.v1.aes-sha2' as const, ciphertext: 'c', session_id: 's', sender_key: 'k', device_id: 'd' },
+    franking_commitment: 'commitment', sealed_poll: { anonymous: true, quiz: false } };
+  const encryptPoll = vi.fn(async () => sealed);
+  const { sender, messages } = setup(null, encryptPoll);
+  sender.sendRich(pollSend);
+  await vi.waitFor(() => expect(post).toHaveBeenCalled());
+  expect(encryptPoll).toHaveBeenCalledWith(pollSend.type === 'poll' ? pollSend.poll : null);
+  const [, options] = post.mock.calls[0];
+  expect(options.body).toEqual({ ...sealed, client_temp_id: String(messages()[0].id) });
+  post.mockReset();
+});
+
+it('marks an encrypted poll as not sent when it cannot be sealed', async () => {
+  const { sender, markMessageFailed, messages } = setup(null, vi.fn(async () => { throw new Error('not ready'); }));
+  sender.sendRich(pollSend);
+  await vi.waitFor(() => expect(markMessageFailed).toHaveBeenCalledWith(messages()[0].id, en.polls.notSent));
+  expect(post).not.toHaveBeenCalled();
 });
