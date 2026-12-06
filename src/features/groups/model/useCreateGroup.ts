@@ -14,11 +14,11 @@ interface CreateGroupResponse {
 export const useCreateGroup = (onCreated: (message: string, groupName: string, chatId?: EntityId) => void) => {
   const { translations } = useLanguage();
 
-  return async ({ groupName, description, participants, avatarFile, setRejectedParticipants, mode = 'group' }: GroupCreatePayload) => {
+  return async ({ groupName, description, participants, avatarFile, setRejectedParticipants, mode = 'group', encrypted }: GroupCreatePayload) => {
     const response = await authFetch(`${BASE_URL}/groups/create`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: groupName, description, participants, ...(mode === 'channel' ? { mode } : {}) }),
+      body: JSON.stringify({ name: groupName, description, participants, ...(mode === 'channel' ? { mode } : {}), ...(encrypted ? { encrypted } : {}) }),
     });
     if (!response.ok) {
       const data = await response.json() as CreateGroupResponse;
