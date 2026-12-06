@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deriveRecoveryVerifier } from '@/shared/auth/deviceRecoveryKey';
+import { HISTORY_UNLOCK_PRF_SALT } from '@/shared/auth/historyUnlockPrf';
 import type { RuntimeState } from './cryptoRuntime';
 import { enrollCreatedPasskey, enrollPasskeyUnlock } from './passkeyUnlock';
 import { protectHistory } from './setup';
@@ -103,7 +104,7 @@ describe('history protection at sign-up', () => {
     expect(enrollCreatedPasskey).toHaveBeenCalledWith(expect.objectContaining({ runtime, api: deps.api }), 'cred-1', salt, expect.any(Uint8Array));
     expect(enrollPasskeyUnlock).not.toHaveBeenCalled();
     expect(output.every((byte) => byte === 0)).toBe(true);
-    expect(salt).toHaveLength(32);
+    expect([...salt]).toEqual([...HISTORY_UNLOCK_PRF_SALT]);
   });
 
   it('asks the passkey once more when the creation gave no PRF result', async () => {

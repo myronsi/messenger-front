@@ -1,6 +1,7 @@
 import { initAsync } from '@matrix-org/matrix-sdk-crypto-wasm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
+import { HISTORY_UNLOCK_PRF_SALT } from '@/shared/auth/historyUnlockPrf';
 import { FakeKeyServer } from '../test/fakeKeyServer';
 import { device, otherSession, readSeeds, runtimes, userId } from '../test/setupDevice';
 import {
@@ -73,7 +74,7 @@ describe('passkey unlock', () => {
     expect(server.getAccountData(userId, DEFAULT_KEY_TYPE)).toEqual(defaultBefore);
     const description = server.getAccountData(userId, `m.secret_storage.key.${keyId}`) as { passkey: { credential_id: string; prf_salt: string } };
     expect(description.passkey.credential_id).toBe(CREDENTIAL_ID);
-    expect(decodeBase64(description.passkey.prf_salt)).toHaveLength(32);
+    expect([...decodeBase64(description.passkey.prf_salt)]).toEqual([...HISTORY_UNLOCK_PRF_SALT]);
     const request = passkey.get.mock.calls[0][0]?.publicKey;
     expect(new Uint8Array(request?.extensions?.prf?.eval?.first as ArrayBuffer)).toEqual(decodeBase64(description.passkey.prf_salt));
     const passkeyStorageKey = await derivePasskeyStorageKey(new Uint8Array(PRF_OUTPUT));
@@ -140,10 +141,18 @@ describe('passkey unlock', () => {
     expect(output.every((byte) => byte === 0)).toBe(true);
     const description = server.getAccountData(userId, `m.secret_storage.key.${keyId}`) as { passkey: { credential_id: string; prf_salt: string } };
     expect(description.passkey).toEqual({ credential_id: CREDENTIAL_ID, prf_salt: expect.any(String) });
-    expect(decodeBase64(description.passkey.prf_salt)).toEqual(salt);
+    expect([...decodeBase64(description.passkey.prf_salt)]).toEqual([...HISTORY_UNLOCK_PRF_SALT]);
     const second = await device(server);
     await expect(unlockWithPasskey({ ...second, credentials: fakePasskey(PRF_OUTPUT).credentials })).resolves.toBeTruthy();
     await expect(second.runtime.use((engine, id) => engine.keptCrossSigning(id))).resolves.not.toBeNull();
+  });
+
+  it('refuses a creation result made with another salt and wipes it', async () => {
+    const { first } = await protectedDevice();
+    const output = new Uint8Array(PRF_OUTPUT);
+    await expect(enrollCreatedPasskey(first, CREDENTIAL_ID, new Uint8Array(32).fill(4), output)).rejects.toBeInstanceOf(PasskeyOpensNothing);
+    expect(output.every((byte) => byte === 0)).toBe(true);
+    await expect(listPasskeyUnlocks(first.api)).resolves.toEqual([]);
   });
 
   it('opens nothing with a passkey whose PRF output does not match', async () => {

@@ -64,6 +64,7 @@ export const e2ee = {
     passkeyChoose: "Choose the passkey",
     passkeyChooseHint: "Pick the passkey that should unlock your history on new devices.",
     passkeyAdded: "This passkey now unlocks your history.",
+    passkeyAddAgain: "Add this passkey again to unlock your history right when you sign in with it.",
     passkeyRemoved: "This passkey no longer unlocks your history.",
     passkeyNoPrf: "This passkey can't unlock your history.",
     passkeyCancelled: "No passkey was used. Nothing changed.",
@@ -72,6 +73,7 @@ export const e2ee = {
     passkeyRemove: "Remove",
     passkeyRemoveLabel: "Stop {name} from unlocking your history",
     unlockWithPasskey: "Unlock with a passkey",
+    unlockedAtSignIn: "Your history is unlocked on this device with your passkey.",
     passkeyOpensNothing: "This passkey doesn't open your history protection.",
   },
   verification: {

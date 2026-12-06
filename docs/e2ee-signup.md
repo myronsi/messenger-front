@@ -17,3 +17,5 @@ never has a second recovery key.
    (`registerPasskey(body, salt)`). The PRF result never goes to the server. Once the setup is done, the passkey is
    added as a history unlock: with the PRF result from the creation, without another prompt; when the authenticator
    gives PRF only on sign-in, with one more passkey prompt. A passkey without PRF is only a sign-in passkey, as before.
+   The salt is the fixed history-unlock salt that passkey sign-in also asks for (`HISTORY_UNLOCK_PRF_SALT`), so the
+   same registration (`passkey_signin_<hash>`) unlocks the history inside a later passkey sign-in.

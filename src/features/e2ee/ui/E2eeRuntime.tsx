@@ -10,6 +10,7 @@ import { loadE2eeSession } from '../model/runtimeLoader';
 import { createTextProvider } from '../model/textProvider';
 import { useAskOwnDevices } from '../model/useAskOwnDevices';
 import { useSetupStateSync } from '../model/useSetupStateSync';
+import { useSignInUnlock } from '../model/useSignInUnlock';
 import { answerPushDecryption } from '../push/answerPushes';
 import { SetupToJoinDialog } from './SetupToJoinDialog';
 import { VerificationDialog } from './VerificationDialog';
@@ -26,12 +27,14 @@ const showSetupNeeded = (chatId: string, texts: { setupNeeded: string; open: str
 
 const E2eeRuntime = () => {
   const { translations } = useLanguage();
-  const texts = useRef({ message: '', reload: '', sharing: '', setupNeeded: '', open: '' });
+  const texts = useRef({ message: '', reload: '', sharing: '', setupNeeded: '', open: '', unlocked: '' });
   texts.current = {
     message: translations.historyProtection.statusIntegrityFailed, reload: translations.updateReload, sharing: translations.groupEncryption.sharingHistory,
     setupNeeded: translations.groupEncryption.setupNeededToast, open: translations.groupEncryption.open,
+    unlocked: translations.historyProtection.unlockedAtSignIn,
   };
   useSetupStateSync((chatId) => showSetupNeeded(chatId, texts.current));
+  useSignInUnlock(() => toast.success(texts.current.unlocked));
   useAskOwnDevices(useOpenEncryptionSetup());
 
   useEffect(() => {
