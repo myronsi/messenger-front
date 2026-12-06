@@ -33,8 +33,6 @@ const parseBody = (text: string): unknown => {
   }
 };
 
-export const MAX_CLAIM_DEVICES = 1_000;
-
 type DeviceMap = Record<string, Record<string, unknown>>;
 
 const countDevices = (map: DeviceMap | undefined) => Object.values(map ?? {}).reduce((sum, devices) => sum + Object.keys(devices).length, 0);
@@ -43,36 +41,6 @@ export const devicesIn = (kind: string, body: string) => {
   if (kind === 'to-device') return countDevices((JSON.parse(body) as { messages?: DeviceMap }).messages);
   if (kind === 'keys-claim') return countDevices((JSON.parse(body) as { one_time_keys?: DeviceMap }).one_time_keys);
   return 0;
-};
-
-export const splitClaim = (body: string, max = MAX_CLAIM_DEVICES) => {
-  const { one_time_keys: wanted = {}, ...rest } = JSON.parse(body) as { one_time_keys?: DeviceMap };
-  const parts: DeviceMap[] = [];
-  let part: DeviceMap = {};
-  let size = 0;
-  for (const [user, devices] of Object.entries(wanted)) {
-    for (const [device, algorithm] of Object.entries(devices)) {
-      if (size === max) {
-        parts.push(part);
-        part = {};
-        size = 0;
-      }
-      (part[user] ??= {})[device] = algorithm;
-      size += 1;
-    }
-  }
-  if (size) parts.push(part);
-  return parts.map((one) => JSON.stringify({ ...rest, one_time_keys: one }));
-};
-
-export const mergeClaims = (answers: string[]) => {
-  const merged: { one_time_keys: DeviceMap; failures: Record<string, unknown> } = { one_time_keys: {}, failures: {} };
-  for (const answer of answers) {
-    const { one_time_keys: keys = {}, failures = {} } = JSON.parse(answer || '{}') as { one_time_keys?: DeviceMap; failures?: Record<string, unknown> };
-    for (const [user, devices] of Object.entries(keys)) merged.one_time_keys[user] = { ...merged.one_time_keys[user], ...devices };
-    Object.assign(merged.failures, failures);
-  }
-  return JSON.stringify(merged);
 };
 
 const keyRoute = (call: KeyCall): [string, string] => {
@@ -171,11 +139,6 @@ export const createClient = (base: string, label: string, records: CallRecord[])
     },
     async send(keyCall: KeyCall) {
       const [method, path] = keyRoute(keyCall);
-      if (keyCall.kind === 'keys-claim' && devicesIn('keys-claim', keyCall.body) > MAX_CLAIM_DEVICES) {
-        const answers: string[] = [];
-        for (const part of splitClaim(keyCall.body)) answers.push((await rawCall(keyCall.kind, method, path, part)).text);
-        return mergeClaims(answers);
-      }
       const { text } = await rawCall(keyCall.kind, method, path, keyCall.body);
       return text || '{}';
     },
