@@ -20,6 +20,8 @@ import { clearSetupMarker, type SetupMarker } from '../model/setupMarker';
 import { useE2eeSession } from '../model/useE2eeSession';
 import { setupStateOf } from '../model/useSetupStateSync';
 import { FinishSetup } from './FinishSetup';
+import { PasskeyUnlockSettings } from './PasskeyUnlockSettings';
+import { UnlockWithPasskey } from './UnlockWithPasskey';
 import { UnlockWithRecoveryKey } from './UnlockWithRecoveryKey';
 
 type Key = Uint8Array<ArrayBuffer>;
@@ -169,11 +171,14 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
         <Button className="h-11 font-semibold" onClick={() => void verifyHere()}>{t.verifyWithDevice}</Button>
         <Button variant="outline" className="h-11" onClick={() => setPhase({ kind: 'unlock' })}>{t.useRecoveryKey}</Button>
       </div>}
+      {ready && status === 'other-device' && !interrupted && <UnlockWithPasskey runtime={session.runtime}
+        onDone={() => setPhase({ kind: 'status', notice: t.unlocked })} />}
       {verifyError && <p role="alert" className="text-sm text-destructive">{verifyError}</p>}
       {ready && status && <Button className="h-11 self-start font-semibold" variant={status === 'off' && !interrupted ? 'default' : 'outline'}
         onClick={() => setPhase(status === 'other-device' ? { kind: 'replace' } : { kind: 'key', key: createRecoveryKey() })}>
         {status === 'off' ? t.turnOn : t.setUpAgain}
       </Button>}
+      {ready && status === 'on' && <PasskeyUnlockSettings runtime={session.runtime} />}
     </>}
 
     {phase.kind === 'replace' && <>

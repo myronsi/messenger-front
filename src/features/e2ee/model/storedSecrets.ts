@@ -32,25 +32,32 @@ const previousStorageKey = async (api: StoredSecretsDeps['api'], keyId: string, 
   throw new PreviousKeyMismatch();
 };
 
+const importWithKeys = async (deps: StoredSecretsDeps, keyId: string, storageKeys: Uint8Array<ArrayBuffer>[]): Promise<KeptSecrets> => {
+  const { runtime, api } = deps;
+  const [master, selfSigning, userSigning, backup] = await Promise.all(
+    [SECRET_NAMES.master, SECRET_NAMES.selfSigning, SECRET_NAMES.userSigning, SECRET_NAMES.backup]
+      .map((name) => readSecret(api, name, keyId, storageKeys)),
+  );
+  await refreshOwnIdentity(deps);
+  const server = await readServerBackup(api);
+  const secrets: KeptSecrets = {
+    ...(master && selfSigning && userSigning ? { crossSigning: { master, selfSigning, userSigning } } : {}),
+    ...(backup && server ? { backup: { privateKey: backup, version: server.version } } : {}),
+  };
+  return runtime.use((engine, userId) => engine.importSecrets(userId, secrets, server));
+};
+
+export const restoreWithStorageKey = (deps: StoredSecretsDeps, keyId: string, storageKey: Uint8Array<ArrayBuffer>) =>
+  importWithKeys(deps, keyId, [storageKey]);
+
 export const restoreStoredSecrets = async (
   deps: StoredSecretsDeps, recoveryKey: Uint8Array<ArrayBuffer>, previousKey: Uint8Array<ArrayBuffer> | null, pendingKeyId: string,
 ): Promise<KeptSecrets> => {
-  const { runtime, api } = deps;
-  const keyId = await storageKeyId(api, pendingKeyId);
+  const keyId = await storageKeyId(deps.api, pendingKeyId);
   const storageKeys = [await deriveSecretStorageKey(recoveryKey)];
   try {
-    if (previousKey) storageKeys.push(await previousStorageKey(api, keyId, previousKey));
-    const [master, selfSigning, userSigning, backup] = await Promise.all(
-      [SECRET_NAMES.master, SECRET_NAMES.selfSigning, SECRET_NAMES.userSigning, SECRET_NAMES.backup]
-        .map((name) => readSecret(api, name, keyId, storageKeys)),
-    );
-    await refreshOwnIdentity(deps);
-    const server = await readServerBackup(api);
-    const secrets: KeptSecrets = {
-      ...(master && selfSigning && userSigning ? { crossSigning: { master, selfSigning, userSigning } } : {}),
-      ...(backup && server ? { backup: { privateKey: backup, version: server.version } } : {}),
-    };
-    return await runtime.use((engine, userId) => engine.importSecrets(userId, secrets, server));
+    if (previousKey) storageKeys.push(await previousStorageKey(deps.api, keyId, previousKey));
+    return await importWithKeys(deps, keyId, storageKeys);
   } finally {
     storageKeys.forEach((storageKey) => storageKey.fill(0));
   }
