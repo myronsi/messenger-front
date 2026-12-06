@@ -1,5 +1,5 @@
 import { getApiBaseUrl } from '@/shared/api/config';
-import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { createRecoveryKey, deriveRecoveryVerifier, formatRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
 import { getAccessToken, setAccessToken } from '@/shared/auth/session';
@@ -27,6 +27,7 @@ export const useRegistrationFlow = ({ onLoginSuccess, protection }: Registration
   const [message, setMessage] = useState('');
   const [recoveryKey, setRecoveryKey] = useState('');
   const [historyKey, setHistoryKey] = useState(false);
+  const unsavedKey = useRef<Uint8Array<ArrayBuffer> | null>(null);
   const [showQr, setShowQr] = useState(false);
   const [showProfileSetup, setShowProfileSetup] = useState(false);
   const [showPasskeyOffer, setShowPasskeyOffer] = useState(false);
@@ -40,6 +41,11 @@ export const useRegistrationFlow = ({ onLoginSuccess, protection }: Registration
   const [touched, setTouched] = useState<Partial<Record<AccountField, boolean>>>({});
   const [serverErrors, setServerErrors] = useState<RegisterFieldErrors>({});
   const { translations } = useLanguage();
+
+  useEffect(() => () => {
+    unsavedKey.current?.fill(0);
+    unsavedKey.current = null;
+  }, []);
 
   useEffect(() => () => {
     if (profileAvatarPreview) URL.revokeObjectURL(profileAvatarPreview);
@@ -92,7 +98,7 @@ export const useRegistrationFlow = ({ onLoginSuccess, protection }: Registration
         const serverKey = typeof data.recovery_key === 'string' ? data.recovery_key : '';
         const madeHere = deviceKey && !serverKey ? deviceKey : null;
         const shown = madeHere ? formatRecoveryKey(madeHere) : serverKey;
-        if (madeHere && protection) void protection.start(madeHere);
+        unsavedKey.current = madeHere ? new Uint8Array(madeHere) : null;
         setHistoryKey(madeHere !== null);
         setRecoveryKey(shown);
         setShowQr(Boolean(shown));
@@ -114,11 +120,15 @@ export const useRegistrationFlow = ({ onLoginSuccess, protection }: Registration
   }, [username, password, translations, protection]);
 
   const handleContinue = useCallback(() => {
+    const savedKey = unsavedKey.current;
+    unsavedKey.current = null;
+    if (savedKey && protection) void protection.start(savedKey);
+    savedKey?.fill(0);
     setShowQr(false);
     setRecoveryKey('');
     setShowPasskeyOffer(true);
     setMessage('');
-  }, []);
+  }, [protection]);
 
   const finishPasskeyOffer = useCallback(() => {
     setPasskeyPassword('');
