@@ -50,7 +50,7 @@ export const decryptedContent = (message: Readable | undefined | null) => {
 };
 
 export const encryptedEditable = (message: Readable & Pick<Message, 'type'>) => (
-  decryptedText(message) !== null && (message.type === 'message' || (message.type === 'file' && decryptedContent(message) !== null))
+  decryptedText(message) !== null && (message.type === 'message' ? decryptedContent(message) === null : message.type === 'file' && decryptedContent(message) !== null)
 );
 
 export const decryptedPreview = (message: Readable & Pick<Message, 'content'>, translations: Translations) => {
