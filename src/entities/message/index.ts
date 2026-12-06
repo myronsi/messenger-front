@@ -11,7 +11,7 @@ export * from './api/messageApi';
 export * from './api/unsentApi';
 export * from './model/messageRemoval'; export { ChatGalleryContext } from './model/chatGallery'; export { requestMediaForward, useMediaForwardRequest } from './model/mediaForward'; export { stickerSourceOf } from './model/stickerSource'; export { useChatGalleryEntries } from './model/useChatGalleryEntries';
 export * from './model/messageListScrollUtils'; export * from './model/richExports';
-export { default as MessageItem } from './ui/MessageItem';
+export { default as MessageItem } from './ui/MessageItem'; export { EncryptionStartNotice } from './ui/EncryptionStartNotice'; export { encryptionStart } from './model/encryptionStart';
 export * from './ui/profilePanels';
 export { ProfileFilesPanel } from './ui/ProfileFilesPanel'; export { ProfileLinksPanel } from './ui/ProfileLinksPanel';
 export { PostCommentsContext, showsCommentsButton, type PostCommentsHandlers } from './model/postComments';

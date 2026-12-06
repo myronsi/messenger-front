@@ -30,18 +30,21 @@ describe('encryption line', () => {
     expect(screen.getByTestId('requested')).toHaveTextContent('7');
   });
 
-  it('says the chat is encrypted when nothing is above the line', () => {
+  it('shows the start notice with a help link when no older messages are above the line', () => {
     setup(false);
-    expect(screen.getByTestId('system-message')).toHaveTextContent('Messages are end-to-end encrypted.');
+    const notice = screen.getByTestId('system-message');
+    expect(notice).toHaveAttribute('data-encryption-line', 'start');
+    expect(notice).toHaveTextContent('Messages in this chat are end-to-end encrypted. Only people in this chat can read them.');
+    expect(screen.getByRole('link', { name: 'Learn more' })).toHaveAttribute('href', 'https://docs.messenger.viserix.com/#encryption');
     expect(screen.queryByRole('button', { name: 'Delete older messages' })).not.toBeInTheDocument();
   });
 
-  it('changes the text at once when the older messages go away', () => {
+  it('changes to the start notice at once when the older messages go away', () => {
     const view = setup(true);
     view.rerender(
       <MessageChatContext.Provider value="7"><SystemMessageLine event={line} isMe={isMe} hasOlder={false} /></MessageChatContext.Provider>,
     );
-    expect(screen.getByTestId('system-message')).toHaveTextContent('Messages are end-to-end encrypted.');
+    expect(screen.getByTestId('system-message')).toHaveAttribute('data-encryption-line', 'start');
     expect(screen.queryByRole('button', { name: 'Delete older messages' })).not.toBeInTheDocument();
   });
 
