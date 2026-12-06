@@ -57,7 +57,7 @@ export const createPayloadEncryption = ({ chatId, members, mentionAll = false, o
   const encrypt = async (payload: OutgoingPayload): Promise<OutgoingPayload> => {
     if (isPlainReaction(payload)) {
       const emoji = payload.reaction as string;
-      return { type: 'reaction_add', message_id: payload.message_id, ...(await seal(emoji, reactionContent(emoji))) };
+      return { type: 'reaction_add', message_id: payload.message_id, ...(await seal(emoji, reactionContent(emoji, payload.message_id as EntityId))) };
     }
     return encryptMessage(payload);
   };

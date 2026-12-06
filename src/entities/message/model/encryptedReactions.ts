@@ -11,6 +11,7 @@ import type { Message, ReactionInfo } from './types';
 export type EncryptedReaction = components['schemas']['EncryptedReaction'];
 
 export const REACTION_MSGTYPE = 'io.messenger.reaction';
+export const REACTION_RELATION = 'm.annotation';
 export const MAX_OWN_REACTIONS = 20;
 export const REACTION_PAGE = 100;
 
@@ -32,7 +33,16 @@ const subscribe = (listener: () => void) => {
 
 export const reactionPlace = (messageId: EntityId, reactionId: EntityId) => `${messageId}/reaction/${reactionId}`;
 
-export const reactionContent = (emoji: string) => ({ msgtype: REACTION_MSGTYPE, body: emoji, emoji });
+export const reactionContent = (emoji: string, messageId: EntityId) => ({
+  msgtype: REACTION_MSGTYPE, body: emoji, emoji, 'm.relates_to': { rel_type: REACTION_RELATION, event_id: String(messageId), key: emoji },
+});
+
+const annotates = (content: Record<string, unknown>, messageId: EntityId, emoji: string) => {
+  const relation = content['m.relates_to'];
+  if (!relation || typeof relation !== 'object') return false;
+  const { rel_type: type, event_id: target, key } = relation as Record<string, unknown>;
+  return type === REACTION_RELATION && target === String(messageId) && key === emoji;
+};
 
 const decrypt = (chatId: string, messageId: EntityId, reaction: EncryptedReaction): string | null => {
   const state = envelopeText({
@@ -41,7 +51,8 @@ const decrypt = (chatId: string, messageId: EntityId, reaction: EncryptedReactio
   });
   if (state.kind !== 'text' || state.content?.msgtype !== REACTION_MSGTYPE) return null;
   const { emoji } = state.content;
-  return typeof emoji === 'string' && emoji.length > 0 && emoji.length <= 64 ? emoji : null;
+  if (typeof emoji !== 'string' || emoji.length === 0 || emoji.length > 64) return null;
+  return annotates(state.content, messageId, emoji) ? emoji : null;
 };
 
 export const sealedReactionsOf = (message: Pick<ReactionSource, 'id' | 'chat_id' | 'encrypted_reactions'>): EncryptedReaction[] => {

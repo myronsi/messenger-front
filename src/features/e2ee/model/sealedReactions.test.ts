@@ -1,8 +1,10 @@
 import { initAsync } from '@matrix-org/matrix-sdk-crypto-wasm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { groupAndSortReactions, reactionContent, reactionsOf, toggleReaction, type EncryptedReaction, type Message } from '@/entities/message';
+import {
+  groupAndSortReactions, reactionContent, reactionsOf, REACTION_MSGTYPE, toggleReaction, type EncryptedReaction, type Message,
+} from '@/entities/message';
 import { createRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
-import { resetEncryptedTextCache, setEncryptedTextProvider } from '@/shared/lib/encryptedText';
+import { envelopeText, resetEncryptedTextCache, setEncryptedTextProvider } from '@/shared/lib/encryptedText';
 import { FakeKeyServer } from '../test/fakeKeyServer';
 import { device, runtimes, sessionId, userId } from '../test/setupDevice';
 import type { SessionModule } from './runtimeLoader';
@@ -26,8 +28,8 @@ const protect = async (server: FakeKeyServer, deviceId: string, owner: string) =
   return created;
 };
 
-const messageWith = (sealed: EncryptedReaction[]) => ({
-  id: 'm1', chat_id: chatId, sender_id: ben, sender: 'Ben', content: 'hi', type: 'message', timestamp: '2026-12-06T10:00:00Z', read_by: [],
+const messageWith = (sealed: EncryptedReaction[], id = 'm1') => ({
+  id, chat_id: chatId, sender_id: ben, sender: 'Ben', content: 'hi', type: 'message', timestamp: '2026-12-06T10:00:00Z', read_by: [],
   reactions: [], encrypted_reactions: sealed, reaction_total: sealed.length,
 }) as unknown as Message;
 
@@ -50,7 +52,7 @@ describe('encrypted reactions between two real devices', () => {
     const benDevice = await protect(server, benSession, benId);
     const sealing = providerOf(annaDevice);
     const seal = async (reactionId: string, emoji: string): Promise<EncryptedReaction> => {
-      const { envelope } = await sealing.encrypt({ chatId, memberIds: [ben], body: emoji, content: reactionContent(emoji) });
+      const { envelope } = await sealing.encrypt({ chatId, memberIds: [ben], body: emoji, content: reactionContent(emoji, 'm1') });
       return { reaction_id: reactionId, user_id: anna, encrypted: envelope, created_at: '2026-12-06T10:00:01Z' };
     };
     const sealed = [await seal('r1', '👍'), await seal('r2', '👍'), await seal('r3', 'c:42')];
@@ -80,6 +82,35 @@ describe('encrypted reactions between two real devices', () => {
 
     message = { ...message, encrypted_reactions: message.encrypted_reactions?.filter((item) => !['r1', 'r2'].includes(String(item.reaction_id))) };
     expect(reactionsOf(message)).toEqual([{ user_id: anna, reaction: 'c:42', reaction_ids: ['r3'] }]);
+  }, 60_000);
+
+  it('refuses a reaction the server moved to another message, and one that names no message', async () => {
+    const server = new FakeKeyServer();
+    const annaDevice = await protect(server, sessionId, userId);
+    const benDevice = await protect(server, benSession, benId);
+    const sealing = providerOf(annaDevice);
+    const seal = async (reactionId: string, emoji: string, content: Record<string, unknown>): Promise<EncryptedReaction> => {
+      const { envelope } = await sealing.encrypt({ chatId, memberIds: [ben], body: emoji, content });
+      return { reaction_id: reactionId, user_id: anna, encrypted: envelope, created_at: '2026-12-06T10:00:01Z' };
+    };
+    const moved = await seal('r1', '👍', reactionContent('👍', 'm1'));
+    const own = await seal('r2', '❤️', reactionContent('❤️', 'm2'));
+    const untargeted = await seal('r3', '🎉', { msgtype: REACTION_MSGTYPE, body: '🎉', emoji: '🎉' });
+    setEncryptedTextProvider(providerOf(benDevice));
+    const second = messageWith([moved, own, untargeted], 'm2');
+    const read = (reaction: EncryptedReaction) => envelopeText({
+      chatId, senderId: anna, messageId: `m2/reaction/${reaction.reaction_id}`, sentAt: reaction.created_at, envelope: reaction.encrypted,
+    });
+
+    await vi.waitFor(() => {
+      benDevice.runtime.requestSync();
+      reactionsOf(second);
+      expect([moved, own, untargeted].map((reaction) => read(reaction).kind)).toEqual(['text', 'text', 'text']);
+    }, WAIT);
+
+    const opened = read(moved);
+    expect(opened.kind === 'text' && opened.content).toMatchObject({ msgtype: REACTION_MSGTYPE, emoji: '👍', 'm.relates_to': { event_id: 'm1' } });
+    expect(reactionsOf(second)).toEqual([{ user_id: anna, reaction: '❤️', reaction_ids: ['r2'] }]);
   }, 60_000);
 
   it('never reads a message envelope as a reaction', async () => {
