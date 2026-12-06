@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
+import { useOpenEncryptionSetup } from '@/shared/lib/useOpenEncryptionSetup';
 import { isE2eeEnabled } from '@/shared/lib/e2eeFlag';
 import { fillTemplate } from '@/shared/lib/fillTemplate';
 import { setEncryptedTextProvider } from '@/shared/lib/encryptedText';
@@ -7,6 +8,7 @@ import { openNotificationChatInApp } from '@/shared/lib/notifications/openChat';
 import { toast } from '@/shared/ui/sonner';
 import { loadE2eeSession } from '../model/runtimeLoader';
 import { createTextProvider } from '../model/textProvider';
+import { useAskOwnDevices } from '../model/useAskOwnDevices';
 import { useSetupStateSync } from '../model/useSetupStateSync';
 import { answerPushDecryption } from '../push/answerPushes';
 import { SetupToJoinDialog } from './SetupToJoinDialog';
@@ -30,6 +32,7 @@ const E2eeRuntime = () => {
     setupNeeded: translations.groupEncryption.setupNeededToast, open: translations.groupEncryption.open,
   };
   useSetupStateSync((chatId) => showSetupNeeded(chatId, texts.current));
+  useAskOwnDevices(useOpenEncryptionSetup());
 
   useEffect(() => {
     if (!isE2eeEnabled()) return undefined;
