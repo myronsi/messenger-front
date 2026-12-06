@@ -19,7 +19,7 @@ export const groupCreate = {
     removePerson: "Убрать {name}",
     close: "Закрыть",
     groupType: "Тип группы",
-    encryptedType: "Зашифрованная (до 1 000)",
+    encryptedType: "Зашифрованная (до 500)",
     encryptedHint: "Сообщения могут прочитать только участники.",
     inviteHint: "Кто ещё не настроил шифрование, получит приглашение вместо добавления.",
     largeType: "Большая группа (до 10 000, без шифрования)",

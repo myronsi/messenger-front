@@ -23,6 +23,7 @@ export interface GroupComponentProps {
 
 export type GroupTranslations = Record<string, string> & {
   leaveGroupPoints?: string[]; deleteGroupConsequences?: string[]; channels?: { groupFull: string };
+  groupEncryption?: { memberCap: string };
 };
 
 type Setter<T> = React.Dispatch<React.SetStateAction<T>>;

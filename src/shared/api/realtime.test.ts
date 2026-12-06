@@ -142,6 +142,11 @@ describe('one user realtime connection', () => {
     expect(parseRealtimeEvent(event)).toEqual(event);
   });
 
+  it('passes the setup-needed signal of a switched group on', () => {
+    const event = { type: 'e2ee_setup_needed', event_id: '6', chat_id: '12', data: {} };
+    expect(parseRealtimeEvent(event)).toEqual(event);
+  });
+
   it('passes channel post stats on instead of dropping them', () => {
     const event = { type: 'post_stats', event_id: '4', chat_id: '1', data: { items: [{ message_id: '9', view_count: 3, reaction_counts: [] }] } };
     expect(parseRealtimeEvent(event)).toEqual(event);

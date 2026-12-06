@@ -123,7 +123,9 @@ export const useGroupManagement = ({
       });
       if (response.status === 403 && isAccountRestricted(await response.clone().json().catch(() => null))) return;
       if (response.status === 409 && problemCode(await response.clone().json().catch(() => null)) === 'limit_reached') {
-        setModal({ type: 'error', message: translations.channels?.groupFull || translations.errorUpdatingGroup });
+        const encrypted = !!groupDetails?.encrypted_since && !groupDetails.encrypted_until;
+        const full = encrypted ? translations.groupEncryption?.memberCap : translations.channels?.groupFull;
+        setModal({ type: 'error', message: full || translations.errorUpdatingGroup });
         return;
       }
       if (!response.ok) throw new Error(await response.text());

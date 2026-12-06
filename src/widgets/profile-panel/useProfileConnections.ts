@@ -8,6 +8,7 @@ import { resolveMediaUrl } from '@/shared/lib/resolveMediaUrl';
 import type { ProfileModalState } from './useProfileAccountActions';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { useBlockUserMutation, useGetBlockedUsersQuery, useUnblockUserMutation } from '@/entities/user';
+import { askSetupWhenNotReady } from '@/shared/lib/e2eeSetupState';
 
 interface UseProfileConnectionsArgs {
   username: string;
@@ -105,6 +106,7 @@ export const useProfileConnections = ({ username, blockUserConsequences, setModa
       await approveRequest(request.id).unwrap();
       refetchRequestInbox();
     } catch (caught) {
+      if (askSetupWhenNotReady(caught, () => void handleApproveRequest(request))) return;
       const error = asApiError(caught);
       setModal({ type: 'error', message: error?.data?.detail || error?.message || 'Failed to approve request' });
     }

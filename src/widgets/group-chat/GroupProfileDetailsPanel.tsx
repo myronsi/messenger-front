@@ -6,6 +6,8 @@ import { ProfileBio } from '@/entities/message';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { UnencryptedHistoryRow } from '@/features/chat-cleanup';
 import { isGoApi } from '@/shared/api/goSocket';
+import { encryptionStateOf, GroupEncryptionRow } from '@/features/group-encryption';
+import { isE2eeEnabled } from '@/shared/lib/e2eeFlag';
 import type { GroupTranslations } from './groupChatTypes';
 import type { GroupProfileDialogProps, GroupRole } from './GroupProfileTypes';
 import GroupRoleHistoryRow from './GroupRoleHistoryRow';
@@ -31,6 +33,7 @@ const GroupProfileDetailsPanel: React.FC<Props> = ({ model, canDeleteGroup, curr
   const manages = currentRole === 'owner' || currentRole === 'admin';
   const description = groupDetails?.description?.trim();
   const channel = isChannelMode(groupDetails?.group_mode);
+  const encrypted = encryptionStateOf(groupDetails ?? {}) === 'on';
   const ct = raw.channels;
   return (
     <div data-testid="group-info-panel" className="min-h-full space-y-5 px-5 py-4 md:py-3">
@@ -47,7 +50,10 @@ const GroupProfileDetailsPanel: React.FC<Props> = ({ model, canDeleteGroup, curr
       {manages ? (
         <section className="space-y-2">
           <Heading>{channel ? ct.manageChannel : t.manageGroup}</Heading>
-          {isGoApi() && <GroupSharingRows publicName={groupDetails?.public_name ?? null} onOpen={onOpenSharing} />}
+          {isGoApi() && <GroupSharingRows publicName={groupDetails?.public_name ?? null} encrypted={encrypted} onOpen={onOpenSharing} />}
+          {!channel && currentRole === 'owner' && groupDetails && isGoApi() && isE2eeEnabled() && (
+            <GroupEncryptionRow chatId={String(model.chatId)} group={groupDetails} />
+          )}
           <GroupRoleHistoryRow chatId={model.chatId} onOpen={onOpenRoleHistory} />
         </section>
       ) : !channel && (

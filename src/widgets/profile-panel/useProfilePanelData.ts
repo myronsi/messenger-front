@@ -9,6 +9,7 @@ import { currentEntryMarks, useUrlOverlay } from '@/shared/lib/useUrlOverlay';
 import { useApproveApprovalRequestMutation, useGetApprovalRequestInboxQuery, useRejectApprovalRequestMutation } from '@/entities/chat';
 import type { ProfileModalState } from './useProfileAccountActions';
 import { useGetBlockedUsersQuery, useUnblockUserMutation } from '@/entities/user';
+import { askSetupWhenNotReady } from '@/shared/lib/e2eeSetupState';
 
 const getErrorMessage = (error: unknown, fallback: string) => {
   if (typeof error === 'object' && error !== null && 'data' in error) {
@@ -79,6 +80,7 @@ export const useProfilePanelData = ({ setModal }: ProfilePanelDataOptions) => {
       await approveRequest(request.id).unwrap();
       await refetchRequestInbox();
     } catch (error) {
+      if (askSetupWhenNotReady(error, () => void handleApproveRequest(request))) return;
       setModal({ type: 'error', message: getErrorMessage(error, 'Failed to approve request') });
     }
   };
