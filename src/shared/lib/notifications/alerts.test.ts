@@ -5,6 +5,7 @@ import { loadNotifications, resetNotifications } from './api';
 import { alertIncomingMessage, clearMessageAlerts } from './alerts';
 import { notifyMessageFrame } from './frames';
 import { routeNotificationChats } from './openChat';
+import { resetEncryptedTextCache, setEncryptedTextProvider } from '@/shared/lib/encryptedText';
 
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(() => 'notification-toast'), { dismiss: vi.fn() }) }));
 vi.mock('@/shared/auth/session', () => ({ authFetch: vi.fn() }));
@@ -119,6 +120,26 @@ describe('incoming message alerts', () => {
     frame('904', { type: 'file', content: 'Look', attachment: { kind: 'video' } });
     const descriptions = vi.mocked(toast).mock.calls.map((call) => (call[1] as { description: string }).description);
     expect(descriptions).toEqual(['Фото', 'Голосовое сообщение', '😀 Стикер', 'Look']);
+  });
+  it('shows the decrypted text of an encrypted frame only when the frame names its message', async () => {
+    await configure(settings({ preferences: { enabled: true, previews: true, sound: false } }));
+    const read = vi.fn(async () => ({ kind: 'text' as const, text: 'Secret plan', confirmed: true }));
+    setEncryptedTextProvider({ ownUserId: () => '1', encrypt: async () => { throw new Error('unused'); }, read, subscribe: () => () => undefined });
+    const envelope = { algorithm: 'm.megolm.v1.aes-sha2', ciphertext: 'c', session_id: 's', sender_key: 'k', device_id: 'D' };
+    const frame = (id: string | undefined) => notifyMessageFrame({ type: 'message', chat_id: '7', data: { message: {
+      id, sender: { id: '2', display_name: 'Alice' }, created_at: new Date().toISOString(), content: null, encrypted: envelope,
+    } } });
+    try {
+      await frame(undefined);
+      expect(read).not.toHaveBeenCalled();
+      await frame('905');
+      const descriptions = vi.mocked(toast).mock.calls.map((call) => (call[1] as { description: string }).description);
+      expect(descriptions.filter((text) => text.includes('Secret plan'))).toHaveLength(1);
+      expect(read).toHaveBeenCalledTimes(1);
+    } finally {
+      setEncryptedTextProvider(null);
+      resetEncryptedTextCache();
+    }
   });
   it('still alerts when the device clock runs ahead of the server', () => {
     const ahead = (offset: number) => ({ ...incoming(), timestamp: new Date(Date.now() - 5 * 60_000 - offset).toISOString(), live: true });

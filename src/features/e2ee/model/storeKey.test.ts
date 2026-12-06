@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createStoreKeys, cryptoDatabaseNames, type SessionRecord, type SessionRecords } from './storeKey';
+import { createStoreKeys, cryptoDatabaseNames, unwrapStoreKey, type SessionRecord, type SessionRecords } from './storeKey';
 
 const memoryRecords = () => {
   const rows = new Map<string, SessionRecord>();
@@ -45,6 +45,17 @@ describe('crypto store key', () => {
 
     expect(Buffer.from(reopened.key)).toEqual(raw);
     expect(reopened).toMatchObject({ since: '12.4', fresh: false });
+  });
+
+  it('names the user of the session for the service worker, and keeps the key it wraps', async () => {
+    const { keys, rows } = setup();
+    const created = Buffer.from((await keys.open('session-a')).key);
+    await keys.saveUser('session-a', '@anna:messenger');
+    await keys.saveUser('session-b', '@anna:messenger');
+
+    expect(rows.get('session-a')?.userId).toBe('@anna:messenger');
+    expect(rows.has('session-b')).toBe(false);
+    expect(Buffer.from(await unwrapStoreKey(rows.get('session-a')!))).toEqual(created);
   });
 
   it('drops an old crypto database when the key for it is gone', async () => {

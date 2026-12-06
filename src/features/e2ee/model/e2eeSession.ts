@@ -8,7 +8,7 @@ import { keyApi } from './keyApi';
 import { idbSessionRecords } from './sessionRecordsIdb';
 import { createStoreKeys } from './storeKey';
 import { createVerificationFlow } from './verificationFlow';
-import { openWorkerEngine, webLock } from './workerEngine';
+import { openWorkerEngine, prepareWorkerEngine, webLock } from './workerEngine';
 
 export const storeKeys = createStoreKeys(idbSessionRecords, deleteIdbDatabase);
 
@@ -19,7 +19,8 @@ const signOutLostDevice = async (sessionId: string) => {
 };
 
 export const runtime = createCryptoRuntime({
-  api: keyApi, storeKeys, lock: webLock, openEngine: openWorkerEngine, onDeviceLost: (sessionId) => { void signOutLostDevice(sessionId); },
+  api: keyApi, storeKeys, lock: webLock, openEngine: openWorkerEngine, prepareEngine: prepareWorkerEngine,
+  onDeviceLost: (sessionId) => { void signOutLostDevice(sessionId); },
 });
 
 export const verificationFlow = createVerificationFlow(runtime, keyApi);

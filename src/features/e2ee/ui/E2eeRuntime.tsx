@@ -5,6 +5,7 @@ import { setEncryptedTextProvider } from '@/shared/lib/encryptedText';
 import { toast } from '@/shared/ui/sonner';
 import { loadE2eeSession } from '../model/runtimeLoader';
 import { createTextProvider } from '../model/textProvider';
+import { answerPushDecryption } from '../push/answerPushes';
 import { VerificationDialog } from './VerificationDialog';
 
 const INTEGRITY_TOAST_ID = 'e2ee-integrity-failed';
@@ -20,6 +21,7 @@ const E2eeRuntime = () => {
     let stopWatching: (() => void) | null = null;
     let cancelled = false;
     setEncryptedTextProvider(createTextProvider(loadE2eeSession));
+    const stopAnswering = answerPushDecryption();
     void loadE2eeSession().then((session) => {
       if (cancelled) return;
       const showIntegrityFailure = () => {
@@ -37,6 +39,7 @@ const E2eeRuntime = () => {
     return () => {
       cancelled = true;
       setEncryptedTextProvider(null);
+      stopAnswering();
       stopWatching?.();
       stop?.();
     };

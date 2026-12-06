@@ -4,6 +4,7 @@ export interface SessionRecord {
   iv: Uint8Array<ArrayBuffer>;
   wrapped: ArrayBuffer;
   since?: string;
+  userId?: string;
 }
 
 export interface SessionRecords {
@@ -21,7 +22,7 @@ export const cryptoDatabaseNames = (sessionId: string) => [
   `${cryptoStoreName(sessionId)}::matrix-sdk-crypto`, `${cryptoStoreName(sessionId)}::matrix-sdk-crypto-meta`,
 ];
 
-const unwrap = async (record: SessionRecord) => {
+export const unwrapStoreKey = async (record: SessionRecord) => {
   const raw = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: record.iv }, record.wrappingKey, record.wrapped));
   if (raw.length !== STORE_KEY_BYTES) throw new Error('the stored crypto store key is damaged');
   return raw;
@@ -43,7 +44,7 @@ export const createStoreKeys = (records: SessionRecords, deleteDatabase: (name: 
   return {
     async open(sessionId: string) {
       const stored = await records.get(sessionId);
-      if (stored) return { key: await unwrap(stored), since: stored.since ?? null, fresh: false };
+      if (stored) return { key: await unwrapStoreKey(stored), since: stored.since ?? null, fresh: false };
       await Promise.all(cryptoDatabaseNames(sessionId).map(deleteDatabase));
       const { record, raw } = await createRecord(sessionId);
       await records.put(record);
@@ -52,6 +53,10 @@ export const createStoreKeys = (records: SessionRecords, deleteDatabase: (name: 
     async saveSince(sessionId: string, since: string) {
       const stored = await records.get(sessionId);
       if (stored) await records.put({ ...stored, since });
+    },
+    async saveUser(sessionId: string, userId: string) {
+      const stored = await records.get(sessionId);
+      if (stored && stored.userId !== userId) await records.put({ ...stored, userId });
     },
     forget,
     async forgetOthers(sessionId: string) {

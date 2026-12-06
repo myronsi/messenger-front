@@ -1,7 +1,7 @@
 import { DeviceId, initAsync, OlmMachine, StoreHandle, UserId } from '@matrix-org/matrix-sdk-crypto-wasm';
 import cryptoWasmUrl from '@matrix-crypto-wasm/matrix_sdk_crypto_wasm_bg.wasm?url';
 import { createCryptoEngine, type CryptoEngine } from '../model/engine';
-import { fetchVerifiedWasm } from '../model/wasmIntegrity';
+import { initVerifiedWasm } from '../model/wasmIntegrity';
 import { serveRpc, type RpcPort } from './rpc';
 
 export interface WorkerStart {
@@ -11,22 +11,22 @@ export interface WorkerStart {
   storeKey: Uint8Array;
 }
 
-export type WorkerApi = CryptoEngine & { start(params: WorkerStart): Promise<void> };
+export type WorkerApi = CryptoEngine & { start(params: WorkerStart): Promise<void>; prepare(): Promise<void> };
 
 let engine: CryptoEngine | null = null;
+let wasm: Promise<void> | null = null;
 
-const initVerifiedWasm = async () => {
-  const objectUrl = URL.createObjectURL(await fetchVerifiedWasm(cryptoWasmUrl, __CRYPTO_WASM_INTEGRITY__));
-  try {
-    await initAsync(objectUrl);
-  } finally {
-    URL.revokeObjectURL(objectUrl);
-  }
+const prepare = () => {
+  wasm ??= initVerifiedWasm(initAsync, cryptoWasmUrl, __CRYPTO_WASM_INTEGRITY__).catch((error: unknown) => {
+    wasm = null;
+    throw error;
+  });
+  return wasm;
 };
 
 const start = async ({ userId, deviceId, storeName, storeKey }: WorkerStart) => {
   if (engine) throw new Error('the crypto engine is already running');
-  await initVerifiedWasm();
+  await prepare();
   const store = await StoreHandle.openWithKey(storeName, storeKey);
   storeKey.fill(0);
   try {
@@ -42,4 +42,4 @@ const close = async () => {
   await running?.close();
 };
 
-serveRpc(self as unknown as RpcPort, () => (engine ? { ...engine, start, close } : { start, close }));
+serveRpc(self as unknown as RpcPort, () => (engine ? { ...engine, start, close, prepare } : { start, close, prepare }));

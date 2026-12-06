@@ -1,4 +1,5 @@
 /* Loaded by the generated app service worker. Keep notification account state across worker restarts. */
+try { importScripts('/e2ee-push.js'); } catch { self.e2eePush = null; }
 const notificationCache = 'messenger-notification-account';
 const accountKey = new URL('/__notification_account', self.location.origin).href;
 const settingsKey = new URL('/__notification_settings', self.location.origin).href;
@@ -71,6 +72,11 @@ function messageText(data, titles, preview) {
   if (type === 'poll' || type === 'contact' || type === 'location') return richText(type, body, titles);
   if (type === 'voice') return titles.voice;
   return body || titles[type];
+}
+async function withDecryptedBody(data, account) {
+  if (data.encrypted !== true) return data;
+  const text = data.preview === true && self.e2eePush ? await self.e2eePush.text(data, account).catch(() => null) : null;
+  return { ...data, body: typeof text === 'string' ? text.slice(0, 160) : '' };
 }
 function avatarUrl(data, settings) {
   return typeof data.avatar_token === 'string' && data.avatar_token && settings.api
@@ -356,7 +362,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(Promise.all([replaceExpiredRings().catch(() => undefined), (async () => {
     let data;
     try { data = event.data.json(); } catch { return; }
-    if (!data || String(data.user_id) !== await notificationAccount()) return;
+    const account = await notificationAccount();
+    if (!data || String(data.user_id) !== account) return;
     if (data.type === 'call') {
       await handleCallPush(data);
       return;
@@ -367,7 +374,7 @@ self.addEventListener('push', (event) => {
       await showBirthdayNotification(data);
       return;
     }
-    await inChatOrder(String(data.chat_id), () => showChatNotification(data));
+    await inChatOrder(String(data.chat_id), async () => showChatNotification(await withDecryptedBody(data, account)));
   })()]));
 });
 async function markRead(notification) {

@@ -55,6 +55,27 @@ the same icon. Where the icon appears is up to the system: Windows, macOS and Ch
 shows a web notification's icon on the right and the installed app's icon on the left. The Android layout with the
 contact photo on the left needs a native app with conversation notifications (`MessagingStyle`).
 
+## Encrypted chats
+
+A push for an end-to-end encrypted chat has an empty `body`, `encrypted: true` and, while the payload fits in 3 KiB,
+the message's `envelope`. With previews on, the worker decrypts it on the device:
+
+- Production builds emit `/e2ee-push.js`, a classic-script crypto bundle (`src/features/e2ee/push/serviceWorkerEntry.ts`)
+  that `notification-worker.js` imports at its top. It loads the precached WASM only on the first encrypted push,
+  through the same SHA-384-checked loader as the crypto worker; a service worker has no blob URLs, so it passes the
+  checked bytes as a data URL.
+- The page records which user owns each session's wrapped crypto store key in IndexedDB. The worker decrypts only for
+  the one session of the current notification account.
+- When an app page of that session holds the Web Lock `e2ee-crypto:<session>`, the worker asks the page
+  (`e2ee-push-decrypt` over a `MessageChannel`), which reads the message through the same text cache as the chat.
+  Otherwise the worker takes the lock, opens the store, decrypts and closes it. Page and worker never use the store
+  at the same time.
+- Without an envelope, without the room key on the device yet, when the page does not answer within 2 seconds, on
+  any error and for anything but text, the notification shows the localized label as without a decrypted text.
+  It never shows ciphertext, an error or the server's `body`. With previews off nothing is decrypted.
+- The worker keeps no replay binding: a replayed envelope can show its text in one notification, while the chat
+  shows "This message can't be decrypted".
+
 ## Call notifications
 
 Call invitations arrive as web pushes with `type: "call"` (see [audio calls](calls.md)). The chat of a call is in

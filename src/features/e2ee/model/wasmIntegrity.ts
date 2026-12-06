@@ -21,3 +21,18 @@ export const fetchVerifiedWasm = async (url: string, integrity: string, fetchImp
   if (base64(await crypto.subtle.digest('SHA-384', bytes)) !== expected) throw new WasmIntegrityError();
   return new Blob([bytes], { type: 'application/wasm' });
 };
+
+const moduleUrl = async (wasm: Blob) => (typeof URL.createObjectURL === 'function'
+  ? { url: URL.createObjectURL(wasm), done: (url: string) => URL.revokeObjectURL(url) }
+  : { url: `data:application/wasm;base64,${base64(await wasm.arrayBuffer())}`, done: () => undefined });
+
+export const initVerifiedWasm = async (
+  init: (url: string) => Promise<void>, url: string, integrity: string, fetchImpl: typeof fetch = fetch,
+) => {
+  const loaded = await moduleUrl(await fetchVerifiedWasm(url, integrity, fetchImpl));
+  try {
+    await init(loaded.url);
+  } finally {
+    loaded.done(loaded.url);
+  }
+};
