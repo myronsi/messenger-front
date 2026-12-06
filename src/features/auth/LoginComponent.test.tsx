@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { takePasswordSignIn } from '@/shared/auth/passwordSignIn';
 import LoginComponent from './LoginComponent';
 import { samples } from '@/test/samples';
 
@@ -8,10 +9,13 @@ vi.mock('@/shared/contexts/LanguageContext', async () => {
   return { useLanguage: () => ({ language: 'en', translations, setLanguage: () => {} }) };
 });
 
+const login = vi.hoisted(() => vi.fn());
+
 vi.mock('./api/authApi', () => ({
-  useLoginMutation: () => [vi.fn(), { isLoading: false }],
+  useLoginMutation: () => [login, { isLoading: false }],
   useLoginTwoFactorMutation: () => [vi.fn()],
 }));
+vi.mock('@/shared/auth/session', () => ({ setAccessToken: vi.fn() }));
 
 describe('LoginComponent', () => {
   it('enables sign in only when username and password are filled', () => {
@@ -24,6 +28,17 @@ describe('LoginComponent', () => {
     expect(button).toBeEnabled();
     fireEvent.change(screen.getByLabelText('Username'), { target: { value: '  ' } });
     expect(button).toBeDisabled();
+  });
+
+  it('marks a password sign-in so that encryption can ask the other devices', async () => {
+    login.mockReturnValue({ unwrap: async () => ({ access_token: 'token' }) });
+    const onLoginSuccess = vi.fn();
+    render(<LoginComponent onLoginSuccess={onLoginSuccess} onRegisterClick={() => {}} onRecoverClick={() => {}} />);
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'alex_m' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: samples.login } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(onLoginSuccess).toHaveBeenCalledWith('alex_m'));
+    expect(takePasswordSignIn()).toBe(true);
   });
 
   it('shows the compact QR code button with a full accessible name', () => {

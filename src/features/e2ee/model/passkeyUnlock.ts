@@ -134,6 +134,8 @@ const localSecrets = async ({ runtime, api }: Pick<PasskeyDeps, 'runtime' | 'api
   ];
 };
 
+export const createPrfSalt = (): Bytes => new Uint8Array(HISTORY_UNLOCK_PRF_SALT);
+
 const writePasskeyKey = async (api: PasskeyDeps['api'], secrets: [string, string][], credentialId: string, storageKey: Bytes) => {
   const keyId = await passkeyKeyId(credentialId);
   for (const [name, secret] of secrets) {
@@ -149,11 +151,7 @@ const writePasskeyKey = async (api: PasskeyDeps['api'], secrets: [string, string
   return keyId;
 };
 
-export const enrollPasskeyUnlock = async (deps: PasskeyDeps, credentialIds: string[]) => {
-  const { api, credentials = browserCredentials() } = deps;
-  const secrets = await localSecrets(deps);
-  const { credentialId, output } = await assertWithPrf(credentials, credentialIds, { eval: { first: HISTORY_UNLOCK_PRF_SALT } });
-  if (!output) throw new PasskeyWithoutPrf();
+const storeUnlock = async (api: PasskeyDeps['api'], secrets: [string, string][], credentialId: string, output: Bytes) => {
   const storageKey = await storageKeyFrom(output);
   let keyId: string;
   try {
@@ -164,6 +162,23 @@ export const enrollPasskeyUnlock = async (deps: PasskeyDeps, credentialIds: stri
   const older = (await listPasskeyUnlocks(api)).filter((unlock) => unlock.credentialId === credentialId && unlock.keyId !== keyId);
   for (const unlock of older) await removePasskeyUnlock(api, unlock.keyId);
   return keyId;
+};
+
+export const enrollPasskeyUnlock = async (deps: PasskeyDeps, credentialIds: string[]) => {
+  const { api, credentials = browserCredentials() } = deps;
+  const secrets = await localSecrets(deps);
+  const { credentialId, output } = await assertWithPrf(credentials, credentialIds, { eval: { first: createPrfSalt() } });
+  if (!output) throw new PasskeyWithoutPrf();
+  return storeUnlock(api, secrets, credentialId, output);
+};
+
+export const enrollCreatedPasskey = async (deps: PasskeyDeps, credentialId: string, salt: Bytes, output: Bytes) => {
+  try {
+    if (encodeBase64(salt) !== SIGN_IN_SALT) throw new PasskeyOpensNothing();
+    return await storeUnlock(deps.api, await localSecrets(deps), credentialId, output);
+  } finally {
+    output.fill(0);
+  }
 };
 
 export const removePasskeyUnlock = async (api: Pick<KeyApi, 'getAccountData' | 'putAccountData'>, keyId: string) => {

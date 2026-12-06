@@ -9,6 +9,7 @@ import {
 const verificationDialog = (page: Page) => page.getByTestId('verification-dialog');
 const protectedStatus = /^History protected\./;
 const otherDeviceStatus = /^Set up on another device\. Verify this device with that one/;
+const signInQuestion = 'Is this you signing in?';
 const notVerified = /nothing was verified|Nothing was changed|Cancelled on the other device/;
 const undecrypted = (page: Page) => page.locator('[data-message-id]').filter({ hasText: notDecrypted });
 
@@ -47,7 +48,7 @@ const openHistoryProtection = async (page: Page) => {
 const compareEmoji = async (starter: Page, other: Page, request: string | RegExp, own: boolean) => {
   const otherDialog = verificationDialog(other);
   await expect(otherDialog).toContainText(request, { timeout: 30_000 });
-  await otherDialog.getByRole('button', { name: 'Accept', exact: true }).click();
+  await otherDialog.getByRole('button', { name: own ? 'Approve' : 'Accept', exact: true }).click();
   if (own) {
     await expect(otherDialog.getByTestId('verification-qr')).toBeVisible({ timeout: 30_000 });
     await verificationDialog(starter).getByRole('button', { name: 'Use emoji instead', exact: true }).click();
@@ -72,7 +73,7 @@ const startOwnVerification = async (oldDevice: Page, newDevice: Page) => {
   await openHistoryProtection(newDevice);
   await expect(newDevice.getByText(otherDeviceStatus)).toBeVisible({ timeout: 30_000 });
   await newDevice.getByRole('button', { name: 'Verify with another device', exact: true }).click({ timeout: 30_000 });
-  await compareEmoji(newDevice, oldDevice, 'asks to be verified', true);
+  await compareEmoji(newDevice, oldDevice, signInQuestion, true);
 };
 
 const closeAll = async (people: (Person | null)[]) => {
@@ -106,12 +107,14 @@ test.describe('E2EE device verification on a backend with E2EE on', () => {
     await withSharedHistory(browser, 'the second device', async ({ anna, ben, history, opened }) => {
       const second = await signedInAgain(browser, anna);
       opened.push(second);
-      await startOwnVerification(anna.page, second.page);
+      await expect(verificationDialog(second.page)).toContainText('On your other device, tap Approve.', { timeout: 30_000 });
+      await compareEmoji(second.page, anna.page, signInQuestion, true);
       await verificationDialog(second.page).getByRole('button', { name: 'They match', exact: true }).click();
       await verificationDialog(anna.page).getByRole('button', { name: 'They match', exact: true }).click();
       await expect(verificationDialog(second.page)).toContainText('This device is verified.', { timeout: 30_000 });
       await expect(verificationDialog(anna.page)).toContainText('Your other device is verified', { timeout: 30_000 });
       await closeDialogs(second.page, anna.page);
+      await openHistoryProtection(second.page);
       await expect(second.page.getByText(protectedStatus)).toBeVisible({ timeout: 30_000 });
 
       await closeProfile(second.page);
@@ -170,7 +173,8 @@ test.describe('E2EE device verification on a backend with E2EE on', () => {
       await expect(profile).toHaveCount(0);
       await expect(anna.page.getByTestId('message-input-field')).toBeVisible();
       benNew = await signedInAgain(browser, ben);
-      await openHistoryProtection(benNew.page);
+      await verificationDialog(benNew.page).getByRole('button', { name: 'Try another way', exact: true }).click({ timeout: 30_000 });
+      await expect(verificationDialog(benNew.page)).toHaveCount(0);
       await expect(benNew.page.getByText(otherDeviceStatus)).toBeVisible({ timeout: 30_000 });
       await benNew.page.getByRole('button', { name: 'Set up again on this device', exact: true }).click();
       await benNew.page.getByRole('button', { name: 'Set up again anyway', exact: true }).click();

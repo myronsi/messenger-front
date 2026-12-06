@@ -1,4 +1,5 @@
 import { useEffect, type FC } from 'react';
+import type { SignupProtection } from '@/shared/auth/signupProtection';
 import { RecoveryKeyReceipt } from '@/shared/ui/RecoveryKeyReceipt';
 import { RegisterCredentialsForm } from './components/RegisterCredentialsForm';
 import { RegisterProfileSetup } from './components/RegisterProfileSetup';
@@ -12,10 +13,12 @@ interface RegisterComponentProps {
   onLoginSuccess: (username: string) => void;
   onBackToLogin: () => void;
   onStepChange?: (step: RegisterStep) => void;
+  protection?: SignupProtection;
 }
 
-const RegisterComponent: FC<RegisterComponentProps> = ({ onLoginSuccess, onBackToLogin, onStepChange }) => {
-  const flow = useRegistrationFlow({ onLoginSuccess });
+const RegisterComponent: FC<RegisterComponentProps> = ({ onLoginSuccess, onBackToLogin, onStepChange, protection }) => {
+  const flow = useRegistrationFlow({ onLoginSuccess, protection });
+  const historyNote = flow.historyKey ? flow.translations.historyProtection.fileNote : undefined;
   const t = flow.translations.authLayout;
   const { step } = flow;
 
@@ -37,8 +40,10 @@ const RegisterComponent: FC<RegisterComponentProps> = ({ onLoginSuccess, onBackT
           onSubmit={flow.handleSubmit}
         />
       </>}
-      {step === 'recovery' && <RecoveryKeyReceipt recoveryKey={flow.recoveryKey} username={flow.username} onContinue={flow.handleContinue} context="signup" />}
-      {step === 'passkey' && <PasskeyOffer username={flow.username} knownPassword={flow.passkeyPassword} onDone={flow.finishPasskeyOffer} />}
+      {step === 'recovery' && <RecoveryKeyReceipt recoveryKey={flow.recoveryKey} username={flow.username} onContinue={flow.handleContinue} context="signup"
+        note={historyNote} fileNote={historyNote} />}
+      {step === 'passkey' && <PasskeyOffer username={flow.username} knownPassword={flow.passkeyPassword} onDone={flow.finishPasskeyOffer}
+        protection={flow.signupProtection} />}
       {step === 'profile' && (
         <RegisterProfileSetup
           profileAvatarFile={flow.profileAvatarFile}

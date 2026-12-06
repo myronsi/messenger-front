@@ -4,7 +4,10 @@ import { createRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
 import { HISTORY_UNLOCK_PRF_SALT } from '@/shared/auth/historyUnlockPrf';
 import { FakeKeyServer } from '../test/fakeKeyServer';
 import { device, otherSession, runtimes, userId } from '../test/setupDevice';
-import { enrollPasskeyUnlock, listPasskeyUnlocks, opensAtSignIn, unlockAfterPasskeySignIn, unlockWithPasskey, type PasskeyCredentials } from './passkeyUnlock';
+import {
+  createPrfSalt, enrollCreatedPasskey, enrollPasskeyUnlock, listPasskeyUnlocks, opensAtSignIn, unlockAfterPasskeySignIn, unlockWithPasskey,
+  type PasskeyCredentials,
+} from './passkeyUnlock';
 import type { KeyApi } from './keyApi';
 import { encodeBase64 } from './secretStorage';
 import { protectHistory, SECRET_NAMES } from './setup';
@@ -88,6 +91,20 @@ describe('history unlock inside the passkey sign-in', () => {
     expect(Object.keys(restored ?? {}).sort()).toEqual(['backup', 'crossSigning']);
     await expect(holdsKeys(second.runtime)).resolves.not.toBeNull();
     expect(held.output.every((byte) => byte === 0)).toBe(true);
+  });
+
+  it('unlocks at sign-in with a passkey added at sign-up, the same registration as one added in Settings', async () => {
+    const { server, first } = await protectedAccount();
+    const salt = createPrfSalt();
+    const created = await enrollCreatedPasskey(first, CREDENTIAL_ID, salt, await prf(salt));
+    const [unlock] = await listPasskeyUnlocks(first.api);
+    expect(opensAtSignIn(unlock)).toBe(true);
+    await expect(enrollPasskeyUnlock({ ...first, credentials: passkey().credentials }, [CREDENTIAL_ID])).resolves.toBe(created);
+    await expect(listPasskeyUnlocks(first.api)).resolves.toHaveLength(1);
+
+    const second = await device(server);
+    await expect(unlockAfterPasskeySignIn(second, await signInPrf())).resolves.toEqual(expect.objectContaining({ crossSigning: expect.anything() }));
+    await expect(holdsKeys(second.runtime)).resolves.not.toBeNull();
   });
 
   it('signs in as before when the passkey is not registered for unlock or its result does not match', async () => {

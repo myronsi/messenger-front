@@ -42,6 +42,8 @@ npm run e2ee:load
 | `E2EE_LOAD_REMOVE` | The member id to remove (default: the highest id that is not a sender). The removed member is banned from the group. |
 | `E2EE_LOAD_SPREAD_MS` | Time between the senders' messages after the leave (default 6000). |
 | `E2EE_LOAD_DECRYPT_LIMIT_MS` | How long a recipient tries to decrypt before it counts as not decrypted (default 30000). |
+| `E2EE_LOAD_HTTP` | `2` (default for an `https` API): each sender talks HTTP/2 over one connection, as a browser does with staging, so parallel requests share one connection. `1.1` (default for a local `http` stack): Node's `fetch`, one connection per request in flight. |
+| `E2EE_LOAD_GZIP` | `1` sends to-device bodies gzip-compressed like the app on its own origin (`Content-Encoding: gzip`); after a `415` the run sends them plain. KB sent then counts the compressed bytes. |
 | `E2EE_LOAD_LABEL`, `E2EE_LOAD_OUT` | Name and folder of the report (default `run`, `scripts/e2ee-load/out`). |
 
 Every run signs the senders in again, so they get new devices. The first run creates their cross-signing keys and

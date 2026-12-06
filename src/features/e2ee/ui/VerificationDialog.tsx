@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { useGetUserByIdQuery } from '@/entities/user';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
+import { useOpenEncryptionSetup } from '@/shared/lib/useOpenEncryptionSetup';
 import { Button } from '@/shared/ui/button';
 import { ModalSurface } from '@/shared/ui/ModalSurface';
 import type { VerificationView } from '../model/verification';
@@ -30,6 +31,7 @@ const VerificationPanel = ({ view, siblings, flow, onClose }: {
   view: VerificationView; siblings: VerificationView[]; flow: VerificationFlow; onClose: () => void;
 }) => {
   const t = useLanguage().translations.verification;
+  const openSetup = useOpenEncryptionSetup();
   const name = usePeerName(view);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -51,6 +53,7 @@ const VerificationPanel = ({ view, siblings, flow, onClose }: {
   const finished = isFinished(view);
   const qrStep = isQrStep(view);
   const incoming = !view.weStarted && view.stage === 'requested';
+  const otherWay = view.own && view.weStarted && !finished && view.stage !== 'emoji' && view.stage !== 'confirmed';
   const title = view.own
     ? view.weStarted ? t.ownTitle : t.incomingOwnTitle
     : fill(view.weStarted ? t.userTitle : t.incomingUserTitle);
@@ -83,13 +86,14 @@ const VerificationPanel = ({ view, siblings, flow, onClose }: {
       <div className="flex flex-wrap justify-end gap-2">
         {finished && <Button onClick={onClose}>{t.close}</Button>}
         {incoming && <>
-          <Button variant="outline" disabled={busy} onClick={() => { void cancel(); onClose(); }}>{t.decline}</Button>
-          <Button disabled={busy} onClick={() => void act(() => flow.accept(view.id))}>{t.accept}</Button>
+          <Button variant="outline" disabled={busy} onClick={() => { void cancel(); onClose(); }}>{view.own ? t.notMe : t.decline}</Button>
+          <Button disabled={busy} onClick={() => void act(() => flow.accept(view.id))}>{view.own ? t.approve : t.accept}</Button>
         </>}
         {view.stage === 'emoji' && <>
           <Button variant="outline" disabled={busy} onClick={() => void cancel()}>{t.noMatch}</Button>
           <Button disabled={busy} onClick={() => void act(() => flow.confirm(view.id))}>{t.match}</Button>
         </>}
+        {otherWay && <Button variant="ghost" disabled={busy} onClick={() => { void cancel(); onClose(); openSetup(); }}>{t.tryAnotherWay}</Button>}
         {!finished && !incoming && view.stage !== 'emoji' && view.stage !== 'qr-confirm' && <Button variant="outline" disabled={busy} onClick={() => void cancel()}>{t.cancel}</Button>}
       </div>
     </div>

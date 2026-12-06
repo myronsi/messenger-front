@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react';
 import { apiClient } from '@/shared/api/client';
 import { registerPasskey } from '@/shared/api/passkeys';
 import { ApiProblem } from '@/shared/api/problem';
+import type { SignupProtection } from '@/shared/auth/signupProtection';
 import { deviceLabel } from '@/shared/lib/deviceLabel';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
@@ -12,7 +13,9 @@ import { useLanguage } from '@/shared/contexts/LanguageContext';
 
 const passkeyOfferFlag = (username: string) => `passkey_offer_dismissed:${username}`;
 
-export const PasskeyOffer = ({ username, knownPassword = '', onDone }: { username: string; knownPassword?: string; onDone: () => void }) => {
+export const PasskeyOffer = ({ username, knownPassword = '', onDone, protection }: {
+  username: string; knownPassword?: string; onDone: () => void; protection?: SignupProtection;
+}) => {
   const t = useLanguage().translations.passkeyOffer;
   const [ready, setReady] = useState(false);
   const [name, setName] = useState(() => deviceLabel(navigator.userAgent));
@@ -43,7 +46,12 @@ export const PasskeyOffer = ({ username, knownPassword = '', onDone }: { usernam
 
   const add = async () => {
     setBusy(true); setMessage('');
-    try { await registerPasskey({ name, password }); finish(); }
+    try {
+      const salt = protection?.passkeySalt();
+      const added = await registerPasskey({ name, password }, salt);
+      if (protection && salt) await protection.addPasskey({ credentialId: added.credentialId, salt, prfEnabled: added.prfEnabled, output: added.prfOutput });
+      finish();
+    }
     catch (error) {
       setMessage(error instanceof Error ? error.message : t.cancelled);
       if (!askPassword && error instanceof ApiProblem) { setAskPassword(true); setPassword(''); }

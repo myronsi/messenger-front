@@ -15,6 +15,7 @@ export interface VerificationFlow {
   subscribe(listener: () => void): () => void;
   refresh(): Promise<void>;
   verifyThisDevice(): Promise<string>;
+  askOwnDevices(): Promise<boolean>;
   verifyUser(localUserId: string): Promise<string[]>;
   contactTrust(localUserId: string): Promise<ContactTrust>;
   approveIdentity(localUserId: string): Promise<void>;
@@ -101,6 +102,17 @@ export const createVerificationFlow = (runtime: Runtime, api: Api): Verification
     value: undefined, requests: await task(engine),
   });
 
+  const verifyThisDevice = () => act(async (engine) => {
+    const { id, requests } = await engine.requestOwnVerification();
+    return { value: id, requests };
+  });
+
+  const hasOtherOwnDevice = () => serial(() => runtime.use(async (engine, ownUserId) => {
+    await engine.trackUsers([ownUserId]);
+    await flushKeys(engine, api.send);
+    return engine.hasOtherOwnDevice();
+  }));
+
   return {
     current: () => views,
     subscribe(listener) {
@@ -108,10 +120,12 @@ export const createVerificationFlow = (runtime: Runtime, api: Api): Verification
       return () => { listeners.delete(listener); };
     },
     refresh,
-    verifyThisDevice: () => act(async (engine) => {
-      const { id, requests } = await engine.requestOwnVerification();
-      return { value: id, requests };
-    }),
+    verifyThisDevice,
+    askOwnDevices: async () => {
+      if (!await hasOtherOwnDevice()) return false;
+      await verifyThisDevice();
+      return true;
+    },
     verifyUser: (localUserId) => act(async (engine, ownUserId) => {
       const user = await known(engine, ownUserId, localUserId);
       const { ids, requests } = await engine.requestUserVerification(user);

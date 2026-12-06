@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VerificationView } from '../model/verification';
 import { VerificationDialog } from './VerificationDialog';
 
+const openSetup = vi.fn();
 const flow = {
   accept: vi.fn(), confirm: vi.fn(), cancel: vi.fn(), useEmoji: vi.fn(), showQrCode: vi.fn(), scanQrCode: vi.fn(), answerQrScanned: vi.fn(),
 };
@@ -18,6 +19,7 @@ vi.mock('@/shared/contexts/LanguageContext', async () => {
   return { useLanguage: () => ({ language: 'en', translations, setLanguage: () => {} }) };
 });
 vi.mock('@/shared/hooks/useCanScanQr', () => ({ useCanScanQr: () => true }));
+vi.mock('@/shared/lib/useOpenEncryptionSetup', () => ({ useOpenEncryptionSetup: () => openSetup }));
 vi.mock('./QrCodeScanner', () => ({
   QrCodeScanner: ({ onCode, onProblem }: { onCode: (bytes: Uint8ClampedArray) => Promise<boolean>; onProblem: (problem: string) => void }) => <>
     <button onClick={() => void onCode(new Uint8ClampedArray([7, 7]))}>Fake scan</button>
@@ -43,14 +45,18 @@ const view = (patch: Partial<VerificationView>): VerificationView => ({
 describe('VerificationDialog', () => {
   beforeEach(() => {
     views = [];
+    openSetup.mockReset();
     Object.values(flow).forEach((mock) => mock.mockReset().mockResolvedValue(undefined));
   });
 
-  it('accepts a request from another own device, compares emoji and confirms', async () => {
+  it('asks whether a new sign-in is the user, approves it, compares emoji and confirms', async () => {
     setViews([view({})]);
     render(<VerificationDialog />);
-    expect(screen.getByRole('status')).toHaveTextContent('Your device c3a6e4d8 asks to be verified.');
-    fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+    expect(screen.getByRole('heading', { level: 3, name: 'Is this you signing in?' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('A new sign-in to your account (c3a6e4d8) asks for your history. Approve only if it is you.');
+    expect(screen.getByRole('button', { name: 'Not me' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(flow.accept).toHaveBeenCalledWith('@u:messenger|flow'));
 
     act(() => setViews([view({ stage: 'emoji', emoji: EMOJI })]));
@@ -62,6 +68,35 @@ describe('VerificationDialog', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Your other device is verified and gets your keys.');
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByTestId('verification-dialog')).not.toBeInTheDocument();
+  });
+
+  it('declines a sign-in that is not the user', async () => {
+    setViews([view({})]);
+    render(<VerificationDialog />);
+    fireEvent.click(screen.getByRole('button', { name: 'Not me' }));
+    await waitFor(() => expect(flow.cancel).toHaveBeenCalledWith('@u:messenger|flow'));
+    expect(screen.queryByTestId('verification-dialog')).not.toBeInTheDocument();
+    expect(flow.accept).not.toHaveBeenCalled();
+  });
+
+  it('lets the new device try another way: it cancels the request and opens the recovery key and passkey options', async () => {
+    setViews([view({ weStarted: true })]);
+    render(<VerificationDialog />);
+    expect(screen.getByRole('status')).toHaveTextContent('On your other device, tap Approve. Then compare what both screens show.');
+    fireEvent.click(screen.getByRole('button', { name: 'Try another way' }));
+    await waitFor(() => expect(flow.cancel).toHaveBeenCalledWith('@u:messenger|flow'));
+    expect(openSetup).toHaveBeenCalled();
+    expect(screen.queryByTestId('verification-dialog')).not.toBeInTheDocument();
+  });
+
+  it('offers no other way to a contact verification or during the comparison', () => {
+    setViews([view({ userId: '@ben:messenger', own: false, weStarted: true, id: '@ben:messenger|a' })]);
+    const { unmount } = render(<VerificationDialog />);
+    expect(screen.queryByRole('button', { name: 'Try another way' })).not.toBeInTheDocument();
+    unmount();
+    setViews([view({ weStarted: true, stage: 'emoji', emoji: EMOJI })]);
+    render(<VerificationDialog />);
+    expect(screen.queryByRole('button', { name: 'Try another way' })).not.toBeInTheDocument();
   });
 
   it('cancels when the emoji differ and says so', async () => {

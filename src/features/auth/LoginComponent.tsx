@@ -10,6 +10,7 @@ import { authInputClass } from './components/authFieldStyles';
 import { QrCode } from 'lucide-react';
 import { useLoginMutation, useLoginTwoFactorMutation } from './api/authApi';
 import { setAccessToken } from '@/shared/auth/session';
+import { markPasswordSignIn } from '@/shared/auth/passwordSignIn';
 import { problemCode } from '@/shared/api/problem';
 import { isTwoFactorCancelled, useTwoFactorConfirm } from '@/shared/ui/useTwoFactorConfirm';
 import { readSessionLimit } from '@/shared/api/sessionLimit';
@@ -57,6 +58,7 @@ const LoginComponent: React.FC<LoginComponentProps> = ({ onLoginSuccess, onRegis
         setMessage(translations.loginFailed);
         return;
       }
+      markPasswordSignIn();
       setAccessToken(result.access_token);
       onLoginSuccess(username);
       setMessage('');
@@ -67,6 +69,7 @@ const LoginComponent: React.FC<LoginComponentProps> = ({ onLoginSuccess, onRegis
         setMessage('');
         try {
           const resolved = await askSessionLimit(limit);
+          markPasswordSignIn();
           setAccessToken(resolved.access_token);
           onLoginSuccess(username);
         } catch (failed) {

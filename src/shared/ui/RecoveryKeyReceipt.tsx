@@ -18,8 +18,8 @@ const download = (content: string, type: string, name: string) => {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
-export const RecoveryKeyReceipt = ({ recoveryKey, username, onContinue, context = 'account', required = false, fileNote }: {
-  recoveryKey: string; username: string; onContinue: () => void; context?: 'signup' | 'account'; required?: boolean; fileNote?: string;
+export const RecoveryKeyReceipt = ({ recoveryKey, username, onContinue, context = 'account', required = false, fileNote, note }: {
+  recoveryKey: string; username: string; onContinue: () => void; context?: 'signup' | 'account'; required?: boolean; fileNote?: string; note?: string;
 }) => {
   const { language, translations } = useLanguage();
   const t = translations.recoveryReceipt;
@@ -81,6 +81,7 @@ export const RecoveryKeyReceipt = ({ recoveryKey, username, onContinue, context 
       <div className="flex flex-col gap-1">
         <h2 className="text-[22px] font-bold leading-tight text-foreground">{t.title}</h2>
         <p className="text-sm text-subtle-foreground">{t.description}</p>
+        {note && <p className="text-sm text-subtle-foreground">{note}</p>}
       </div>
     </div>
 
