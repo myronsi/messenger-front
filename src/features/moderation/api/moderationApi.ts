@@ -3,7 +3,7 @@ import { apiTask, contractData } from '@/shared/api/tasks';
 import { messengerApi } from '@/shared/api/baseApi';
 import type { EntityId } from '@/shared/api/entityId';
 import type { components } from '@/shared/api/generated/schema';
-import type { FrankedMessage } from '../model/frankedReport';
+import type { FrankedMessage, FrankedRequest } from '../model/frankedReport';
 
 type Schema = components['schemas'];
 export type AccountStatus = Schema['AccountStatus'];
@@ -28,6 +28,14 @@ export interface ReportMessageArgs {
   reason: ContentReportReason;
   note?: string | null;
   franked?: FrankedMessage[];
+}
+
+export interface ReportRequestArgs {
+  requestId: EntityId;
+  reason: ContentReportReason;
+  note?: string | null;
+  franked?: FrankedRequest;
+  reject: boolean;
 }
 
 export interface ReportGroupArgs {
@@ -94,6 +102,14 @@ export const moderationApi = messengerApi.injectEndpoints({
         }));
       }),
     }),
+    reportRequest: builder.mutation<void, ReportRequestArgs>({
+      queryFn: ({ requestId, reason, note, franked, reject }, { signal }) => apiTask(async () => {
+        contractData(await apiClient.POST('/requests/{request_id}/report', {
+          params: { path: { request_id: String(requestId) } }, body: { reason, note: note || null, reject, ...(franked ? { franked } : {}) }, signal,
+        }));
+      }),
+      invalidatesTags: (_, error, { reject }) => ((error ? (error as { status?: unknown }).status === 409 : reject) ? ['Request', 'Chat'] : []),
+    }),
     reportGroup: builder.mutation<void, ReportGroupArgs>({
       queryFn: ({ chatId, reason, note }, { signal }) => apiTask(async () => {
         contractData(await apiClient.POST('/groups/{chat_id}/report', {
@@ -119,4 +135,5 @@ export const {
   useUnreportUserMutation,
   useReportMessageMutation,
   useReportGroupMutation,
+  useReportRequestMutation,
 } = moderationApi;

@@ -20,7 +20,7 @@ vi.mock('@/entities/chat', () => ({
 }));
 
 const chatImport: ChatImport = {
-  id: '9', chat_id: '7', source: 'telegram', state: 'done', message_count: 120, file_count: 0, created_at: '2026-11-25T10:00:00Z', finished_at: null, first_at: '2019-03-12T14:05:00Z', last_at: '2020-01-02T10:00:00Z',
+  id: '9', chat_id: '7', encrypted: false, source: 'telegram', state: 'done', message_count: 120, file_count: 0, created_at: '2026-11-25T10:00:00Z', finished_at: null, first_at: '2019-03-12T14:05:00Z', last_at: '2020-01-02T10:00:00Z',
   next_index: 120, imported_by: '1',
   senders: [
     { key: 'user1', name: 'Anna', message_count: 60, state: 'me', user_id: '1' },

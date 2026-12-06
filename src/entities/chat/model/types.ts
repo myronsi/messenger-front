@@ -98,6 +98,8 @@ export interface ApprovalRequest {
   responded_at?: string | null;
   requester: User | null;
   group?: ApprovalRequestGroup | null;
+  preview_encrypted?: components['schemas']['E2EEEnvelope'];
+  chat_id?: EntityId;
 }
 
 export interface ApprovalRequestInboxResponse {

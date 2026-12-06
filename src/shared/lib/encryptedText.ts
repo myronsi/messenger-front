@@ -181,6 +181,10 @@ export const readEnvelope = async (read: EnvelopeToRead): Promise<EnvelopeText> 
   return result;
 };
 
+export const peekEnvelope = async (read: EnvelopeToRead): Promise<EnvelopeText> => (
+  provider ? provider.read(read).catch(() => ({ kind: 'waiting' }) as const) : UNAVAILABLE
+);
+
 export const envelopeText = (read: EnvelopeToRead): EnvelopeText => {
   const key = keyOf(read);
   if (!key) return pending();

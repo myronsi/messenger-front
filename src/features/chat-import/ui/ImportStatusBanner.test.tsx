@@ -24,7 +24,7 @@ vi.mock('@/entities/chat', () => ({ useGetGroupDetailsQuery: () => ({ data: unde
 
 const at = '2026-05-14T19:09:00Z';
 const running = (fields: Partial<ChatImport> = {}): ChatImport => ({
-  id: '25', chat_id: '7', source: 'whatsapp', state: 'running', message_count: 146512, file_count: 3944, created_at: at, finished_at: null,
+  id: '25', chat_id: '7', encrypted: false, source: 'whatsapp', state: 'running', message_count: 146512, file_count: 3944, created_at: at, finished_at: null,
   first_at: at, last_at: at, next_index: 85000, imported_by: '1', senders: [], ...fields,
 });
 const chat = { chatId: '7', name: 'Anna', isGroup: false, peer: { id: '2', username: 'anna', displayName: 'Anna' } };
