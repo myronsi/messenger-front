@@ -7,6 +7,7 @@ import { attachmentAspect, drawActionFor } from '../model/drawAction';
 import { mayBeAnimatedWebP } from '../model/animatedWebP';
 import { makeStickerAction } from '../model/stickerSource';
 import { useImageDrawing } from '@/shared/ui/drawing';
+import { useLowDataMode } from '@/shared/lib/lowDataMode';
 import type { EntityId } from '@/shared/api/entityId';
 import MediaTile from './MediaTile';
 import { useGalleryOpener, type OpenGallery } from '../model/chatGallery';
@@ -44,18 +45,19 @@ export default function AlbumMessage({ messageId, items, viewerInfo, encrypted =
   const closeViewer = useCallback(() => setViewer(null), []);
   const openGallery = useGalleryOpener(messageId, closeViewer);
   const drawing = useImageDrawing();
+  const lowData = useLowDataMode();
   const media = useMemo(() => items.map((item, index) => {
     const isVideo = isVideoAttachment(item);
     const url = resolveMediaUrl(item.file_url);
     const draw = isVideo ? undefined : drawActionFor(drawing, messageId, item, url);
     return {
       index, ratio: ratioOf(item), isVideo, url, name: item.file_name, drawing: item.drawing, aspect: attachmentAspect(item),
-      poster: item.thumbnail_url && (encrypted || !mayBeAnimatedWebP(item)) ? resolveMediaUrl(item.thumbnail_url) : undefined,
+      poster: item.thumbnail_url && (encrypted || lowData || !mayBeAnimatedWebP(item)) ? resolveMediaUrl(item.thumbnail_url) : undefined,
       display: !isVideo && item.display_url ? resolveMediaUrl(item.display_url) : undefined,
       placeholder: item.placeholder,
       onDraw: draw && (() => draw(closeViewer)), onMakeSticker: encrypted ? undefined : makeStickerAction(item),
     };
-  }), [closeViewer, drawing, encrypted, items, messageId]);
+  }), [closeViewer, drawing, encrypted, items, lowData, messageId]);
   const viewerItems = useMemo<ViewerImage[]>(() => media.map((item) => ({
     url: item.display ?? item.url, fullUrl: item.display ? item.url : undefined, name: item.name, downloadName: item.name,
     previewUrl: item.poster, isVideo: item.isVideo, info: viewerInfo,

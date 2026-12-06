@@ -3,6 +3,7 @@ import { Check, HardDrive, Trash2 } from 'lucide-react';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { formatFileSize } from '@/shared/lib/formatFileSize';
 import { clearMediaCache } from '@/shared/api/mediaCache';
+import { setLowDataMode, useLowDataMode } from '@/shared/lib/lowDataMode';
 import {
   STORAGE_CAPS, capBytes, clearOfflineData, enforceStorageCapSoon, getOfflineDb, setStorageCap, useStorageCap, type StorageCap,
 } from '@/shared/offline';
@@ -10,6 +11,7 @@ import { ActionDialog } from '@/shared/ui/ActionDialog';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage } from '@/shared/ui/breadcrumb';
 import { Button } from '@/shared/ui/button';
 import { PageBackHeader } from '@/shared/ui/PageBackHeader';
+import { Switch } from '@/shared/ui/switch';
 import { useSettingsLayout } from '../model/settingsLayout';
 
 interface StorageSettingsPageProps {
@@ -24,6 +26,7 @@ const StorageSettingsPage: React.FC<StorageSettingsPageProps> = ({ isActive, onB
   const t = translations.offlineStorage;
   const pane = useSettingsLayout() === 'pane';
   const cap = useStorageCap();
+  const lowData = useLowDataMode();
   const [usage, setUsage] = useState<Usage>();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -65,6 +68,14 @@ const StorageSettingsPage: React.FC<StorageSettingsPageProps> = ({ isActive, onB
       </PageBackHeader>
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
         <p className="text-sm text-muted-foreground">{t.description}</p>
+        <section className="flex items-start gap-3 rounded-lg border border-border px-4 py-3">
+          <div className="min-w-0 flex-1 space-y-1">
+            <h3 id="low-data-title" className="text-sm font-medium text-foreground">{t.lowData}</h3>
+            <p id="low-data-hint" className="text-xs text-muted-foreground">{t.lowDataHint}</p>
+          </div>
+          <Switch checked={lowData} onCheckedChange={setLowDataMode} aria-labelledby="low-data-title" aria-describedby="low-data-hint"
+            data-testid="low-data-switch" />
+        </section>
         {usage === null ? <p className="text-sm text-muted-foreground">{t.unavailable}</p> : (
           <section aria-label={t.used} className="space-y-2 rounded-lg border border-border px-4 py-3" data-testid="offline-usage">
             <div className="flex items-baseline justify-between gap-3">

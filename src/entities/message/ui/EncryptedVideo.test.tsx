@@ -91,4 +91,25 @@ describe('EncryptedVideo', () => {
     expect(screen.getByTestId('download-file')).toBeInTheDocument();
     expect(playbackUrl).not.toHaveBeenCalled();
   });
+
+  it('plays the smaller copy first, even when the original cannot play here, and still downloads the original', async () => {
+    const URL_OF_COPY = '/api/v2/attachments/7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f/content';
+    fetchMedia.mockResolvedValue(new Response(new Uint8Array(8), { status: 200 }));
+    decryptMedia.mockResolvedValue(new Blob(['small video'], { type: 'video/mp4' }));
+    saveDecryptedFile.mockResolvedValue(undefined);
+    const item = videoContent({
+      file: encryptedFile('v1'), name: 'beach.mov', mimetype: 'video/quicktime', size: 80, w: 1920, h: 1080, duration: 12300,
+      display: { file: encryptedFile('d1'), info: { mimetype: 'video/mp4', size: 8, w: 1280, h: 720 } },
+    });
+    const attachments = [{ id: 'v1', kind: 'video', part: null, url: URL_OF_VIDEO }, { id: 'd1', kind: 'video', part: 'display', url: URL_OF_COPY }] as const;
+    render(<LanguageProvider><EncryptedVideo item={item} url={URL_OF_VIDEO} attachments={[...attachments]} /></LanguageProvider>);
+
+    fireEvent.click(screen.getByTestId('download-file'));
+    expect(saveDecryptedFile).toHaveBeenCalledWith(URL_OF_VIDEO, encryptedFile('v1'), 'beach.mov', expect.any(AbortSignal));
+
+    fireEvent.click(screen.getByTestId('encrypted-video-play'));
+    expect(await screen.findByTestId('encrypted-video-player')).toHaveAttribute('src', 'blob:decrypted-video');
+    expect(fetchMedia.mock.calls.map(([url]) => url)).toEqual([expect.stringContaining(URL_OF_COPY)]);
+    expect(decryptMedia).toHaveBeenCalledWith(expect.any(Blob), encryptedFile('d1'), 'video/mp4');
+  });
 });
