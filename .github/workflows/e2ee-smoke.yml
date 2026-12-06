@@ -88,7 +88,7 @@ jobs:
       - name: E2E smokes with E2EE on
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: e2ee-results.json
-        run: npx playwright test "e2e/smoke/$SPEC_FILE" --global-timeout=1500000 --reporter=list,github,html,json
+        run: ./node_modules/.bin/playwright test "e2e/smoke/$SPEC_FILE" --global-timeout=1500000 --reporter=list,github,html,json
       - name: Every test in the file ran
         run: |
           node --input-type=module -e "

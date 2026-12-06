@@ -43,7 +43,7 @@ test.describe('E2EE forwards between encrypted chats', () => {
       });
       await bubble(anna.page, caption).click({ button: 'right' });
       await anna.page.getByRole('button', { name: 'Forward', exact: true }).click();
-      await anna.page.getByTestId('forward-target').filter({ hasText: cleo.user.username }).click();
+      await anna.page.getByTestId('forward-target').filter({ hasText: cleo.user.displayName }).click();
       await expect(anna.page.getByRole('dialog')).toBeHidden({ timeout: 60_000 });
       expect(uploads, 'no upload for a forward between encrypted chats').toEqual([]);
 
