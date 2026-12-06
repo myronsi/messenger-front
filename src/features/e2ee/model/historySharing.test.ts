@@ -75,7 +75,9 @@ const facts = (extra: Partial<GroupFacts> = {}): GroupFacts => ({
   encrypted: true, historyForLinkJoins: false, memberIds: [anna, ben, cara], managerIds: [anna], myHistoryPending: false, ...extra,
 });
 
-const joinLine = (kind: JoinLine['kind'], messageId: string): JoinLine => ({ chatId, messageId, kind, memberId: cara, invitedBy: anna, at: Date.now() });
+const joinLine = (kind: JoinLine['kind'], messageId: string, byLink = false): JoinLine => ({
+  chatId, messageId, kind, byLink, memberId: cara, invitedBy: anna, at: Date.now(),
+});
 
 describe('sharing history with new members (F10)', () => {
   useVerificationFlows();
@@ -106,13 +108,26 @@ describe('sharing history with new members (F10)', () => {
     const annaService = serviceFor(annaDevice, group.api, anna);
     const caraService = serviceFor(caraDevice, group.api, cara);
 
-    await annaService.handleLine(joinLine('member_joined', 'j1'));
+    await annaService.handleLine(joinLine('member_joined', 'j1', true));
     expect(group.upload).not.toHaveBeenCalled();
     expect(await read(caraDevice, anna, envelope)).toMatchObject({ kind: 'waiting' });
 
     group.facts.historyForLinkJoins = true;
-    await caraService.handleLine(joinLine('member_joined', 'j2'));
-    await annaService.handleLine(joinLine('member_joined', 'j2'));
+    await caraService.handleLine(joinLine('member_joined', 'j2', true));
+    await annaService.handleLine(joinLine('member_joined', 'j2', true));
+    expect(group.upload).toHaveBeenCalledTimes(1);
+    await readsSoon(caraDevice, caraService, envelope);
+  }, 120_000);
+
+  it('shares with a member who accepted Anna\'s invitation while the link setting is off', async () => {
+    const { annaDevice, caraDevice, envelope } = await devices();
+    const group = fakeGroupApi(facts());
+    const annaService = serviceFor(annaDevice, group.api, anna);
+    const caraService = serviceFor(caraDevice, group.api, cara);
+
+    await caraService.handleLine(joinLine('member_joined', 'j1'));
+    await annaService.handleLine(joinLine('member_joined', 'j1'));
+
     expect(group.upload).toHaveBeenCalledTimes(1);
     await readsSoon(caraDevice, caraService, envelope);
   }, 120_000);

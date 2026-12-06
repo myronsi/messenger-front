@@ -52,22 +52,24 @@ describe('history sharing server calls', () => {
     expect(h.get.mock.calls[1][1]).toMatchObject({ params: { query: { after: 'c1', folder: 'all' } } });
   });
 
-  it('turns added and joined lines with invited_by into join lines and skips public joins', async () => {
+  it('turns added and joined lines with invited_by into join lines, marks link joins and skips public joins', async () => {
     const { historySharingApi } = await load();
     const line = (id: string, systemEvent: object) => ({ id, chat_id: '77', created_at: '2026-12-06T10:00:00Z', system_event: systemEvent });
     h.get.mockResolvedValue(reply(200, { items: [
       line('1', { kind: 'member_added', actor_id: '1', target_id: '5', invited_by: '1' }),
       line('2', { kind: 'member_joined', actor_id: '6', invited_by: '2' }),
       line('3', { kind: 'member_joined', actor_id: '7' }),
+      line('6', { kind: 'member_joined', actor_id: '8', invited_by: '2', joined_by_link: true }),
       line('4', { kind: 'group_renamed', actor_id: '1' }),
       { id: '5', chat_id: '77', created_at: '2026-12-06T10:00:00Z', system_event: null },
     ], next_cursor: null }));
 
     const lines = await historySharingApi.joinLines('77');
 
-    expect(lines.map(({ messageId, kind, memberId, invitedBy }) => ({ messageId, kind, memberId, invitedBy }))).toEqual([
-      { messageId: '1', kind: 'member_added', memberId: '5', invitedBy: '1' },
-      { messageId: '2', kind: 'member_joined', memberId: '6', invitedBy: '2' },
+    expect(lines.map(({ messageId, kind, byLink, memberId, invitedBy }) => ({ messageId, kind, byLink, memberId, invitedBy }))).toEqual([
+      { messageId: '1', kind: 'member_added', byLink: false, memberId: '5', invitedBy: '1' },
+      { messageId: '2', kind: 'member_joined', byLink: false, memberId: '6', invitedBy: '2' },
+      { messageId: '6', kind: 'member_joined', byLink: true, memberId: '8', invitedBy: '2' },
     ]);
   });
 

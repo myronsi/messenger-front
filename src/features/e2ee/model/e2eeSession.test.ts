@@ -107,7 +107,7 @@ describe('e2ee session', () => {
 
     expect(h.sharing.handleLine).toHaveBeenCalledTimes(1);
     expect(h.sharing.handleLine).toHaveBeenCalledWith({
-      chatId: '77', messageId: '9', kind: 'member_added', memberId: '1003', invitedBy: '1001', at: Date.parse('2026-12-06T10:00:00Z'),
+      chatId: '77', messageId: '9', kind: 'member_added', byLink: false, memberId: '1003', invitedBy: '1001', at: Date.parse('2026-12-06T10:00:00Z'),
     });
     expect(h.sharing.answerRequests).toHaveBeenCalledWith('77', ['1003']);
   });

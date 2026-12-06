@@ -13,7 +13,7 @@ export interface JoinMessage {
   id: string;
   chat_id: string;
   created_at: string;
-  system_event?: Pick<SystemEvent, 'kind' | 'actor_id' | 'target_id' | 'invited_by'> | null;
+  system_event?: Pick<SystemEvent, 'kind' | 'actor_id' | 'target_id' | 'invited_by' | 'joined_by_link'> | null;
 }
 
 const CHAT_PAGE = 100;
@@ -35,7 +35,10 @@ export const joinLineOf = (message: JoinMessage): JoinLine | null => {
   if (!event?.invited_by || (event.kind !== 'member_added' && event.kind !== 'member_joined')) return null;
   const memberId = event.kind === 'member_added' ? event.target_id : event.actor_id;
   if (!memberId) return null;
-  return { chatId: message.chat_id, messageId: message.id, kind: event.kind, memberId, invitedBy: event.invited_by, at: Date.parse(message.created_at) };
+  return {
+    chatId: message.chat_id, messageId: message.id, kind: event.kind, byLink: event.kind === 'member_joined' && event.joined_by_link === true,
+    memberId, invitedBy: event.invited_by, at: Date.parse(message.created_at),
+  };
 };
 
 const missing = (error: unknown) => error instanceof ContractProblem && (error.status === 403 || error.status === 404);

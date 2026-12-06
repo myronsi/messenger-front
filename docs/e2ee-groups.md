@@ -53,11 +53,12 @@ The automatic switch of a direct chat stops posting after a `409` for that chat 
 A member who joins an encrypted group gets the room keys of earlier messages from the person who brought them in, as
 an MSC4268 key bundle (`historyBundles.ts`, `historySharing.ts`).
 
-- **Who shares:** the app of the user in the join line's `invited_by`. For `member_added` (someone added them, or an
-  invitation was accepted) always; for `member_joined` (invite link) only while "New members by link see earlier
-  messages" is on (`history_for_link_joins`, off by default, owners and admins switch it on the group's invite-links
-  page). The contract does not yet say whether a `member_joined` came from an invitation or a link, so the app treats
-  every `member_joined` as a link join.
+- **Who shares:** the app of the user in the join line's `invited_by` (the adder, the inviter, or the link creator).
+  For `member_added` and an accepted invitation always; for a link join (`member_joined` with `joined_by_link: true`,
+  B13) only while "New members by link see earlier messages" is on (`history_for_link_joins`, off by default, owners
+  and admins switch it on the group's invite-links page).
+- **Trust of `joined_by_link` (L126):** it is a cleartext claim of the server, with the same trust as the membership
+  itself. `member_joined` lines from before B13 carry no flag, so the app treats those old link joins as invitations.
 - **No bundle** when the sharer or the joiner is no longer a member, or the group is no longer encrypted. The member
   then reads from the join on.
 - **How:** the crypto worker builds the bundle (`buildRoomKeyBundle`), the app uploads it with `purpose: key_bundle`,

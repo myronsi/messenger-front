@@ -10,6 +10,7 @@ export interface JoinLine {
   chatId: string;
   messageId: string;
   kind: JoinKind;
+  byLink: boolean;
   memberId: string;
   invitedBy: string;
   at: number;
@@ -84,7 +85,7 @@ export const createHistorySharing = ({ runtime, send, api, marks, ownId, now, on
     const key = `share:${line.chatId}:${line.memberId}:${line.messageId}`;
     if (line.invitedBy !== me || line.memberId === me || marks.has(key)) return;
     const group = await api.group(line.chatId);
-    const allowed = !!group?.encrypted && (line.kind === 'member_added' || group.historyForLinkJoins)
+    const allowed = !!group?.encrypted && (!line.byLink || group.historyForLinkJoins)
       && group.memberIds.includes(me) && group.memberIds.includes(line.memberId);
     if (allowed) await share(line.chatId, line.memberId);
     marks.add(key);
