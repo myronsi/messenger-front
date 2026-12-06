@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { callApi, callApiStatus, bubble, encryptionLine, notDecrypted, reopenChat, signedUp, signIn, turnOnHistoryProtection, typeAndSend, type HistoryItem } from './e2ee';
+import { callApi, callApiStatus, bubble, encryptionLine, notDecrypted, reopenChat, signedUp, signIn, switchedChat, turnOnHistoryProtection, typeAndSend, type HistoryItem } from './e2ee';
 import {
-  acceptChatRequestIfPresent, createEnglishContext, openChatFromList, openPreviewChat, sendMessage, waitForMessenger,
+  createEnglishContext, openPreviewChat, sendMessage, waitForMessenger,
 } from './helpers';
 
 const serverName = process.env.E2E_E2EE_SERVER_NAME ?? 'messenger-dev';
@@ -90,15 +90,9 @@ test.describe('E2EE milestone 1 on a backend with E2EE on', () => {
     const doomed = `doomed ${run}`;
     const refused = `plain after the switch ${run}`;
     try {
-      await turnOnHistoryProtection(anna.page, anna.user);
-      await turnOnHistoryProtection(ben.page, ben.user);
-      await openPreviewChat(anna.page, ben.user.username);
-      await sendMessage(anna.page, plainBefore);
-      await expect(encryptionLine(anna.page)).toBeVisible({ timeout: 30_000 });
+      await switchedChat(anna, ben, plainBefore);
 
       await sendMessage(anna.page, first);
-      if (!await acceptChatRequestIfPresent(ben.page, anna.user.username)) await openChatFromList(ben.page, anna.user.username);
-      await expect(encryptionLine(ben.page)).toBeVisible({ timeout: 30_000 });
       await expect(bubble(ben.page, first)).toBeVisible({ timeout: 30_000 });
       const firstId = await bubble(ben.page, first).getAttribute('data-message-id');
 

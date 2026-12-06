@@ -1,9 +1,8 @@
 import { expect, test } from '@playwright/test';
 import {
-  attachAndSend, bubble, callApi, callApiStatus, deleteAccounts, drawPngs, encryptionLine, expectAttachShown, reportAsSpam, signedUp, switchedChat,
-  turnOnHistoryProtection,
+  attachAndSend, bubble, callApi, callApiStatus, deleteAccounts, drawPngs, expectAttachShown, reportAsSpam, signedUp, switchedChat,
 } from './e2ee';
-import { acceptChatRequestIfPresent, openChatFromList, openPreviewChat, sendMessage } from './helpers';
+import { sendMessage } from './helpers';
 
 test.describe('E2EE franked reports on a backend with E2EE on', () => {
   test.skip(process.env.E2E_E2EE !== '1', 'Needs a backend with E2EE on; see e2e/smoke/README.md');
@@ -15,14 +14,9 @@ test.describe('E2EE franked reports on a backend with E2EE on', () => {
     const run = Date.now().toString(36);
     const texts = [`before ${run}`, `reported ${run}`, `after ${run}`];
     try {
-      await turnOnHistoryProtection(anna.page, anna.user);
-      await turnOnHistoryProtection(ben.page, ben.user);
-      await openPreviewChat(anna.page, ben.user.username);
-      await sendMessage(anna.page, `plain ${run}`);
-      await expect(encryptionLine(anna.page)).toBeVisible({ timeout: 30_000 });
+      await switchedChat(anna, ben, `plain ${run}`);
       for (const text of texts) await sendMessage(anna.page, text);
 
-      if (!await acceptChatRequestIfPresent(ben.page, anna.user.username)) await openChatFromList(ben.page, anna.user.username);
       for (const text of texts) await expect(bubble(ben.page, text)).toBeVisible({ timeout: 30_000 });
       const reportedId = await bubble(ben.page, texts[1]).getAttribute('data-message-id');
 
