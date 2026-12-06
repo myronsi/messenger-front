@@ -28,6 +28,22 @@ export interface BackupSession {
 
 export type BackupRooms = Record<string, { sessions: Record<string, BackupSession> }>;
 
+export interface KeyBundle {
+  data: Uint8Array;
+  info: string;
+}
+
+export interface ReceivedKeyBundle {
+  url: string;
+  info: string;
+}
+
+export interface PendingKeyBundle {
+  roomId: string;
+  inviterId: string;
+  since: number;
+}
+
 export interface RoomCrypto {
   missingSessions(userIds: string[]): Promise<KeyRequest | null>;
   shareRoomKey(roomId: string, userIds: string[]): Promise<KeyRequest[]>;
@@ -35,6 +51,13 @@ export interface RoomCrypto {
   encrypt(roomId: string, content: string): Promise<string>;
   decrypt(roomId: string, event: EncryptedEvent): Promise<DecryptResult>;
   importBackup(rooms: BackupRooms): Promise<number>;
+  buildKeyBundle(roomId: string): Promise<KeyBundle | null>;
+  shareKeyBundle(userId: string, roomId: string, url: string, info: string): Promise<KeyRequest[]>;
+  awaitKeyBundle(roomId: string, inviterId: string): Promise<void>;
+  pendingKeyBundles(): Promise<PendingKeyBundle[]>;
+  receivedKeyBundle(roomId: string, senderId: string): Promise<ReceivedKeyBundle | null>;
+  importKeyBundle(roomId: string, senderId: string, data: Uint8Array): Promise<boolean>;
+  forgetKeyBundle(roomId: string): Promise<void>;
 }
 
 const WAITING = new Set([DecryptionErrorCode.MissingRoomKey, DecryptionErrorCode.UnknownMessageIndex]);
@@ -79,6 +102,14 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 const sessionText = (data: Record<string, unknown>) => {
   const { ephemeral, mac, ciphertext } = data;
   return typeof ephemeral === 'string' && typeof mac === 'string' && typeof ciphertext === 'string' ? { ephemeral, mac, ciphertext } : null;
+};
+
+const release = (value: { free(): void }) => {
+  try {
+    value.free();
+  } catch {
+    return;
+  }
 };
 
 export const createRoomCrypto = (machine: OlmMachine): RoomCrypto => ({
@@ -163,5 +194,52 @@ export const createRoomCrypto = (machine: OlmMachine): RoomCrypto => ({
     if (!sessions.size) return 0;
     const result = await machine.importBackedUpRoomKeys(sessions, () => undefined, version);
     return result.importedCount;
+  },
+  async buildKeyBundle(roomId) {
+    const bundle = await machine.buildRoomKeyBundle(new RoomId(roomId));
+    if (!bundle) return null;
+    try {
+      const info = bundle.mediaEncryptionInfo;
+      return info ? { data: bundle.encryptedData, info } : null;
+    } finally {
+      bundle.free();
+    }
+  },
+  async shareKeyBundle(userId, roomId, url, info) {
+    const requests = await machine.shareRoomKeyBundleData(new UserId(userId), new RoomId(roomId), url, info, CollectStrategy.identityBasedStrategy());
+    return requests.map((request) => toKeyRequest(request as OutgoingKeyRequest)).filter((request): request is KeyRequest => request !== null);
+  },
+  async awaitKeyBundle(roomId, inviterId) {
+    await machine.storeRoomPendingKeyBundle(new RoomId(roomId), new UserId(inviterId));
+  },
+  async pendingKeyBundles() {
+    const pending = await machine.getAllRoomsPendingKeyBundles();
+    return pending.map((details) => {
+      const entry = { roomId: details.roomId.toString(), inviterId: details.inviterId.toString(), since: details.inviteAcceptedAtMillis };
+      details.free();
+      return entry;
+    });
+  },
+  async receivedKeyBundle(roomId, senderId) {
+    const data = await machine.getReceivedRoomKeyBundleData(new RoomId(roomId), new UserId(senderId));
+    if (!data) return null;
+    try {
+      return { url: data.url, info: data.encryptionInfo };
+    } finally {
+      data.free();
+    }
+  },
+  async importKeyBundle(roomId, senderId, bytes) {
+    const data = await machine.getReceivedRoomKeyBundleData(new RoomId(roomId), new UserId(senderId));
+    if (!data) return false;
+    try {
+      await machine.receiveRoomKeyBundle(data, bytes);
+      return true;
+    } finally {
+      release(data);
+    }
+  },
+  async forgetKeyBundle(roomId) {
+    await machine.clearRoomPendingKeyBundle(new RoomId(roomId));
   },
 });

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { isE2eeEnabled } from '@/shared/lib/e2eeFlag';
+import { fillTemplate } from '@/shared/lib/fillTemplate';
 import { setEncryptedTextProvider } from '@/shared/lib/encryptedText';
 import { openNotificationChatInApp } from '@/shared/lib/notifications/openChat';
 import { toast } from '@/shared/ui/sonner';
@@ -23,9 +24,9 @@ const showSetupNeeded = (chatId: string, texts: { setupNeeded: string; open: str
 
 const E2eeRuntime = () => {
   const { translations } = useLanguage();
-  const texts = useRef({ message: '', reload: '', setupNeeded: '', open: '' });
+  const texts = useRef({ message: '', reload: '', sharing: '', setupNeeded: '', open: '' });
   texts.current = {
-    message: translations.historyProtection.statusIntegrityFailed, reload: translations.updateReload,
+    message: translations.historyProtection.statusIntegrityFailed, reload: translations.updateReload, sharing: translations.groupEncryption.sharingHistory,
     setupNeeded: translations.groupEncryption.setupNeededToast, open: translations.groupEncryption.open,
   };
   useSetupStateSync((chatId) => showSetupNeeded(chatId, texts.current));
@@ -34,6 +35,7 @@ const E2eeRuntime = () => {
     if (!isE2eeEnabled()) return undefined;
     let stop: (() => void) | null = null;
     let stopWatching: (() => void) | null = null;
+    let stopProgress: (() => void) | null = null;
     let cancelled = false;
     setEncryptedTextProvider(createTextProvider(loadE2eeSession));
     const stopAnswering = answerPushDecryption();
@@ -48,6 +50,11 @@ const E2eeRuntime = () => {
         });
       };
       stopWatching = session.runtime.subscribe(showIntegrityFailure);
+      stopProgress = session.subscribeHistoryProgress((chatId, percent) => {
+        const id = `e2ee-history-${chatId}`;
+        if (percent >= 100) toast.dismiss(id);
+        else toast.loading(fillTemplate(texts.current.sharing, { percent: String(Math.round(percent)) }), { id });
+      });
       stop = session.startE2eeSession();
       showIntegrityFailure();
     }).catch(() => undefined);
@@ -56,6 +63,7 @@ const E2eeRuntime = () => {
       setEncryptedTextProvider(null);
       stopAnswering();
       stopWatching?.();
+      stopProgress?.();
       stop?.();
     };
   }, []);

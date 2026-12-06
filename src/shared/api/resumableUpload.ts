@@ -25,16 +25,27 @@ const json = async <T>(response: Response): Promise<T> => {
   return await response.json() as T;
 };
 
+export interface KeyBundleTarget {
+  chatId: string;
+  recipientId: string;
+}
+
 interface ResumableOptions {
   kind?: 'voice' | 'image' | 'audio' | 'video' | 'file';
+  bundle?: KeyBundleTarget;
   encrypted?: boolean;
   part?: components['schemas']['AttachmentPart'];
   onProgress?: (percent: number) => void;
   signal?: AbortSignal;
 }
 
-const sessionRequest = (file: File, { kind, encrypted, part }: ResumableOptions) => (encrypted
-  ? { purpose: 'message' as const, filename: 'file', size: file.size, kind: kind ?? 'file', encrypted: true, ...(part ? { part } : {}) }
+const bundleFields = (bundle?: KeyBundleTarget) => (bundle ? { chat_id: bundle.chatId, recipient_id: bundle.recipientId } : {});
+
+const sessionRequest = (file: File, { kind, encrypted, part, bundle }: ResumableOptions) => (encrypted
+  ? {
+    purpose: bundle ? 'key_bundle' as const : 'message' as const, filename: 'file', size: file.size, kind: kind ?? 'file', encrypted: true,
+    ...(part ? { part } : {}), ...bundleFields(bundle),
+  }
   : { purpose: 'message' as const, filename: file.name || 'file', size: file.size, ...(kind && kind !== 'voice' ? { kind } : {}) });
 
 export const resumableUpload = async (file: File, options: ResumableOptions = {}): Promise<Attachment> => {

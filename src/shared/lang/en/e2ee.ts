@@ -138,6 +138,12 @@ export const e2ee = {
   },
   groupEncryption: {
     securing: "Securing message for {count} members…",
+    loadingEarlier: "Loading earlier messages…",
+    loadingEarlierEncrypted: "Loading earlier encrypted messages…",
+    sharingHistory: "Sharing earlier messages with a new member… {percent} %",
+    linkHistory: "New members by link see earlier messages",
+    linkHistoryHint: "People who join by an invite link get the keys of messages sent before they joined.",
+    linkHistoryFailed: "The setting could not be saved. Try again.",
     title: "End-to-end encryption",
     stateOn: "On",
     stateOff: "Off",

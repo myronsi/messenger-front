@@ -140,6 +140,12 @@ export const e2ee: typeof en = {
   },
   groupEncryption: {
     securing: "Nachricht wird für {count} Mitglieder gesichert…",
+    loadingEarlier: "Frühere Nachrichten werden geladen…",
+    loadingEarlierEncrypted: "Frühere verschlüsselte Nachrichten werden geladen…",
+    sharingHistory: "Frühere Nachrichten werden mit einem neuen Mitglied geteilt… {percent} %",
+    linkHistory: "Neue Mitglieder per Link sehen frühere Nachrichten",
+    linkHistoryHint: "Wer über einen Einladungslink beitritt, erhält die Schlüssel der Nachrichten von vor dem Beitritt.",
+    linkHistoryFailed: "Die Einstellung konnte nicht gespeichert werden. Versuche es erneut.",
     title: "Ende-zu-Ende-Verschlüsselung",
     stateOn: "An",
     stateOff: "Aus",

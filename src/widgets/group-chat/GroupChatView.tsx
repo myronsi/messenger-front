@@ -4,8 +4,8 @@ import React, { useMemo, useState } from 'react';
 import { ChatHeaderSearch, PostCommentsContext, asChannelPosts, type Message, type ReactionInfo } from '@/entities/message';
 import { CommentThreadPanel } from '@/features/channel-comments';
 import { unescapeCurlyBraces, useSecuringMembers } from '@/features/chat-core';
-import { ContactVerification } from '@/features/e2ee';
-import { HistoryPendingNotice, SetupNeededComposer } from '@/features/group-encryption';
+import { ContactVerification, HistoryLoading } from '@/features/e2ee';
+import { SetupNeededComposer } from '@/features/group-encryption';
 import { useE2eeSetupState } from '@/shared/lib/e2eeSetupState';
 import { fillTemplate } from '@/shared/lib/fillTemplate';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
@@ -90,6 +90,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
         onOpenSearch={isPersistedId(chatId) ? () => setIsSearchOpen(true) : undefined} />
       )}
       {suspended && <ChannelSuspendedBanner className="mx-3 mt-2 shrink-0" />}
+      {!channel && !isSearchOpen && <HistoryLoading chatId={String(chatId)} historyPending={!!groupDetails?.my_history_pending} />}
       {!isSearchOpen && changedMembers.map((member) => <ContactVerification key={member.id} userId={member.id} name={member.name} banner />)}
       <MessagePins chatId={chatId} onJump={jumpToSearchResult} hideBar={isSearchOpen} context={{ kind: 'group', role: groupDetails?.current_user_role, channel }} />
       <ImageDrawingProvider chatId={chatId} enabled={isPersistedId(chatId) && (!encrypted || !!encryptedUpload)} onSent={settleOptimisticUpload}
@@ -146,7 +147,6 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
             {fillTemplate(groupEncryptionText.securing, { count: securing.toLocaleString() })}
           </p>
         )}
-        {encrypted && !setupNeeded && groupDetails?.my_history_pending && <HistoryPendingNotice />}
         {setupNeeded ? <SetupNeededComposer /> : canPost ? <MessageComposer
           ref={messageInputRef}
           draftRef={composerDraftRef} setReplyTo={setReplyTo} setEditingMessage={setEditingMessage}
