@@ -92,6 +92,8 @@ export const profile = {
   profileVisibilityDescription: "Who can see your bio.",
   readReceipts: "Read receipts",
   readReceiptsDescription: "Let others see when you read messages.",
+  linkPreviews: "Link previews",
+  linkPreviewsDescription: "Show a card for links in messages. When off, the app does not load link previews.",
   saveDisplayName: "Save display name",
   searchVisibility: "Search visibility",
   searchVisibilityDescription: "Whether you appear in user search.",

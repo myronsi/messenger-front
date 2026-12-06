@@ -104,7 +104,7 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
     const pinsOn = isGoApi() && isPersistedId(chatId);
     const { data: pinState } = useGetPinnedMessagesQuery(chatId, { skip: !pinsOn });
     const pin = message ? findPin(pinState, message.id) : null;
-    const canPin = pinsOn && !!message && !message.encrypted && isPinnableMessage(message);
+    const canPin = pinsOn && !!message && isPinnableMessage(message);
     const reportable = isGoApi() && !!message && !contextMenu.isMine && !message.is_own && isPersistedId(message.id)
       && !message.is_deleted && !message.system_event && !message.is_system;
     const withoutText = reportable && !!message?.encrypted && !frankedOf(message);
@@ -201,7 +201,7 @@ const ContextMenu = forwardRef<HTMLDivElement, ContextMenuProps>(
         onDelete={handleDelete}
         {...(!isFile && { onCopy: handleCopy })}
         onReply={onReply ? handleReply : undefined}
-        onForward={onForward && message && !message.encrypted && !encryptedChat ? handleForward : undefined}
+        onForward={onForward && message ? handleForward : undefined}
         onTogglePin={canPin && message ? () => { closeMenu(); requestPinChange({ chatId, message, pin }); } : undefined}
         pinned={!!pin}
         onNotMine={message && contextMenu.isMine && isConfirmedImport(message) ? () => { closeMenu(); requestImportAction({ kind: 'notMine', chatId, message }); } : undefined}

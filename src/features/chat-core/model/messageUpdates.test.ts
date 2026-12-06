@@ -4,10 +4,12 @@ import type { Message } from '@/entities/message';
 import {
   addReadReceipts,
   addReaction,
+  addSealedReaction,
   applyMessageEdit,
   buildMessageFromSocketEvent,
   mergeIncomingMessage,
   removeReaction,
+  removeSealedReaction,
 } from './messageUpdates';
 import type { NewMessageEvent } from './socketEvents';
 
@@ -147,6 +149,20 @@ describe('reactions', () => {
   it('removes a matching reaction only', () => {
     const start = [msg(1, { reactions: [reaction, { user_id: 3, reaction: '👍' }] })];
     expect(removeReaction(start, 1, 2, '👍')[0].reactions).toEqual([{ user_id: 3, reaction: '👍' }]);
+  });
+
+  it('adds an encrypted reaction once by its id and removes it by that id, keeping the total', () => {
+    const envelope = { algorithm: 'm.megolm.v1.aes-sha2' as const, ciphertext: 'c', session_id: 's', sender_key: 'k', device_id: 'D' };
+    const sealed = (id: string) => ({ reaction_id: id, user_id: '2', created_at: '2026-12-06T10:00:00Z', encrypted: envelope });
+    const start = [msg(1, { encrypted_reactions: [sealed('r1')], reaction_total: 51 })];
+
+    const added = addSealedReaction(addSealedReaction(start, 1, sealed('r2')), 1, sealed('r2'));
+    expect(added[0].encrypted_reactions?.map((item) => item.reaction_id)).toEqual(['r1', 'r2']);
+    expect(added[0].reaction_total).toBe(52);
+
+    const removed = removeSealedReaction(added, 1, 'r1');
+    expect(removed[0].encrypted_reactions?.map((item) => item.reaction_id)).toEqual(['r2']);
+    expect(removed[0].reaction_total).toBe(51);
   });
 });
 

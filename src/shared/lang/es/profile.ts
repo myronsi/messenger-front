@@ -92,6 +92,8 @@ export const profile = {
   profileVisibilityDescription: "Quién puede ver tu biografía.",
   readReceipts: "Confirmaciones de lectura",
   readReceiptsDescription: "Permite que otros vean cuándo lees los mensajes.",
+  linkPreviews: "Vistas previas de enlaces",
+  linkPreviewsDescription: "Muestra una tarjeta para los enlaces de los mensajes. Si está desactivado, la app no carga vistas previas.",
   saveDisplayName: "Guardar nombre visible",
   searchVisibility: "Visibilidad en la búsqueda",
   searchVisibilityDescription: "Si apareces en la búsqueda de usuarios.",

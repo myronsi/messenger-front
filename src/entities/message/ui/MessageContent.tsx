@@ -30,6 +30,7 @@ import { SealedPollMessage } from './SealedPollMessage';
 import { ContactMessage } from './ContactMessage';
 import { LocationMessage } from './LocationMessage';
 import { EncryptedMessageText } from './EncryptedMessageText';
+import { useLinkPreviewsEnabled } from '@/shared/lib/linkPreviewSetting';
 
 interface MessageContentProps {
   message: Message;
@@ -57,6 +58,7 @@ const MessageContent: React.FC<MessageContentProps> = ({
   onMediaBroken,
 }) => {
   const imageDrawing = useImageDrawing();
+  const linkPreviews = useLinkPreviewsEnabled();
   const lowData = useLowDataMode();
   if (message.sticker && !message.is_deleted && !mediaBroken) return <StickerMessage sticker={message.sticker} onBroken={onMediaBroken} />;
   if (!message.is_deleted && message.sealed_poll && message.encrypted) {
@@ -90,7 +92,7 @@ const MessageContent: React.FC<MessageContentProps> = ({
     return (
       <>
         {text}
-        {appLink ? <AppLinkCard link={appLink} isMine={isMine} /> : link && <LinkPreviewCard url={link} isMine={isMine} />}
+        {appLink ? <AppLinkCard link={appLink} isMine={isMine} /> : link && linkPreviews && <LinkPreviewCard url={link} isMine={isMine} />}
       </>
     );
   }

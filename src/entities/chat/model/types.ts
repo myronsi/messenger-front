@@ -77,6 +77,8 @@ export interface GroupChatResponse {
     my_role?: string | null;
     group_mode?: GroupMode | null;
     unread_mentions_count?: number;
+    encrypted_since?: string | null;
+    encrypted_until?: string | null;
   }>;
 }
 
