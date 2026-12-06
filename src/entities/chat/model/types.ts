@@ -154,6 +154,7 @@ export interface RawGroupDetails {
   public_name_locked?: boolean;
   encrypted_since?: string | null;
   encrypted_until?: string | null;
+  my_history_pending?: boolean;
 }
 export interface GroupRoleLogUser { id: EntityId; username: string; display_name: string }
 export interface GroupRoleEvent { id: EntityId; actor: GroupRoleLogUser | null; target: GroupRoleLogUser; role: GroupRole; created_at: string }

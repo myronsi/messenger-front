@@ -13,6 +13,7 @@ import { hideChatUntilUndo, showChatAgain } from '@/features/chat-cleanup';
 import { showUndoToast } from '@/shared/ui/undoToast';
 import { toast } from '@/shared/ui/sonner';
 import { problemCode } from '@/shared/api/problem';
+import { isEncryptedGroup } from './useGroupEncryption';
 
 const BASE_URL = getApiBaseUrl();
 interface Args {
@@ -123,7 +124,8 @@ export const useGroupManagement = ({
       });
       if (response.status === 403 && isAccountRestricted(await response.clone().json().catch(() => null))) return;
       if (response.status === 409 && problemCode(await response.clone().json().catch(() => null)) === 'limit_reached') {
-        setModal({ type: 'error', message: translations.channels?.groupFull || translations.errorUpdatingGroup });
+        const full = isEncryptedGroup(groupDetails) ? translations.groupEncryption?.memberCap : translations.channels?.groupFull;
+        setModal({ type: 'error', message: full || translations.errorUpdatingGroup });
         return;
       }
       if (!response.ok) throw new Error(await response.text());

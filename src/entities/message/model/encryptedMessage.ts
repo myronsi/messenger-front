@@ -1,6 +1,7 @@
 import type { EntityId } from '@/shared/api/entityId';
 import type { components } from '@/shared/api/generated/schema';
 import type { Translations } from '@/shared/contexts/LanguageContext';
+import { getE2eeSetupState, useE2eeSetupState } from '@/shared/lib/e2eeSetupState';
 import { envelopeText, useEnvelopeText, type EnvelopeText, type EnvelopeToRead } from '@/shared/lib/encryptedText';
 import { POLL_MSGTYPE } from '@/shared/e2eePolls';
 import { mediaPreview } from './encryptedMedia';
@@ -17,9 +18,15 @@ export const envelopeOf = (message: Readable | undefined | null): EnvelopeToRead
     : null
 );
 
-export const useMessageEnvelope = (message: Readable | undefined | null) => useEnvelopeText(envelopeOf(message));
+export const useMessageEnvelope = (message: Readable | undefined | null) => {
+  useE2eeSetupState();
+  return useEnvelopeText(envelopeOf(message));
+};
+
+const needsSetup = (state: EnvelopeText) => (state.kind === 'waiting' || state.kind === 'unavailable') && getE2eeSetupState() === 'needed';
 
 export const encryptedNotice = (state: EnvelopeText, translations: Translations) => {
+  if (needsSetup(state)) return translations.groupEncryption.readNeedsSetup;
   switch (state.kind) {
     case 'text': return state.text;
     case 'waiting': return translations.encryptedWaiting;

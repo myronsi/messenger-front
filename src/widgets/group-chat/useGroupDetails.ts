@@ -73,6 +73,7 @@ export const useGroupDetails = ({
       public_name_locked: raw.public_name_locked ?? false,
       encrypted_since: raw.encrypted_since ?? null,
       encrypted_until: raw.encrypted_until ?? null,
+      my_history_pending: raw.my_history_pending ?? false,
     };
   }, [groupName, username]);
 

@@ -65,6 +65,7 @@ export interface GroupDetails {
   public_name_locked?: boolean;
   encrypted_since?: string | null;
   encrypted_until?: string | null;
+  my_history_pending?: boolean;
 }
 
 export type GroupProfileConfirmState = {
