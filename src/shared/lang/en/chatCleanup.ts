@@ -39,6 +39,22 @@ export const chatCleanup = {
     cleared: "History cleared",
     undo: "Undo",
     undoCountdown: "Undo, {seconds} seconds left",
+    older: {
+      section: "Encryption",
+      action: "Delete older messages",
+      infoRow: "Delete unencrypted history",
+      title: "Delete older messages?",
+      points: [
+        "The messages from before end-to-end encryption was turned on are removed.",
+        "The encryption line and everything after it stay.",
+      ],
+      forMe: "For you, they disappear at once. The server deletes them once every member has done the same.",
+      everyone: "Delete for everyone",
+      everyoneHint: "Removed from the server for every member. Files are gone within 24 hours. Reported messages stay with the report.",
+      confirm: "Delete",
+      deleted: "Older messages deleted",
+      nothing: "There are no older messages to delete.",
+    },
   },
   blockUser: {
     title: "Block {name}?",

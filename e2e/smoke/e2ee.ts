@@ -30,7 +30,7 @@ export const callApiStatus = async (page: Page, path: string, method: string, bo
   }, { url: `${process.env.E2E_API_URL}${path}`, token, method, body });
 };
 
-export const encryptionLine = (page: Page) => page.getByTestId('system-message').filter({ hasText: 'Messages below are end-to-end encrypted' });
+export const encryptionLine = (page: Page) => page.getByTestId('system-message').filter({ hasText: /end-to-end encrypted\./ });
 export const bubble = (page: Page, text: string) => page.locator('[data-message-id]').filter({ hasText: text });
 export const notDecrypted = /Encrypted message|Waiting for the key for this message|This message can't be decrypted|Sent from a device its owner hasn't verified/;
 

@@ -8,7 +8,7 @@ import type { ParsedChat, ParsedMessage } from './types';
 const MB = 1024 * 1024;
 const at = '2019-03-12T14:05:00.000Z';
 const done: ChatImport = {
-  id: '9', chat_id: '7', source: 'telegram', state: 'done', message_count: 0, file_count: 0, created_at: at, finished_at: null, first_at: at, last_at: at, next_index: 0, imported_by: '1', senders: [],
+  id: '9', chat_id: '7', encrypted: false, source: 'telegram', state: 'done', message_count: 0, file_count: 0, created_at: at, finished_at: null, first_at: at, last_at: at, next_index: 0, imported_by: '1', senders: [],
 };
 
 const chatOf = (count: number, attachments: Record<number, ParsedMessage['attachment']> = {}): ParsedChat => ({

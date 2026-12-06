@@ -16,6 +16,7 @@ const actions = vi.hoisted(() => ({ openDelete: vi.fn(), openClear: vi.fn(), ope
 vi.mock('@/features/chat-cleanup', async () => {
   const { useState } = await vi.importActual<typeof import('react')>('react');
   return {
+    DeleteOlderHost: ({ target }: { target: { canClearForEveryone: boolean } | null }) => <i data-testid="older-host" data-everyone={String(!!target?.canClearForEveryone)} />,
     useChatActions: () => {
       const [reporting, setReporting] = useState<{ userId: string; name: string } | null>(null);
       return {
@@ -104,6 +105,7 @@ it('offers pinned messages, clear history, delete chat, block and report in the 
     onOpenProfile={vi.fn()} interlocutorAvatar="/e.png" />);
   openMenu();
   expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Pinned messages', 'Chat background', 'Clear history', 'Delete chat', 'Block', 'Report']);
+  expect(screen.getByTestId('older-host')).toHaveAttribute('data-everyone', 'true');
   const target = expect.objectContaining({ chatId: '77', username: 'eve', name: 'Eve', userId: '42' });
   fireEvent.click(screen.getByRole('menuitem', { name: 'Clear history' }));
   expect(actions.openClear).toHaveBeenCalledWith(target);

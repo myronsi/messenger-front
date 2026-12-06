@@ -3,7 +3,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import type { EntityId } from '@/shared/api/entityId';
 import { ReportUserDialog } from '@/features/moderation';
-import { useChatActions, type ChatActionTarget } from '@/features/chat-cleanup';
+import { useMemo } from 'react';
+import { DeleteOlderHost, useChatActions, type ChatActionTarget } from '@/features/chat-cleanup';
 import { openPinnedPanel, pinsEnabled } from '@/features/message-pins';
 import { useChatImportMenu } from '@/features/chat-import';
 import { useChatWallpaperAction } from '@/features/chat-wallpaper';
@@ -22,6 +23,9 @@ export const ChatHeaderMenu = ({ userId, username, name, chatId, onChatDeleted }
   const actions = useChatActions({ onDeleted: () => onChatDeleted?.() });
   const target: ChatActionTarget = { chatId, userId, username, name };
   const blocked = actions.isBlocked(username);
+  const olderTarget = useMemo(() => (
+    chatId === undefined ? null : { chatId, name, isGroup: false, isSaved: false, canClearForEveryone: true }
+  ), [chatId, name]);
   const wallpaper = useChatWallpaperAction();
   const imports = useChatImportMenu({
     chat: { chatId: chatId ?? '', name, isGroup: false, peer: { id: userId, username, displayName: name } }, canImport: !blocked,
@@ -69,6 +73,7 @@ export const ChatHeaderMenu = ({ userId, username, name, chatId, onChatDeleted }
       {actions.dialogs}
       {imports.dialogs}
       {wallpaper.dialog}
+      <DeleteOlderHost target={olderTarget} />
       {actions.reporting && <ReportUserDialog userId={actions.reporting.userId} name={actions.reporting.name} onClose={actions.closeReport} />}
     </>
   );

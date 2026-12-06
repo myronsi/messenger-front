@@ -70,7 +70,7 @@ export const systemEventText =(event: SystemEventInfo, translations: Translation
       if (actorIsMe) return fill(group.ownerTransferredYou);
       return fill(targetIsMe ? group.ownerTransferredToYou : group.ownerTransferred);
     case 'chat_wallpaper_set': return fill(actorIsMe ? translations.appearance.wallpaper.systemSetYou : translations.appearance.wallpaper.systemSet);
-    case 'encryption_enabled': return translations.encryptionEnabled;
+    case 'encryption_enabled': return translations.encryptionLineAll;
     default: return '';
   }
 };
