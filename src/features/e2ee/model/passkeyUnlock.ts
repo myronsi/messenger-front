@@ -140,12 +140,11 @@ const localSecrets = async ({ runtime, api }: Pick<PasskeyDeps, 'runtime' | 'api
   ];
 };
 
-export const enrollPasskeyUnlock = async (deps: PasskeyDeps, credentialIds: string[]) => {
-  const { api, credentials = browserCredentials() } = deps;
-  const secrets = await localSecrets(deps);
-  const salt = crypto.getRandomValues(new Uint8Array(PRF_SALT_BYTES));
-  const { credentialId, output } = await assertWithPrf(credentials, credentialIds, { eval: { first: salt } });
-  if (!output) throw new PasskeyWithoutPrf();
+export const createPrfSalt = () => crypto.getRandomValues(new Uint8Array(PRF_SALT_BYTES));
+
+const storeUnlock = async (
+  api: PasskeyDeps['api'], secrets: [string, string][], credentialId: string, salt: Bytes, output: Bytes,
+) => {
   const storageKey = await storageKeyFrom(output);
   try {
     const keyId = await passkeyKeyId(credentialId);
@@ -162,6 +161,23 @@ export const enrollPasskeyUnlock = async (deps: PasskeyDeps, credentialIds: stri
     return keyId;
   } finally {
     storageKey.fill(0);
+  }
+};
+
+export const enrollPasskeyUnlock = async (deps: PasskeyDeps, credentialIds: string[]) => {
+  const { api, credentials = browserCredentials() } = deps;
+  const secrets = await localSecrets(deps);
+  const salt = createPrfSalt();
+  const { credentialId, output } = await assertWithPrf(credentials, credentialIds, { eval: { first: salt } });
+  if (!output) throw new PasskeyWithoutPrf();
+  return storeUnlock(api, secrets, credentialId, salt, output);
+};
+
+export const enrollCreatedPasskey = async (deps: PasskeyDeps, credentialId: string, salt: Bytes, output: Bytes) => {
+  try {
+    return await storeUnlock(deps.api, await localSecrets(deps), credentialId, salt, output);
+  } finally {
+    output.fill(0);
   }
 };
 

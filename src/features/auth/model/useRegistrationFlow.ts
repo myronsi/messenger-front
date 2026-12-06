@@ -1,7 +1,9 @@
 import { getApiBaseUrl } from '@/shared/api/config';
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
+import { createRecoveryKey, deriveRecoveryVerifier, formatRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
 import { getAccessToken, setAccessToken } from '@/shared/auth/session';
+import type { SignupProtection } from '@/shared/auth/signupProtection';
 import { TERMS_VERSION } from '@/shared/lib/helpSite';
 import type { components } from '@/shared/api/generated/schema';
 import {
@@ -13,9 +15,10 @@ const BASE_URL = getApiBaseUrl();
 
 interface RegistrationFlowOptions {
   onLoginSuccess: (username: string) => void;
+  protection?: SignupProtection;
 }
 
-export const useRegistrationFlow = ({ onLoginSuccess }: RegistrationFlowOptions) => {
+export const useRegistrationFlow = ({ onLoginSuccess, protection }: RegistrationFlowOptions) => {
   const [username, setUsernameValue] = useState('');
   const [displayName, setDisplayNameValue] = useState('');
   const [displayNameError, setDisplayNameError] = useState<RegisterFieldError | undefined>();
@@ -23,6 +26,7 @@ export const useRegistrationFlow = ({ onLoginSuccess }: RegistrationFlowOptions)
   const [passkeyPassword, setPasskeyPassword] = useState('');
   const [message, setMessage] = useState('');
   const [recoveryKey, setRecoveryKey] = useState('');
+  const [historyKey, setHistoryKey] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [showProfileSetup, setShowProfileSetup] = useState(false);
   const [showPasskeyOffer, setShowPasskeyOffer] = useState(false);
@@ -63,10 +67,12 @@ export const useRegistrationFlow = ({ onLoginSuccess }: RegistrationFlowOptions)
     if (Object.keys(validateRegisterValues({ username, password })).length > 0) return;
     const normalizedUsername = normalizeUsername(username);
     setIsSubmitting(true);
-    const request: components['schemas']['RegisterRequest'] = {
-      username: normalizedUsername, display_name: normalizedUsername, password, terms_version: TERMS_VERSION, age_confirmed: true,
-    };
+    const deviceKey = protection ? createRecoveryKey() : null;
     try {
+      const request: components['schemas']['RegisterRequest'] = {
+        username: normalizedUsername, display_name: normalizedUsername, password, terms_version: TERMS_VERSION, age_confirmed: true,
+        ...(deviceKey ? { recovery_verifier: await deriveRecoveryVerifier(deviceKey) } : {}),
+      };
       const response = await fetch(`${BASE_URL}/auth/register`, {
         method: 'POST',
         credentials: 'include',
@@ -83,9 +89,14 @@ export const useRegistrationFlow = ({ onLoginSuccess }: RegistrationFlowOptions)
         localStorage.removeItem('device_parts');
         setPasskeyPassword(password);
         setPasswordValue('');
-        setRecoveryKey(typeof data.recovery_key === 'string' ? data.recovery_key : '');
-        setShowQr(Boolean(data.recovery_key));
-        setShowProfileSetup(!data.recovery_key);
+        const serverKey = typeof data.recovery_key === 'string' ? data.recovery_key : '';
+        const madeHere = deviceKey && !serverKey ? deviceKey : null;
+        const shown = madeHere ? formatRecoveryKey(madeHere) : serverKey;
+        if (madeHere && protection) void protection.start(madeHere);
+        setHistoryKey(madeHere !== null);
+        setRecoveryKey(shown);
+        setShowQr(Boolean(shown));
+        setShowProfileSetup(!shown);
         return;
       }
       const errors = registerErrorsFromProblem(response.status, data);
@@ -97,9 +108,10 @@ export const useRegistrationFlow = ({ onLoginSuccess }: RegistrationFlowOptions)
       console.error('Registration error:', error);
       setMessage(translations.networkError);
     } finally {
+      deviceKey?.fill(0);
       setIsSubmitting(false);
     }
-  }, [username, password, translations]);
+  }, [username, password, translations, protection]);
 
   const handleContinue = useCallback(() => {
     setShowQr(false);
@@ -219,7 +231,8 @@ export const useRegistrationFlow = ({ onLoginSuccess }: RegistrationFlowOptions)
 
   return {
     avatarCropFile, avatarCropPreview, cancelAvatarCrop, displayName, fieldErrors,
-    finishPasskeyOffer, finishRegistration, handleContinue, handleCroppedAvatar, passkeyPassword,
+    finishPasskeyOffer, finishRegistration, handleContinue, handleCroppedAvatar, historyKey, passkeyPassword,
+    signupProtection: historyKey ? protection : undefined,
     handleProfileAvatarChange, handleRegister, handleSaveProfileSetup, handleSubmit,
     isSavingProfile, isSubmitting, markTouched, message, password, profileAvatarFile,
     profileAvatarPreview, profileBio, recoveryKey, removeProfileAvatar,

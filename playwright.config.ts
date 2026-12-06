@@ -66,6 +66,7 @@ export default defineConfig({
       VITE_API_URL: apiUrl,
       VITE_WS_URL: webSocketUrl,
       VITE_CLIENT_API_VERSION: clientApiVersion,
+      VITE_E2EE: process.env.VITE_E2EE ?? 'false',
     },
   },
 });
