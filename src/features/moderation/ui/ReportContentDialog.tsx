@@ -6,17 +6,13 @@ import { fillTemplate } from '@/shared/lib/fillTemplate';
 import { toast } from '@/shared/ui/sonner';
 import type { ContentReportRequest } from '@/entities/message';
 import { useReportGroupMutation, useReportMessageMutation, type ContentReportReason } from '../api/moderationApi';
-import { CONTENT_REPORT_REASONS, MAX_CONTENT_REPORT_NOTE } from '../model/accountStatus';
-import { refusedFranked } from '../model/frankedReport';
-import { GuidelinesHint } from './GuidelinesHint';
-import { ReasonChips } from './ReasonChips';
+import { refusedFranked, statusOf } from '../model/frankedReport';
+import { ContentReportFields } from './ContentReportFields';
 
 interface ReportContentDialogProps {
-  request: ContentReportRequest;
+  request: Exclude<ContentReportRequest, { kind: 'request' }>;
   onClose: () => void;
 }
-
-const statusOf = (error: unknown) => (typeof error === 'object' && error !== null ? (error as { status?: unknown }).status : undefined);
 
 export const ReportContentDialog = ({ request, onClose }: ReportContentDialogProps) => {
   const t = useLanguage().translations.moderation;
@@ -63,16 +59,8 @@ export const ReportContentDialog = ({ request, onClose }: ReportContentDialogPro
       onCancel={onClose}
       onConfirm={() => void submit()}
     >
-      <GuidelinesHint className="-mt-2 mb-4" />
-      <ReasonChips name="content-report-reason" legend={t.reasonLabel} reasons={CONTENT_REPORT_REASONS} labels={t.contentReasons}
-        value={reason} onChange={(key) => { setReason(key); setError(null); }} />
-      <label className="mb-1 block text-sm text-muted-foreground" htmlFor="content-report-note">{illegal ? t.illegalNoteLabel : t.noteLabel}</label>
-      <textarea id="content-report-note" value={note} maxLength={MAX_CONTENT_REPORT_NOTE} rows={illegal ? 5 : 3}
-        placeholder={illegal ? t.illegalNotePlaceholder : t.notePlaceholder} required={illegal} aria-invalid={!!error && missingNote}
-        onChange={(event) => { setNote(event.target.value.slice(0, MAX_CONTENT_REPORT_NOTE)); setError(null); }}
-        className="w-full resize-none rounded-md border border-border bg-background px-3 py-2 text-sm" />
-      <p className="mb-3 text-right text-xs text-muted-foreground">{fillTemplate(t.contentNoteCounter, { count: String(note.length) })}</p>
-      {illegal && <p className="mb-4 text-xs text-muted-foreground">{t.illegalHint}</p>}
+      <ContentReportFields reason={reason} note={note} invalidNote={!!error && missingNote}
+        onReason={(key) => { setReason(key); setError(null); }} onNote={(value) => { setNote(value); setError(null); }} />
     </ActionDialog>
   );
 };

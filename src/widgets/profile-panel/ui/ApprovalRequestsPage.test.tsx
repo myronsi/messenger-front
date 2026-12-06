@@ -5,12 +5,14 @@ import ApprovalRequestsPage from './ApprovalRequestsPage';
 
 const mocks = vi.hoisted(() => ({ peek: vi.fn(), version: { value: 0 } }));
 
-vi.mock('@/shared/lib/encryptedText', () => ({ peekEnvelope: mocks.peek, useEncryptedTextVersion: () => mocks.version.value }));
+vi.mock('@/shared/lib/encryptedText', async (original) => ({
+  ...(await original<object>()), peekEnvelope: mocks.peek, useEncryptedTextVersion: () => mocks.version.value,
+}));
 vi.mock('@/shared/contexts/LanguageContext', () => ({
   useLanguage: () => ({
     translations: {
       encryptedMessage: 'Encrypted message', encryptedUnconfirmed: "The sender can't be confirmed on this device", appShell: { messageRequests: 'Requests' },
-      reject: 'Reject', approve: 'Approve',
+      reject: 'Reject', approve: 'Approve', moderation: { report: 'Report' },
     },
   }),
 }));

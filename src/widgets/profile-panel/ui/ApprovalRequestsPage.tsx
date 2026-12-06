@@ -3,8 +3,11 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage } from '@/sh
 import { useSettingsLayout } from '../model/settingsLayout';
 import { PageBackHeader } from '@/shared/ui/PageBackHeader';
 import type { EntityId } from '@/shared/api/entityId';
+import { isGoApi } from '@/shared/api/goSocket';
+import { requestContentReport } from '@/entities/message';
+import { requestReportOf } from '../model/requestReport';
 import React from 'react';
-import { Check, Inbox, MessageSquare, X } from 'lucide-react';
+import { Check, Flag, Inbox, MessageSquare, X } from 'lucide-react';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import type { ApprovalRequestInboxResponse, ApprovalRequest } from '@/entities/chat';
 import { DEFAULT_GROUP_AVATAR } from '@/shared/base/ui';
@@ -89,6 +92,12 @@ const ApprovalRequestsPage: React.FC<ApprovalRequestsPageProps> = ({
                     </div>
                   </div>
                   <div className="mt-3 flex justify-end gap-2">
+                    {isDm && requester && isGoApi() && (
+                      <button type="button" data-testid="report-request" onClick={() => requestContentReport(requestReportOf(request, plainEmoji(subject)))}
+                        className="mr-auto inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm text-destructive hover:bg-destructive/10">
+                        <Flag className="h-4 w-4" />{translations.moderation.report}
+                      </button>
+                    )}
                     <button type="button" disabled={isApproving || isRejecting} onClick={() => onReject(request.id)} className="inline-flex items-center gap-1.5 rounded-md border border-input px-3 py-1.5 text-sm hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50">
                       <X className="h-4 w-4" />{translations.reject || 'Reject'}
                     </button>

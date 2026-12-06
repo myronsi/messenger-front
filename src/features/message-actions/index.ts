@@ -6,6 +6,7 @@ export { messageMenuPlacement } from './model/menuAnchor';
 export { default as SelectionBar } from './ui/SelectionBar';
 export { MessageDeleteHost } from './ui/MessageDeleteHost';
 export { MediaForwardHost } from './ui/MediaForwardHost';
+export { setForwardMediaUpload } from './model/appForwardDeps';
 export { useMessageSelection } from './model/useMessageSelection';
 export { useReplyAction } from './model/useReplyAction';
 export { ReactionPicker } from './ui/ReactionPicker';

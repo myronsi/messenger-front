@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { refusedFranked } from './frankedReport';
+import { frankedRequestOf, refusedFranked } from './frankedReport';
 
 const problem = (status: number, field: string) => ({ status, data: { code: 'validation_failed', errors: [{ field, message: 'does not check out' }] } });
 
@@ -14,5 +14,19 @@ describe('refusedFranked', () => {
     expect(refusedFranked(problem(400, 'franked'))).toBe(false);
     expect(refusedFranked({ status: 'FETCH_ERROR', error: 'Unable to reach the server.' })).toBe(false);
     expect(refusedFranked(null)).toBe(false);
+  });
+});
+
+const KEY = 'A'.repeat(43);
+
+describe('frankedRequestOf', () => {
+  it('sends the decrypted text with the franking key from inside the ciphertext', () => {
+    expect(frankedRequestOf({ kind: 'text', text: 'buy coins', confirmed: false, frankingKey: KEY, frankingCommitment: 'c' })).toEqual({ text: 'buy coins', franking_key: KEY });
+  });
+
+  it('gives nothing when the text cannot be checked', () => {
+    expect(frankedRequestOf({ kind: 'text', text: 'buy coins', confirmed: true })).toBeNull();
+    expect(frankedRequestOf({ kind: 'text', text: 'photo', confirmed: true, frankingKey: KEY, content: { msgtype: 'm.image' } })).toBeNull();
+    for (const kind of ['waiting', 'failed', 'unverified', 'unavailable', 'reading'] as const) expect(frankedRequestOf({ kind })).toBeNull();
   });
 });
