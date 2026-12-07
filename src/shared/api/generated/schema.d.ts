@@ -4232,6 +4232,13 @@ export interface paths {
          *     so packs cannot be found by guessing IDs). To preview the pack of a sticker someone sent, open
          *     `Sticker.pack_slug` with `GET /stickers/links/{slug}` instead. `is_installed` tells whether it is in the
          *     user's panel. A hidden pack is found only by its owner.
+         *
+         *     With `slug`, any signed-in user gets a user pack whose `slug` matches, also a deleted one (its owner
+         *     deleted it or the account): that is how the app shows a sticker from an encrypted chat, whose pack id and
+         *     slug are only inside the envelope. It does not count as opening the link: the pack cannot be added or
+         *     sent from that way. A wrong `slug` answers `404`, like an unknown pack. Built-in packs need no `slug`.
+         *     A pack hidden after reports stays `404` for everyone but its owner; the app then shows the sticker's
+         *     emoji from the envelope.
          */
         get: operations["getStickerPack"];
         put?: never;
@@ -7721,6 +7728,12 @@ export interface components {
             is_mine: boolean;
             /** @description Hidden after reports; only the owner sees such a pack, and nobody can send from it. */
             is_hidden: boolean;
+            /**
+             * @description The owner deleted the pack or the account. Only `GET /stickers/packs/{pack_id}` with `slug` returns such
+             *     a pack, so encrypted chats keep showing its stickers; it cannot be added or sent from. Missing means
+             *     false.
+             */
+            is_deleted?: boolean;
             owner_id?: components["schemas"]["Id"];
             /** @description The share link of a pack a user made; missing for built-in packs. */
             slug?: components["schemas"]["StickerPackSlug"];
@@ -7992,7 +8005,8 @@ export interface components {
             forwarded_from: components["schemas"]["ForwardedFrom"] | null;
             /**
              * @description The sticker of a `sticker` message; absent for other types and when deleted. `attachment` carries the
-             *     same image, so older clients show a sticker as a picture.
+             *     same image, so older clients show a sticker as a picture. Never set on an encrypted message (`encrypted`):
+             *     there the sticker is only inside the envelope, and the message has no `attachment` either.
              */
             sticker?: components["schemas"]["Sticker"];
             /**
@@ -8281,8 +8295,9 @@ export interface components {
             /**
              * @description The only way to send to an encrypted chat, and refused (`409 chat_not_encrypted`) in other chats. With
              *     `type: text`, or with `type: file` or `voice` and the message's encrypted uploads (`attachment_id` or
-             *     `attachment_ids`, plus `attachment_parts`), or with `type: sticker` and the cleartext `sticker_id` (the
-             *     pack checks apply; `content` stays empty); never with `content`, drawings, poll, contact or location.
+             *     `attachment_ids`, plus `attachment_parts`), or with `type: sticker` and nothing else (the sticker is only
+             *     inside the envelope; a cleartext `sticker_id` answers `422`); never with `content`, drawings, poll,
+             *     contact or location.
              *     `reply_to` works as usual, and `forwarded_from` marks an app forward. In an encrypted chat a request without it answers
              *     `409 chat_encrypted`, and so does an envelope with a plain upload; an encrypted upload in another chat
              *     answers `409 chat_not_encrypted`. An album holds only declared `image` and `video` files, a voice
@@ -8333,7 +8348,8 @@ export interface components {
             /**
              * @description The sticker of a `sticker` message, from any pack that is not deleted. Sticker messages have no content,
              *     attachment or drawings; the server sets `content` to the sticker's emoji. Send stickers with this
-             *     operation; the WebSocket `message` event does not take them.
+             *     operation; the WebSocket `message` event does not take them. Never with `encrypted` (`422`): an
+             *     encrypted sticker carries its pack id, pack slug, sticker id and emoji inside the envelope only.
              */
             sticker_id?: components["schemas"]["Id"];
             /** @description Single upload ID for a file or voice message. Omit for albums. */
@@ -8594,7 +8610,8 @@ export interface components {
         /**
          * @description `note`: a line of the export that is not a message (for example that someone joined), shown as a system message.
          *     `sticker`: a sticker the importer may send (usually from a pack the importer made from the export's stickers),
-         *     with `sticker_id` and no `content` or `attachment_ids`.
+         *     with `sticker_id` and no `content` or `attachment_ids`. In an encrypted import only the envelope, as for an
+         *     encrypted send: `sticker_id` answers `422`.
          * @enum {string}
          */
         ImportedMessageType: "text" | "file" | "voice" | "note" | "sticker";
@@ -8609,13 +8626,17 @@ export interface components {
             content?: string | null;
             /** @description The importer's uploads; two to ten images or videos make an album. */
             attachment_ids?: components["schemas"]["AttachmentRef"][];
-            /** @description The sticker of a `sticker` message; the server sets `content` to the sticker's emoji. */
+            /**
+             * @description The sticker of a `sticker` message; the server sets `content` to the sticker's emoji. Never in an
+             *     encrypted import (`422`).
+             */
             sticker_id?: components["schemas"]["Id"];
             /** @description `index` of an earlier message of the import that this one answers. */
             reply_to_index?: number;
             /**
              * @description Encrypted imports only, and there on every message: the envelope instead of `content` (`type` `text`,
-             *     `file` or `voice`; no `note` or `sticker`). `device_id` is the importing session.
+             *     `file`, `voice` or `sticker`; no `note`). A `sticker` has nothing but the envelope. `device_id` is the
+             *     importing session.
              */
             encrypted?: components["schemas"]["E2EEEnvelope"];
             /** @description Required with `encrypted`; stamped like a sent message. */
@@ -15828,7 +15849,9 @@ export interface operations {
     };
     getStickerPack: {
         parameters: {
-            query?: never;
+            query?: {
+                slug?: components["schemas"]["StickerPackSlug"];
+            };
             header?: {
                 /** @description Version of the client app, for logs and the per-client metric. */
                 "X-Client-Version"?: components["parameters"]["ClientVersion"];
