@@ -83,7 +83,7 @@ export const createHistorySharing = ({ runtime, send, api, marks, ownId, now, on
 
   const shareForJoin = async (line: JoinLine, me: string) => {
     const key = `share:${line.chatId}:${line.memberId}:${line.messageId}`;
-    if (line.invitedBy !== me || line.memberId === me || marks.has(key)) return;
+    if (line.invitedBy !== me || line.memberId === me || marks.has(key) || now() - line.at > PENDING_MS) return;
     const group = await api.group(line.chatId);
     const allowed = !!group?.encrypted && (!line.byLink || group.historyForLinkJoins)
       && group.memberIds.includes(me) && group.memberIds.includes(line.memberId);
