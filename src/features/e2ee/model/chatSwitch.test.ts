@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isE2eeOnboardingStopped, setE2eeOnboarding } from '@/shared/lib/e2eeOnboarding';
 import { problem } from '../test/fakeKeyServer';
-import { resetSwitchBackoff, switchDirectChat, SwitchRateLimited, type SwitchDeps } from './chatSwitch';
+import { NOT_READY_RETRY_MS, resetSwitchBackoff, switchDirectChat, SwitchRateLimited, type SwitchDeps } from './chatSwitch';
 
 const deps = (status: string, protection: { crossSigning: boolean; backup: boolean }, encryptChat: SwitchDeps['encryptChat']): SwitchDeps => ({
   runtime: {
@@ -61,6 +61,23 @@ describe('switching a direct chat', () => {
     clock += 1;
     const switched = vi.fn(async () => '2026-12-06T10:00:00Z');
     await expect(switchDirectChat({ ...deps('ready', ready, switched), now }, 'chat-2')).resolves.toMatchObject({ kind: 'switched' });
+  });
+
+  it('asks again some minutes after a 409, so a chat switches once the other member finished setup without a reload (L99)', async () => {
+    const ready = { crossSigning: true, backup: true };
+    let clock = 1_000;
+    const now = () => clock;
+    const encryptChat = vi.fn()
+      .mockRejectedValueOnce(problem(409, 'e2ee_not_ready'))
+      .mockResolvedValueOnce('2026-12-08T09:00:00Z');
+
+    await switchDirectChat({ ...deps('ready', ready, encryptChat), now }, 'chat-1');
+    clock += NOT_READY_RETRY_MS - 1;
+    await expect(switchDirectChat({ ...deps('ready', ready, encryptChat), now }, 'chat-1')).resolves.toEqual({ kind: 'not-ready' });
+    expect(encryptChat).toHaveBeenCalledOnce();
+    clock += 1;
+
+    await expect(switchDirectChat({ ...deps('ready', ready, encryptChat), now }, 'chat-1')).resolves.toMatchObject({ kind: 'switched' });
   });
 
   it('switches Saved Messages on an open after the next start when the first one met e2ee_not_ready, without an error in between', async () => {
