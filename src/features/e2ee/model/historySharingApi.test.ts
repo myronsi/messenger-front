@@ -64,13 +64,38 @@ describe('history sharing server calls', () => {
       { id: '5', chat_id: '77', created_at: '2026-12-06T10:00:00Z', system_event: null },
     ], next_cursor: null }));
 
-    const lines = await historySharingApi.joinLines('77');
+    const lines = await historySharingApi.joinLines('77', 0);
 
     expect(lines.map(({ messageId, kind, byLink, memberId, invitedBy }) => ({ messageId, kind, byLink, memberId, invitedBy }))).toEqual([
       { messageId: '1', kind: 'member_added', byLink: false, memberId: '5', invitedBy: '1' },
       { messageId: '2', kind: 'member_joined', byLink: false, memberId: '6', invitedBy: '2' },
       { messageId: '6', kind: 'member_joined', byLink: true, memberId: '8', invitedBy: '2' },
     ]);
+  });
+
+  it('reads back page by page through the last week, so a join behind 100 newer messages still gets its bundle (L130)', async () => {
+    const { historySharingApi } = await load();
+    const text = (id: string, at: string) => ({ id, chat_id: '77', created_at: at, system_event: null });
+    const join = (id: string, at: string) => ({ ...text(id, at), system_event: { kind: 'member_added', actor_id: '1', target_id: id, invited_by: '1' } });
+    h.get
+      .mockResolvedValueOnce(reply(200, { items: [text('300', '2026-12-06T10:00:00Z'), join('301', '2026-12-06T11:00:00Z')], next_cursor: '300' }))
+      .mockResolvedValueOnce(reply(200, { items: [join('200', '2026-12-03T10:00:00Z'), text('201', '2026-12-04T10:00:00Z')], next_cursor: '200' }))
+      .mockResolvedValueOnce(reply(200, { items: [join('100', '2026-11-20T10:00:00Z'), text('101', '2026-11-29T10:00:00Z')], next_cursor: '100' }));
+
+    const lines = await historySharingApi.joinLines('77', Date.parse('2026-11-30T00:00:00Z'));
+
+    expect(lines.map((line) => line.messageId)).toEqual(['100', '200', '301']);
+    expect(h.get).toHaveBeenCalledTimes(3);
+    expect(h.get.mock.calls.map(([, options]) => options.params.query.before)).toEqual([undefined, '300', '200']);
+  });
+
+  it('stops reading back after twenty pages', async () => {
+    const { historySharingApi } = await load();
+    h.get.mockImplementation(async () => reply(200, { items: [{ id: '1', chat_id: '77', created_at: '2026-12-06T10:00:00Z', system_event: null }], next_cursor: '1' }));
+
+    await historySharingApi.joinLines('77', 0);
+
+    expect(h.get).toHaveBeenCalledTimes(20);
   });
 
   it('treats 409 on a finished history request as someone else being faster, and other failures as errors', async () => {
