@@ -11,9 +11,10 @@ import { chatApi, useCreateChatMutation } from '@/entities/chat';
 import { uploadWithProgress } from '@/shared/api/uploadWithProgress';
 import type { Drawing } from '@/shared/ui/drawing';
 import { appendMessageFiles, createLocalFileContent, createPayloadEncryption } from '@/features/chat-core';
-import { EncryptionUnavailable } from '@/shared/lib/encryptedText';
 import { createPreviewSendQueue } from './previewSendQueue';
 import { membersOf, sendFirstMessage } from './firstMessage';
+import { deliveryBlockedText, previewFailureText, type DirectDraftReason } from './previewFailure';
+import { notePlainFallback } from './plainFallback';
 
 const BASE_URL = getApiBaseUrl();
 
@@ -25,7 +26,7 @@ interface PreviewChatOptions {
   username: string;
   userId: EntityId | null;
   directDraftDisabled: boolean;
-  directDraftReason: 'self' | 'blocked' | 'privacy' | null;
+  directDraftReason: DirectDraftReason;
   translations: Translations;
   initialPendingApprovalRequest: boolean;
   initialPendingApprovalMessage: string;
@@ -71,13 +72,7 @@ export const usePreviewChat = ({
     return queueRef.current;
   };
 
-  const getDeliveryBlockedMessage = () => (
-    directDraftReason === 'blocked'
-      ? translations.messageNotDeliveredBlocked || "This message could not be delivered due to the recipient's privacy settings."
-      : directDraftReason === 'self'
-        ? translations.messageNotDeliveredSelf || 'This message cannot be sent to yourself.'
-        : translations.messageNotDeliveredPrivacy || 'This message cannot be received due to the user privacy settings.'
-  );
+  const getDeliveryBlockedMessage = () => deliveryBlockedText(directDraftReason, translations);
 
   const addFailedPreviewMessage = (content: string) => {
     setPreviewFailedMessages((current) => [...current, {
@@ -221,6 +216,7 @@ export const usePreviewChat = ({
       try {
         const outcome = await sendFirstMessage(created, first, { content, clientTempId: String(sending.client_temp_id) }, {
           ownId: latest.current.userId == null ? null : String(latest.current.userId), createWith,
+          onPlainFallback: () => notePlainFallback(latest.current.username, latest.current.chatName),
         });
         if (outcome === 'sent') return;
         listEntry.undo();
@@ -239,8 +235,7 @@ export const usePreviewChat = ({
       } catch (error) {
         console.error('Failed to create chat/send message:', error);
         listEntry.undo();
-        const notEncrypted = error instanceof EncryptionUnavailable;
-        replacePreviewMessage(sending.id, { ...sending, delivery_error: notEncrypted ? translations.messageNotEncrypted : getDeliveryBlockedMessage() });
+        replacePreviewMessage(sending.id, { ...sending, delivery_error: previewFailureText(error, directDraftReason, translations) });
       }
     });
   };
