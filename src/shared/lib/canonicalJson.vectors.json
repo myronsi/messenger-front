@@ -1,0 +1,45 @@
+{
+  "about": "Canonical JSON for franking commitments. Each input is JSON text: parse it, canonicalize it and compare the UTF-8 bytes with canonical. The front end (src/shared/lib/canonicalJson.ts) and the back end (internal/e2ee/canonical.go) must both pass every vector.",
+  "vectors": [
+    {
+      "name": "keys sorted at every level, no spaces",
+      "input": "{\"b\":1,\"a\":{\"d\":[3,{\"z\":true,\"y\":null}],\"c\":\"x\"}}",
+      "canonical": "{\"a\":{\"c\":\"x\",\"d\":[3,{\"y\":null,\"z\":true}]},\"b\":1}"
+    },
+    {
+      "name": "keys sorted as text, digits included",
+      "input": "{\"9\":\"b\",\"10\":\"a\",\"a\":2,\"B\":1}",
+      "canonical": "{\"10\":\"a\",\"9\":\"b\",\"B\":1,\"a\":2}"
+    },
+    {
+      "name": "keys sorted by code point, not by UTF-16 unit",
+      "input": "{\"\\ud83d\\ude00\":2,\"\\uff61\":1}",
+      "canonical": "{\"｡\":1,\"😀\":2}"
+    },
+    {
+      "name": "escapes and raw non-ASCII",
+      "input": "{\"t\":\"Привет \\\"x\\\" \\\\ <b>&\\n\\t\\u0001 \\ud83d\\ude00\"}",
+      "canonical": "{\"t\":\"Привет \\\"x\\\" \\\\ <b>&\\n\\t\\u0001 😀\"}"
+    },
+    {
+      "name": "line and paragraph separators stay raw",
+      "input": "{\"t\":\"a\\u2028b\\u2029c\"}",
+      "canonical": "{\"t\":\"a b c\"}"
+    },
+    {
+      "name": "lone high surrogate becomes U+FFFD",
+      "input": "{\"t\":\"a\\ud800b\"}",
+      "canonical": "{\"t\":\"a�b\"}"
+    },
+    {
+      "name": "lone low surrogate in a key becomes U+FFFD",
+      "input": "{\"\\udc00k\":1}",
+      "canonical": "{\"�k\":1}"
+    },
+    {
+      "name": "numbers keep their shortest form",
+      "input": "{\"k\":10,\"n\":1.5,\"z\":1e+21}",
+      "canonical": "{\"k\":10,\"n\":1.5,\"z\":1e+21}"
+    }
+  ]
+}

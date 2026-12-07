@@ -82,6 +82,7 @@ const followHistory = () => {
 let knownSession = getTokenSession(getAccessToken());
 let wanted = 0;
 let switching = Promise.resolve();
+let switches = 0;
 
 const follow = () => {
   if (wanted > 0 && knownSession) runtime.start(knownSession);
@@ -92,15 +93,18 @@ subscribeToAccessToken((token) => {
   const previous = knownSession;
   if (previous === next) return;
   knownSession = next;
-  if (!previous) {
+  if (!previous && switches === 0) {
     follow();
     return;
   }
+  switches += 1;
   switching = switching
-    .then(() => runtime.stop())
-    .then(() => storeKeys.forget(previous))
+    .then(() => (previous ? runtime.stop().then(() => storeKeys.forget(previous)) : undefined))
     .catch(() => undefined)
-    .then(() => { if (knownSession === next) follow(); });
+    .then(() => {
+      switches -= 1;
+      if (knownSession === next) follow();
+    });
 });
 
 export const startE2eeSession = () => {

@@ -112,6 +112,11 @@ const newBackup = async ({ runtime, api }: SetupDeps, granted: Granted) => {
   return backup.privateKey;
 };
 
+const encryptedMap = (content: E2eeObject | null) => {
+  const encrypted = content?.encrypted;
+  return encrypted && typeof encrypted === 'object' ? { ...encrypted as Record<string, unknown> } : {};
+};
+
 const runSetup = async (deps: SetupDeps, recoveryKey: Uint8Array<ArrayBuffer>, onStep: (step: SetupStep) => void, pendingKeyId: string) => {
   const storageKey = await deriveSecretStorageKey(recoveryKey);
   const granted = withGrant(deps.reauth);
@@ -119,7 +124,8 @@ const runSetup = async (deps: SetupDeps, recoveryKey: Uint8Array<ArrayBuffer>, o
   try {
     onStep('cross-signing');
     await refreshOwnIdentity(deps);
-    const seeds = await runtime.use((engine, userId) => engine.keptCrossSigning(userId)) ?? await newCrossSigning(deps, granted);
+    const keptSeeds = await runtime.use((engine, userId) => engine.keptCrossSigning(userId));
+    const seeds = keptSeeds ?? await newCrossSigning(deps, granted);
 
     onStep('backup');
     const current = await readServerBackup(api);
@@ -128,6 +134,8 @@ const runSetup = async (deps: SetupDeps, recoveryKey: Uint8Array<ArrayBuffer>, o
 
     onStep('secret-storage');
     const keyId = await storageKeyId(api, pendingKeyId);
+    const sameSecrets = !!keptSeeds && !!kept;
+    const otherKeys = Object.keys(encryptedMap(await api.getAccountData(SECRET_NAMES.master))).filter((id) => id !== keyId);
     const secrets: [string, string][] = [
       [SECRET_NAMES.master, seeds.master],
       [SECRET_NAMES.selfSigning, seeds.selfSigning],
@@ -135,9 +143,11 @@ const runSetup = async (deps: SetupDeps, recoveryKey: Uint8Array<ArrayBuffer>, o
       [SECRET_NAMES.backup, backupKey],
     ];
     for (const [name, secret] of secrets) {
-      const content: E2eeObject = { encrypted: { [keyId]: await encryptSecret(secret, storageKey, name) } };
+      const others = sameSecrets ? encryptedMap(await api.getAccountData(name)) : {};
+      const content: E2eeObject = { encrypted: { ...others, [keyId]: await encryptSecret(secret, storageKey, name) } };
       await granted(() => api.putAccountData(name, content));
     }
+    if (!sameSecrets) for (const id of otherKeys) await granted(() => api.putAccountData(`m.secret_storage.key.${id}`, {}));
     const description = await createKeyDescription(storageKey);
     await granted(() => api.putAccountData(`m.secret_storage.key.${keyId}`, { ...description }));
     await granted(() => api.putAccountData(DEFAULT_KEY_TYPE, { key: keyId }));

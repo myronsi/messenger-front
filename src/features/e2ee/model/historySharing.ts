@@ -1,4 +1,5 @@
 import type { CryptoRuntime } from './cryptoRuntime';
+import { trackGroupMembers } from './groupKeys';
 import {
   awaitHistory, PENDING_MS, pendingHistory, receiveHistory, shareHistory, type DownloadBundle, type UploadBundle,
 } from './historyBundles';
@@ -83,7 +84,7 @@ export const createHistorySharing = ({ runtime, send, api, marks, ownId, now, on
 
   const shareForJoin = async (line: JoinLine, me: string) => {
     const key = `share:${line.chatId}:${line.memberId}:${line.messageId}`;
-    if (line.invitedBy !== me || line.memberId === me || marks.has(key)) return;
+    if (line.invitedBy !== me || line.memberId === me || marks.has(key) || now() - line.at > PENDING_MS) return;
     const group = await api.group(line.chatId);
     const allowed = !!group?.encrypted && (!line.byLink || group.historyForLinkJoins)
       && group.memberIds.includes(me) && group.memberIds.includes(line.memberId);
@@ -160,9 +161,14 @@ export const createHistorySharing = ({ runtime, send, api, marks, ownId, now, on
   const catchUp = () => serial(async () => {
     const me = ownId();
     if (!me) return;
+    const groups: [string, GroupFacts][] = [];
     for (const chatId of await api.encryptedGroups()) {
       const group = await api.group(chatId);
-      if (!group?.encrypted) continue;
+      if (group?.encrypted) groups.push([chatId, group]);
+    }
+    const members = [...new Set(groups.flatMap(([, group]) => group.memberIds))];
+    if (members.length) await trackGroupMembers(runtime, send, members).catch(() => undefined);
+    for (const [chatId, group] of groups) {
       if (group.myHistoryPending) noteHistoryPending(chatId, true);
       for (const line of await api.joinLines(chatId)) {
         await shareForJoin(line, me);

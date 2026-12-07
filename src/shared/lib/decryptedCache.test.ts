@@ -157,6 +157,23 @@ describe('decrypted text cache', () => {
     expect(envelopeText(readOf('1'))).toEqual({ kind: 'unavailable' });
   });
 
+  it('creates the key under a lock shared by all tabs, so two first opens agree on one key', async () => {
+    const held: string[] = [];
+    const request = vi.fn(async (name: string, task: () => Promise<unknown>) => {
+      held.push(name);
+      return task();
+    });
+    Object.defineProperty(navigator, 'locks', { value: { request }, configurable: true });
+    try {
+      state.scope = 'scope-c';
+      await reload(memory);
+      expect(held).toEqual(['messenger-decrypted-texts-owner']);
+      expect(memory.owner()).toMatchObject({ scope: 'scope-c' });
+    } finally {
+      Reflect.deleteProperty(navigator, 'locks');
+    }
+  });
+
   it('starts over with a new key for another session', async () => {
     await decryptAndKeep([readOf('1')]);
     const key = memory.owner()?.key;

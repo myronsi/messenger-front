@@ -73,7 +73,7 @@ const onlyMismatch = (error: unknown) => {
 
 export const createCryptoEngine = (machine: OlmMachine): CryptoEngine => {
   let pendingBackup: BackupDecryptionKey | null = null;
-  const { noteToDevice, screenToDevice, ...verifications } = createVerifications(machine);
+  const { noteToDevice, noteKeyCounts, screenToDevice, ...verifications } = createVerifications(machine);
   const exportCrossSigning = async (): Promise<CrossSigningSeeds | null> => {
     const keys = await machine.exportCrossSigningKeys();
     if (!keys?.masterKey || !keys.self_signing_key || !keys.userSigningKey) return null;
@@ -100,14 +100,17 @@ export const createCryptoEngine = (machine: OlmMachine): CryptoEngine => {
       await machine.markRequestAsSent(id, type, response);
     },
     async receiveSync(sync) {
+      const counts = new Map(Object.entries(sync.device_one_time_keys_count));
+      const fallback = new Set(sync.device_unused_fallback_key_types);
+      noteKeyCounts(counts, fallback);
       const processed = await machine.receiveSyncChanges(
         JSON.stringify(await screenToDevice(sync.to_device.events)),
         new DeviceLists(
           sync.device_lists.changed.map((id) => new UserId(id)),
           sync.device_lists.left.map((id) => new UserId(id)),
         ),
-        new Map(Object.entries(sync.device_one_time_keys_count)),
-        new Set(sync.device_unused_fallback_key_types),
+        counts,
+        fallback,
       );
       noteToDevice(processed.map((event) => event.rawEvent));
       return processed.length;

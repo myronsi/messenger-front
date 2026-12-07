@@ -38,6 +38,7 @@ export const group = {
   readBy: "Read by",
   noReadsYet: "No reads yet",
   notReadYet: "Not read yet",
+  formerMember: "Former member",
   everyoneRead: "Everyone has read this message",
   reactions: "Reactions",
   changeAvatar: "Change avatar",
