@@ -27,10 +27,22 @@ const boundTo = (scope: string, place: string) => encoder.encode(`${scope}\n${pl
 let backend: DecryptedBackend | null = typeof indexedDB === 'undefined' ? null : idbDecryptedBackend();
 let opened: Opened | null = null;
 let kept = new Map<string, Kept>();
+let keptBy = new Map<string, string>();
 let queue: Promise<unknown> = Promise.resolve();
 let writeTimer: ReturnType<typeof setTimeout> | undefined;
 const writes = new Map<string, Kept>();
 const listeners = new Set<() => void>();
+
+const dropKept = (place: string) => {
+  const item = kept.get(place);
+  if (item && keptBy.get(item.envelopeKey) === place) keptBy.delete(item.envelopeKey);
+  kept.delete(place);
+};
+
+const clearKept = () => {
+  kept = new Map();
+  keptBy = new Map();
+};
 
 const serial = <T>(task: () => Promise<T>) => {
   const run = queue.then(task, task);
@@ -83,6 +95,7 @@ const restore = async (store: DecryptedBackend, current: Opened) => {
     else dropped.push(record.place);
   });
   for (const [place, item] of restored) if (!kept.has(place)) kept.set(place, item);
+  for (const [place, item] of restored) if (kept.get(place) === item) keptBy.set(item.envelopeKey, place);
   if (dropped.length) await store.delete(dropped);
   listeners.forEach((listener) => listener());
 };
@@ -105,7 +118,7 @@ export const followDecryptedScope = () => {
   const scope = enabled ? sessionScope() : null;
   if (opened && opened.scope === scope) return;
   opened = null;
-  kept = new Map();
+  clearKept();
   writes.clear();
   if (backend && scope) openFor(backend, scope);
 };
@@ -129,6 +142,8 @@ export const keptText = (place: string, envelopeKey: string): CachedText | undef
   return hit?.envelopeKey === envelopeKey ? hit.entry : undefined;
 };
 
+export const keptPlaceOf = (envelopeKey: string) => keptBy.get(envelopeKey);
+
 export const forgetStaleText = (place: string | null, envelopeKey: string) => {
   const hit = place === null ? undefined : kept.get(place);
   if (place !== null && hit && hit.envelopeKey !== envelopeKey) forgetPlaces([place]);
@@ -138,7 +153,10 @@ export const forgetStaleText = (place: string | null, envelopeKey: string) => {
 export const keepText = (place: string, envelopeKey: string, entry: CachedText) => {
   if (!opened) return;
   const item = { envelopeKey, entry };
+  const before = kept.get(place);
+  if (before && keptBy.get(before.envelopeKey) === place) keptBy.delete(before.envelopeKey);
   kept.set(place, item);
+  if (!keptBy.has(envelopeKey)) keptBy.set(envelopeKey, place);
   writes.set(place, item);
   writeTimer ??= setTimeout(flushWrites, WRITE_DELAY_MS);
 };
@@ -146,7 +164,7 @@ export const keepText = (place: string, envelopeKey: string, entry: CachedText) 
 export function forgetPlaces(places: string[]) {
   if (!places.length) return;
   places.forEach((place) => {
-    kept.delete(place);
+    dropKept(place);
     writes.delete(place);
   });
   const store = backend;
@@ -166,7 +184,7 @@ const upTo = (beforeId: string) => (place: string) => {
 export const forgetChatPlaces = (chatId: string, beforeId?: string) => {
   const matches = beforeId === undefined ? () => true : upTo(beforeId);
   const inChat = (place: string) => place.startsWith(`${chatId}|`) && matches(place);
-  for (const place of [...kept.keys()]) if (inChat(place)) kept.delete(place);
+  for (const place of [...kept.keys()]) if (inChat(place)) dropKept(place);
   for (const place of [...writes.keys()]) if (inChat(place)) writes.delete(place);
   const store = backend;
   if (store && opened) quietly(async () => {
@@ -179,7 +197,7 @@ const chatOf = (place: string) => place.slice(0, place.indexOf('|'));
 
 export const forgetChatsExcept = (live: Set<string>) => {
   const gone = (place: string) => !live.has(chatOf(place));
-  for (const place of [...kept.keys()]) if (gone(place)) kept.delete(place);
+  for (const place of [...kept.keys()]) if (gone(place)) dropKept(place);
   for (const place of [...writes.keys()]) if (gone(place)) writes.delete(place);
   const store = backend;
   if (store && opened) quietly(async () => {
@@ -192,7 +210,7 @@ export const wipeDecryptedCache = () => {
   clearTimeout(writeTimer);
   writeTimer = undefined;
   opened = null;
-  kept = new Map();
+  clearKept();
   writes.clear();
   const store = backend;
   const done = store ? serial(() => store.destroy()).catch(() => undefined) : Promise.resolve();
@@ -222,7 +240,7 @@ export const setDecryptedBackend = (next: DecryptedBackend | null) => {
   writeTimer = undefined;
   backend = next;
   opened = null;
-  kept = new Map();
+  clearKept();
   writes.clear();
   queue = Promise.resolve();
   followDecryptedScope();
