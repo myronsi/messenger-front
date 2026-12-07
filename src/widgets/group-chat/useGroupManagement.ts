@@ -158,7 +158,7 @@ export const useGroupManagement = ({
               headers: { Authorization: `Bearer ${token}` },
             });
             if (!response.ok) throw new Error(await response.text());
-            applyGroupDetails(await response.json());
+            await refreshGroupDetails();
           } catch (error) {
             console.error('Error removing participant:', error);
             setModal({ type: 'error', message: translations.errorUpdatingGroup || 'Failed to update group' });
