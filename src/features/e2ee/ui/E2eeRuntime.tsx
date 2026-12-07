@@ -9,9 +9,11 @@ import { toast } from '@/shared/ui/sonner';
 import { loadE2eeSession } from '../model/runtimeLoader';
 import { createTextProvider } from '../model/textProvider';
 import { useAskOwnDevices } from '../model/useAskOwnDevices';
+import { useSetupPromptSync } from '../model/useSetupPromptSync';
 import { useSetupStateSync } from '../model/useSetupStateSync';
 import { useSignInUnlock } from '../model/useSignInUnlock';
 import { answerPushDecryption } from '../push/answerPushes';
+import { ProtectMessagesDialog } from './ProtectMessagesDialog';
 import { SetupToJoinDialog } from './SetupToJoinDialog';
 import { VerificationDialog } from './VerificationDialog';
 
@@ -36,6 +38,7 @@ const E2eeRuntime = () => {
   useSetupStateSync((chatId) => showSetupNeeded(chatId, texts.current));
   useSignInUnlock(() => toast.success(texts.current.unlocked));
   useAskOwnDevices(useOpenEncryptionSetup());
+  useSetupPromptSync();
 
   useEffect(() => {
     if (!isE2eeEnabled()) return undefined;
@@ -73,7 +76,7 @@ const E2eeRuntime = () => {
       stop?.();
     };
   }, []);
-  return isE2eeEnabled() ? <><VerificationDialog /><SetupToJoinDialog /></> : null;
+  return isE2eeEnabled() ? <><VerificationDialog /><SetupToJoinDialog /><ProtectMessagesDialog /></> : null;
 };
 
 export default E2eeRuntime;

@@ -291,6 +291,13 @@ export interface paths {
          * Create or regenerate a recovery key after password and second-factor confirmation
          * @description Success also opens the calling session's E2EE re-auth grant for 300 seconds, exactly like `POST /e2ee/reauth`,
          *     so a setup flow can write protected `e2ee` keys next without sending the same two-factor code again.
+         *
+         *     `password` may be left out while the session holds the grant that a completed sign-in opened (registration,
+         *     password, two-factor or passkey sign-in, or the session-limit step for one of those; never a QR sign-in, and
+         *     none during the 24 hours after an account recovery). A grant from `POST /e2ee/reauth` or from an earlier key
+         *     change does not count, and the key change ends the sign-in grant, so it skips the password once. `code` is
+         *     still required while two-factor is on. Without such a grant a missing password answers `403
+         *     invalid_credentials` as before.
          */
         post: operations["replaceRecoveryKey"];
         delete?: never;
@@ -4225,6 +4232,13 @@ export interface paths {
          *     so packs cannot be found by guessing IDs). To preview the pack of a sticker someone sent, open
          *     `Sticker.pack_slug` with `GET /stickers/links/{slug}` instead. `is_installed` tells whether it is in the
          *     user's panel. A hidden pack is found only by its owner.
+         *
+         *     With `slug`, any signed-in user gets a user pack whose `slug` matches, also a deleted one (its owner
+         *     deleted it or the account): that is how the app shows a sticker from an encrypted chat, whose pack id and
+         *     slug are only inside the envelope. It does not count as opening the link: the pack cannot be added or
+         *     sent from that way. A wrong `slug` answers `404`, like an unknown pack. Built-in packs need no `slug`.
+         *     A pack hidden after reports stays `404` for everyone but its owner; the app then shows the sticker's
+         *     emoji from the envelope.
          */
         get: operations["getStickerPack"];
         put?: never;
@@ -6708,7 +6722,8 @@ export interface components {
             new_recovery_verifier?: components["schemas"]["RecoveryVerifier"];
         };
         ReplaceRecoveryKeyRequest: {
-            password: string;
+            /** @description Required unless the session holds the grant of a completed sign-in (see `replaceRecoveryKey`). */
+            password?: string;
             code?: string;
             /** @description Sets a recovery key made on the device instead of a server-made one; the response then has no `recovery_key`. */
             recovery_verifier?: components["schemas"]["RecoveryVerifier"];
@@ -7182,6 +7197,11 @@ export interface components {
         RecentEmoji: string;
         ClientSettings: {
             appearance: components["schemas"]["AppearanceSettings"] | null;
+            /**
+             * @description When a device first showed the history-protection setup prompt to this account; `null` until one did. The
+             *     server keeps the first value written, so every device counts the same 7 days from it.
+             */
+            e2ee_setup_prompted_at: components["schemas"]["Timestamp"] | null;
             /** @description Newest first. */
             recent_emoji: components["schemas"]["RecentEmoji"][];
             /** @description Newest first. */
@@ -7196,6 +7216,12 @@ export interface components {
         /** @description Only the parts to replace. Duplicates in the lists are dropped, keeping the first. */
         UpdateClientSettingsRequest: {
             appearance?: components["schemas"]["AppearanceSettings"];
+            /**
+             * @description Set once, when a device first shows the history-protection setup prompt. Only the first value is stored:
+             *     later values are ignored and it cannot be cleared. A time in the future is stored as the server's current
+             *     time.
+             */
+            e2ee_setup_prompted_at?: components["schemas"]["Timestamp"];
             recent_emoji?: components["schemas"]["RecentEmoji"][];
             recent_reactions?: components["schemas"]["RecentEmoji"][];
         };
@@ -7702,6 +7728,12 @@ export interface components {
             is_mine: boolean;
             /** @description Hidden after reports; only the owner sees such a pack, and nobody can send from it. */
             is_hidden: boolean;
+            /**
+             * @description The owner deleted the pack or the account. Only `GET /stickers/packs/{pack_id}` with `slug` returns such
+             *     a pack, so encrypted chats keep showing its stickers; it cannot be added or sent from. Missing means
+             *     false.
+             */
+            is_deleted?: boolean;
             owner_id?: components["schemas"]["Id"];
             /** @description The share link of a pack a user made; missing for built-in packs. */
             slug?: components["schemas"]["StickerPackSlug"];
@@ -7834,6 +7866,14 @@ export interface components {
             /** @description Which server key made the tag */
             key_id: string;
         };
+        /**
+         * @description The franking commitment of an encrypted request's first message. A request has no server stamp (`tag`,
+         *     `key_id`): the first message is stamped when the request is approved and it becomes a message.
+         */
+        E2EERequestFranking: {
+            /** @description `HMAC-SHA-256(franking key, text)`, unpadded base64 */
+            commitment: string;
+        };
         RequestReportRequest: {
             reason: components["schemas"]["ContentReportReason"];
             /**
@@ -7858,16 +7898,21 @@ export interface components {
             /** @description The 32-byte franking key from inside the ciphertext, unpadded base64. */
             franking_key: string;
         };
-        /** @description `text` for a `text` message, `content` for a `file` or `voice` message. */
+        /**
+         * @description `text` for a plain `m.text` message, `content` for every other sealed content: a `file` or `voice` message,
+         *     and a poll, sticker, location, contact or import header. Only a `text` message may send `text`.
+         */
         FrankedMessage: {
             message_id: components["schemas"]["Id"];
             /** @description The decrypted text, exactly as the sender committed to it. */
             text?: string;
             /**
-             * @description The whole decrypted content of a `file` or `voice` message (`docs/e2ee-media.md`), which the server checks
-             *     in Matrix canonical JSON. For the reported message the server keeps the keys of its files (not of
-             *     thumbnails or display copies) wrapped, only while the report is open, so moderators can see them; for the
-             *     other messages it keeps only caption and file names.
+             * @description The whole decrypted content (without the franking key), which the server checks in Matrix canonical JSON,
+             *     the same bytes the sender committed to. Any message type may send it. For a `file` or `voice` message
+             *     (`docs/e2ee-media.md`) the server keeps the keys of the reported message's files (not of thumbnails or
+             *     display copies) wrapped, only while the report is open, so moderators can see them; for the other messages
+             *     it keeps only caption and file names. For any other content it keeps `body` (at most 4096 characters) as
+             *     the verified text; content without a string `body` answers `422`.
              */
             content?: {
                 [key: string]: unknown;
@@ -7960,7 +8005,8 @@ export interface components {
             forwarded_from: components["schemas"]["ForwardedFrom"] | null;
             /**
              * @description The sticker of a `sticker` message; absent for other types and when deleted. `attachment` carries the
-             *     same image, so older clients show a sticker as a picture.
+             *     same image, so older clients show a sticker as a picture. Never set on an encrypted message (`encrypted`):
+             *     there the sticker is only inside the envelope, and the message has no `attachment` either.
              */
             sticker?: components["schemas"]["Sticker"];
             /**
@@ -8249,8 +8295,9 @@ export interface components {
             /**
              * @description The only way to send to an encrypted chat, and refused (`409 chat_not_encrypted`) in other chats. With
              *     `type: text`, or with `type: file` or `voice` and the message's encrypted uploads (`attachment_id` or
-             *     `attachment_ids`, plus `attachment_parts`), or with `type: sticker` and the cleartext `sticker_id` (the
-             *     pack checks apply; `content` stays empty); never with `content`, drawings, poll, contact or location.
+             *     `attachment_ids`, plus `attachment_parts`), or with `type: sticker` and nothing else (the sticker is only
+             *     inside the envelope; a cleartext `sticker_id` answers `422`); never with `content`, drawings, poll,
+             *     contact or location.
              *     `reply_to` works as usual, and `forwarded_from` marks an app forward. In an encrypted chat a request without it answers
              *     `409 chat_encrypted`, and so does an envelope with a plain upload; an encrypted upload in another chat
              *     answers `409 chat_not_encrypted`. An album holds only declared `image` and `video` files, a voice
@@ -8301,7 +8348,8 @@ export interface components {
             /**
              * @description The sticker of a `sticker` message, from any pack that is not deleted. Sticker messages have no content,
              *     attachment or drawings; the server sets `content` to the sticker's emoji. Send stickers with this
-             *     operation; the WebSocket `message` event does not take them.
+             *     operation; the WebSocket `message` event does not take them. Never with `encrypted` (`422`): an
+             *     encrypted sticker carries its pack id, pack slug, sticker id and emoji inside the envelope only.
              */
             sticker_id?: components["schemas"]["Id"];
             /** @description Single upload ID for a file or voice message. Omit for albums. */
@@ -8562,7 +8610,8 @@ export interface components {
         /**
          * @description `note`: a line of the export that is not a message (for example that someone joined), shown as a system message.
          *     `sticker`: a sticker the importer may send (usually from a pack the importer made from the export's stickers),
-         *     with `sticker_id` and no `content` or `attachment_ids`.
+         *     with `sticker_id` and no `content` or `attachment_ids`. In an encrypted import only the envelope, as for an
+         *     encrypted send: `sticker_id` answers `422`.
          * @enum {string}
          */
         ImportedMessageType: "text" | "file" | "voice" | "note" | "sticker";
@@ -8577,13 +8626,17 @@ export interface components {
             content?: string | null;
             /** @description The importer's uploads; two to ten images or videos make an album. */
             attachment_ids?: components["schemas"]["AttachmentRef"][];
-            /** @description The sticker of a `sticker` message; the server sets `content` to the sticker's emoji. */
+            /**
+             * @description The sticker of a `sticker` message; the server sets `content` to the sticker's emoji. Never in an
+             *     encrypted import (`422`).
+             */
             sticker_id?: components["schemas"]["Id"];
             /** @description `index` of an earlier message of the import that this one answers. */
             reply_to_index?: number;
             /**
              * @description Encrypted imports only, and there on every message: the envelope instead of `content` (`type` `text`,
-             *     `file` or `voice`; no `note` or `sticker`). `device_id` is the importing session.
+             *     `file`, `voice` or `sticker`; no `note`). A `sticker` has nothing but the envelope. `device_id` is the
+             *     importing session.
              */
             encrypted?: components["schemas"]["E2EEEnvelope"];
             /** @description Required with `encrypted`; stamped like a sent message. */
@@ -8953,6 +9006,11 @@ export interface components {
              *     it when the request is approved (it becomes the first message), rejected, or either account is deleted.
              */
             preview_encrypted?: components["schemas"]["E2EEEnvelope"];
+            /**
+             * @description With `preview_encrypted`: the franking commitment the requester sent with it. The client checks it against
+             *     the decrypted text and franking key before it offers to report the request.
+             */
+            preview_franking?: components["schemas"]["E2EERequestFranking"];
             /**
              * @description Direct-message requests between two set-up people: the id the chat gets when the request is approved,
              *     reserved when the request was made. The chat is encrypted from the start.
@@ -15791,7 +15849,9 @@ export interface operations {
     };
     getStickerPack: {
         parameters: {
-            query?: never;
+            query?: {
+                slug?: components["schemas"]["StickerPackSlug"];
+            };
             header?: {
                 /** @description Version of the client app, for logs and the per-client metric. */
                 "X-Client-Version"?: components["parameters"]["ClientVersion"];

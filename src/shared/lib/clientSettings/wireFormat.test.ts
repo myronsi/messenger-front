@@ -11,7 +11,7 @@ describe('client settings wire format', () => {
     expect(appearanceFromWire({ accent: 'unknown', font_size: 18, density: 'compact', corners: 'round' }))
       .toEqual({ accent: 'blue', fontSize: 18, density: 'compact', corners: 'round' });
     expect(settingsFromWire({
-      appearance: null, recent_emoji: ['😀', '😀', '🔥'], recent_reactions: ['👍'], version: 3, updated_at: null,
+      appearance: null, recent_emoji: ['😀', '😀', '🔥'], recent_reactions: ['👍'], e2ee_setup_prompted_at: null, version: 3, updated_at: null,
     })).toEqual({ appearance: null, recentEmoji: ['😀', '🔥'], recentReactions: ['👍'], version: 3 });
     expect(settingsPatchToWire({ appearance: { accent: 'teal', fontSize: 15, density: 'comfortable', corners: 'sharp' }, recentEmoji: ['a'] }))
       .toEqual({ appearance: { accent: 'teal', font_size: 15, density: 'comfortable', corners: 'sharp' }, recent_emoji: ['a'] });

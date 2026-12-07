@@ -1,24 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, ShieldCheck } from 'lucide-react';
-import { problemCode, problemStatus } from '@/shared/api/problem';
-import { createRecoveryKey, deriveRecoveryVerifier, formatRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
+import { createRecoveryKey, formatRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
 import { getAccessToken } from '@/shared/auth/session';
 import { getTokenSubject } from '@/shared/auth/tokenClaims';
 import { setE2eeSetupState } from '@/shared/lib/e2eeSetupState';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
-import { isOnboardingClosed, useE2eeOnboardingStopped } from '@/shared/lib/e2eeOnboarding';
+import { useE2eeOnboardingStopped } from '@/shared/lib/e2eeOnboarding';
 import { NotAuditedNote } from './NotAuditedNote';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { RecoveryKeyReceipt } from '@/shared/ui/RecoveryKeyReceipt';
-import { isTwoFactorCancelled, useTwoFactorConfirm } from '@/shared/ui/useTwoFactorConfirm';
-import { reauthWithRecoveryKey, replaceWithDeviceRecoveryKey } from '../model/accountApi';
-import { markSetupStarted, readInterruptedSetup, untilLeft } from '../model/interruptedSetup';
+import { useTwoFactorConfirm } from '@/shared/ui/useTwoFactorConfirm';
+import { readInterruptedSetup } from '../model/interruptedSetup';
 import { keyApi } from '../model/keyApi';
+import { runProtectionSetup, type SetupFailure } from '../model/protectionSetup';
 import { randomKeyId } from '../model/secretStorage';
-import { isSetupRunning, protectHistory, ReauthAfterRecovery, readProtection, type ProtectionStatus, type SetupStep } from '../model/setup';
-import { clearSetupMarker, type SetupMarker } from '../model/setupMarker';
+import { readProtection, type ProtectionStatus, type SetupStep } from '../model/setup';
+import type { SetupMarker } from '../model/setupMarker';
 import { useE2eeSession } from '../model/useE2eeSession';
 import { setupStateOf } from '../model/useSetupStateSync';
 import { FinishSetup } from './FinishSetup';
@@ -36,9 +35,6 @@ type Phase =
   | { kind: 'unlock' }
   | { kind: 'replace' };
 
-const isWrongPassword = (error: unknown) => ['invalid_credentials', 'invalid_password'].includes(problemCode(error) ?? '');
-const isAfterRecovery = (error: unknown) => problemStatus(error) === 409 && problemCode(error) === 'conflict';
-const isRefused = (error: unknown) => { const status = problemStatus(error) ?? 0; return status >= 400 && status < 500; };
 
 export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDismissSafetyChange }: {
   username: string; onRecoveryKeyChanged?: () => void; onDismissSafetyChange?: (blocked: boolean) => void;
@@ -111,41 +107,24 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
     }
   };
 
+  const failureText = (failure: SetupFailure) => (
+    failure === 'wrong-password' ? t.wrongPassword : failure === 'after-recovery' ? t.afterRecovery : failure === 'paused' ? t.paused : t.failed
+  );
+
   const runOnce = async (key: Key, registered: boolean) => {
     if (!session) return;
-    if (isSetupRunning(session.runtime)) {
-      setPhase({ kind: 'password', key, registered, error: t.failed });
-      return;
-    }
-    const verifier = await deriveRecoveryVerifier(key);
-    try {
-      if (!registered) {
-        if (userId) await markSetupStarted(keyApi, userId, pendingKeyId.current);
-        await twoFactor.confirm((code) => replaceWithDeviceRecoveryKey({ password, code }, verifier));
-        onRecoveryKeyChanged?.();
-      }
-    } catch (error) {
-      if (userId && !registered && (isTwoFactorCancelled(error) || isRefused(error))) clearSetupMarker(userId);
-      if (isTwoFactorCancelled(error)) return;
-      const message = isWrongPassword(error) ? t.wrongPassword : isAfterRecovery(error) ? t.afterRecovery : t.failed;
-      setPhase({ kind: 'password', key, registered, error: message });
-      return;
-    }
-    setPassword('');
-    try {
-      await protectHistory({
-        runtime: session.runtime,
-        api: keyApi,
-        reauth: () => untilLeft(twoFactor.confirm((code) => reauthWithRecoveryKey(verifier, code)), mounted.current?.signal),
-      }, key, (step) => setPhase({ kind: 'working', key, step }), pendingKeyId.current);
-      if (userId) clearSetupMarker(userId);
+    const result = await runProtectionSetup({
+      runtime: session.runtime, userId, confirm: twoFactor.confirm, pendingKeyId: pendingKeyId.current, signal: mounted.current?.signal,
+      onStep: (step) => setPhase({ kind: 'working', key, step }),
+      onRecoveryKeyChanged: () => { setPassword(''); onRecoveryKeyChanged?.(); },
+    }, key, registered, registered ? undefined : password);
+    if (result.ok) {
       setInterrupted(null);
       setStatus('on');
       finish(key, t.done);
-    } catch (error) {
-      const message = isOnboardingClosed(error) ? t.paused : error instanceof ReauthAfterRecovery ? t.afterRecovery : t.failed;
-      setPhase({ kind: 'password', key, registered: true, error: message });
+      return;
     }
+    if (result.failure !== 'cancelled') setPhase({ kind: 'password', key, registered: result.registered, error: failureText(result.failure) });
   };
 
   const statusText = !session ? t.statusStarting
