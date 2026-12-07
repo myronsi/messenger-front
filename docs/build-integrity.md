@@ -9,6 +9,7 @@ What this does **not** do: whoever controls our web server could still ship othe
 - **Crypto WASM.** `vite.config.ts` computes the SHA-384 of `matrix_sdk_crypto_wasm_bg.wasm` from `@matrix-org/matrix-sdk-crypto-wasm` and defines it as `__CRYPTO_WASM_INTEGRITY__`. The crypto worker (`src/features/e2ee/worker/cryptoWorker.ts`) downloads the file, checks its SHA-384 (`src/features/e2ee/model/wasmIntegrity.ts`), wraps the bytes in a `Blob` of type `application/wasm` and passes its object URL to `initAsync`, then revokes the URL.
 - **On a mismatch** the crypto runtime stops in the `integrity-failed` state: no retry and no fallback. The app shows "Encryption could not start safely. Reload the page." as a toast with a **Reload** button and in Settings → History protection. A network error is not a mismatch: the runtime retries as before.
 - **Entry files.** After the build is written, the `html-integrity` plugin adds `integrity="sha384-…"` (and `crossorigin`) to the entry `<script type="module">`, the `modulepreload` links and the stylesheets in `index.html`. It runs before the precompression plugin and before the service worker is generated, so `index.html.br`, `index.html.gz` and the precache revision describe the final file. Lazy chunks are covered by the release hashes, not by SRI.
+- **Not covered by SRI (L71).** The crypto worker script and the lazy chunks carry no `integrity`: browsers do not support it on `new Worker`, and `import()` of a chunk has no place for it. So whoever controls the web server could serve another worker script that skips the WASM check, and the app would not notice. Only `verify-build --live` detects that: it compares every served file, the worker and the chunks included, with the release's hashes file.
 - **Check.** `npm run build` ends with `scripts/check-integrity.mjs`: every module script, preload and stylesheet in `index.html` must carry the right integrity, there must be exactly one crypto WASM, and the crypto worker must carry its integrity.
 
 The CSP (`deploy/nginx/security-headers.conf`) already allows `wasm-unsafe-eval` and `blob:` in `connect-src`, which the object URL needs.
@@ -52,10 +53,20 @@ Use the Node and npm versions from the header: the script warns when they differ
 - The clone uses `core.autocrlf=false`, so a Windows checkout has the repository's bytes (with CRLF line endings `boot.js`, `index.html` and the chunks come out different).
 - The precompressed `.gz` and `.br` files can come out differently on another machine even with the same Node version: Node's zlib output can differ between operating systems and CPUs (v0.6.42 rebuilt on Windows gave 73 precompressed files with other bytes but the same contents). A rebuilt `.gz` or `.br` that unpacks to the listed file counts as a match (the script prints how many). With `--live`, every served `.gz` and `.br` must match the hashes file byte for byte and unpack to the listed file.
 
+## After every release (L73)
+
+Once the release is deployed, rebuild it and compare it with what production serves, with the Node and npm versions from the hashes file's header:
+
+```
+npm run verify-build -- vX.Y.Z --live https://messenger.viserix.com
+```
+
+Paste the whole output into the notes of that GitHub release, so anyone can see that the release was checked and what the check found. The release notes are public: the release owner decides about that edit.
+
 ## Reproducible builds
 
-The build embeds only the version and the commit (`buildInfo` in `vite.config.ts`), so two builds of the same commit with the same values give the same bytes. The service worker's precache list is sorted by URL (`manifestTransforms` in `vite.config.ts`): Workbox otherwise lists the files in the order the file system returns them, which differs between Linux and Windows. The CI `bundle` job proves it on every pull request: it builds, copies the checkout to another folder, builds there again and fails if the two hash lists differ.
+The build embeds only the version and the commit (`buildInfo` in `vite.config.ts`), so two builds of the same commit with the same values give the same bytes. The service worker's precache list is sorted by URL (`manifestTransforms` in `vite.config.ts`): Workbox otherwise lists the files in the order the file system returns them, which differs between Linux and Windows. The CI `bundle` job proves it on every pull request: it builds, copies the checkout to another folder, builds there again and fails if the two hash lists differ. That second build reuses the installed `node_modules`, so it proves the build, not the install; `verify-build` installs from scratch with `npm ci`, which is why it runs after every release.
 
 ## In the app
 
-Settings → About shows the app version and the build commit in **Client**, and in **Build check** the SHA-256 of the entry script as the browser received it, with a link to the GitHub release that carries the hashes file. That hash is the `assets/index-….js` line of the hashes file.
+Settings → About shows the app version and the build commit in **Client**, and in **Build check** the SHA-256 of the entry script this page loads, with a link to the GitHub release that carries the hashes file. That hash should equal the `assets/index-….js` line of the hashes file. The app fetches the entry script a second time to hash it, so the value shows what the server serves now, not the bytes that ran (L72); a later version may add a "matches release" check. Only `verify-build --live` proves what was served.
