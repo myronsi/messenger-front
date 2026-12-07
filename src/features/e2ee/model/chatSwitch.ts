@@ -16,6 +16,7 @@ export interface SwitchDeps {
 }
 
 const DEFAULT_RETRY_AFTER_MS = 60_000;
+export const NOT_READY_RETRY_MS = 5 * 60_000;
 
 export class SwitchRateLimited extends Error {
   constructor(readonly retryAfterMs: number) { super('The switch was rate limited.'); }
@@ -52,7 +53,7 @@ export const switchDirectChat = async ({ runtime, api, encryptChat, now = Date.n
     if (isOnboardingClosed(error)) return { kind: 'not-ready' };
     const status = problemStatus(error);
     if (status === 409) {
-      blockedUntil.set(chatId, Number.POSITIVE_INFINITY);
+      blockedUntil.set(chatId, now() + NOT_READY_RETRY_MS);
       return { kind: 'not-ready' };
     }
     if (status === 501 || status === 404) return { kind: 'unavailable' };

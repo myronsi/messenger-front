@@ -20,6 +20,7 @@ export const isNotFound = (error: unknown) => problemStatus(error) === 404;
 
 const RATE_RETRIES = 5;
 const MAX_RETRY_AFTER_S = 60;
+export const MAX_RATE_WAIT_S = 30;
 
 type ApiResult = { data?: unknown; error?: unknown; response: Response };
 
@@ -31,10 +32,13 @@ const retryAfterOf = (response: Response) => {
 };
 
 export const withRateRetry = async (request: () => Promise<ApiResult>, wait: (seconds: number) => Promise<void> = waitSeconds) => {
+  let waited = 0;
   for (let attempt = 0; ; attempt += 1) {
     const result = await request();
-    if (result.response.status !== 429 || attempt >= RATE_RETRIES) return result;
-    await wait(retryAfterOf(result.response));
+    const delay = Math.min(retryAfterOf(result.response), MAX_RATE_WAIT_S - waited);
+    if (result.response.status !== 429 || attempt >= RATE_RETRIES || delay <= 0) return result;
+    waited += delay;
+    await wait(delay);
   }
 };
 

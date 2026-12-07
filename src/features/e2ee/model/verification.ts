@@ -66,6 +66,12 @@ export const createVerifications = (machine: OlmMachine) => {
   };
 
   let held: ToDevice[] = [];
+  let keyCounts = new Map<string, number>();
+  let fallbackKeyTypes = new Set<string>();
+  const noteKeyCounts = (counts: Map<string, number>, fallback: Set<string>) => {
+    keyCounts = counts;
+    fallbackKeyTypes = fallback;
+  };
   let secretsRequested = false;
 
   const knownDevice = async (userId: string, deviceId: string) => {
@@ -122,6 +128,8 @@ export const createVerifications = (machine: OlmMachine) => {
       return [...current, ...[...lastSeen.values()].filter((view) => !ids.has(view.id))];
     },
     async requestOwnVerification() {
+      const open = all().find((request) => request.isSelfVerification() && request.weStarted() && !request.isCancelled() && !request.isDone());
+      if (open) return { id: idOf(open), requests: [] };
       const identity = await machine.getIdentity(machine.userId);
       if (!identity || !('trustsOurOwnDevice' in identity)) throw new Error('this account has no cross-signing identity yet');
       const [request, outgoing] = await identity.requestVerification(SAS_AND_QR);
@@ -190,7 +198,7 @@ export const createVerifications = (machine: OlmMachine) => {
         } else if (ready && request.weStarted() && !canShowQr && !canScanQr) {
           const started = await request.startSas();
           if (started) outgoing.push(started[1]);
-        } else if (sas && !sas.hasBeenAccepted() && !sas.isCancelled()) {
+        } else if (sas && !sas.hasBeenAccepted() && !sas.isCancelled() && !waiting(request)) {
           outgoing.push(sas.accept());
         }
       }
@@ -240,7 +248,7 @@ export const createVerifications = (machine: OlmMachine) => {
       if (!identity || 'trustsOurOwnDevice' in identity) return;
       try {
         if (identity.hasVerificationViolation()) await identity.withdrawVerification();
-        else if (identity.identityNeedsUserApproval()) await identity.pinCurrentMasterKey();
+        if (identity.identityNeedsUserApproval()) await identity.pinCurrentMasterKey();
       } finally {
         identity.free();
       }
@@ -255,10 +263,10 @@ export const createVerifications = (machine: OlmMachine) => {
         else held.push(event);
       }
       if (!ready.length) return 0;
-      const processed = await machine.receiveSyncChanges(JSON.stringify(ready), new DeviceLists(), new Map(), new Set());
+      const processed = await machine.receiveSyncChanges(JSON.stringify(ready), new DeviceLists(), keyCounts, fallbackKeyTypes);
       noteToDevice(processed.map((event) => event.rawEvent));
       return processed.length;
     },
   };
-  return { ...verifications, noteToDevice, screenToDevice };
+  return { ...verifications, noteToDevice, noteKeyCounts, screenToDevice };
 };

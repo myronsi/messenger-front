@@ -203,6 +203,30 @@ describe('decrypted text cache', () => {
     await vi.waitFor(() => expect(envelopeText(readOf('1'))).toEqual({ kind: 'text', text: 'hello', confirmed: false }));
   });
 
+  it('still knows after a reload where an envelope belongs, so a replay shown first cannot take the real message over (L84)', async () => {
+    await decryptAndKeep([readOf('1')]);
+    await reload(memory);
+    const replay = readOf('9', 'chat', 'cipher-chat-1');
+    setEncryptedTextProvider(provider(HELLO));
+
+    expect(envelopeText(replay)).toEqual({ kind: 'failed' });
+    expect(envelopeText(readOf('1'))).toEqual(HELLO);
+    await decryptedCacheIdle();
+    expect([...memory.records.keys()]).toEqual(['chat|1']);
+  });
+
+  it('lets the envelope go with the kept text when the message is deleted', async () => {
+    await decryptAndKeep([readOf('1')]);
+    await reload(memory);
+    forgetEncryptedTexts('chat', ['1']);
+    const source = provider(HELLO);
+    setEncryptedTextProvider(source);
+
+    envelopeText(readOf('9', 'chat', 'cipher-chat-1'));
+
+    await vi.waitFor(() => expect(envelopeText(readOf('9', 'chat', 'cipher-chat-1'))).toEqual(HELLO));
+  });
+
   it('replaces a kept text that no longer decrypts', async () => {
     await decryptAndKeep([readOf('1')]);
     await reload(memory);

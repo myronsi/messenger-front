@@ -161,6 +161,17 @@ describe('e2ee session', () => {
     await vi.waitFor(() => expect(h.order).toEqual(['start session-a', 'stop', 'forget session-a', 'start session-b']));
   });
 
+  it('starts the new session after the old one is stopped when the token goes to nobody and to another session in one tick', async () => {
+    h.runtime.start.mockImplementation((sessionId: string) => { h.order.push(`start ${sessionId}`); });
+    const { startE2eeSession } = await load();
+    startE2eeSession();
+
+    h.listener(null);
+    h.listener('token-b');
+
+    await vi.waitFor(() => expect(h.order).toEqual(['start session-a', 'stop', 'forget session-a', 'start session-b']));
+  });
+
   it('starts nothing for a token while no runtime is wanted', async () => {
     h.token = null;
     const { startE2eeSession } = await load();

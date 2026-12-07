@@ -1,6 +1,6 @@
 import { readEnvelope } from '@/shared/lib/encryptedText';
 import { notificationAccount } from '@/shared/lib/notifications/api';
-import { PUSH_DECRYPT_MESSAGE, pushToRead } from './pushText';
+import { pollPushText, PUSH_DECRYPT_MESSAGE, pushToRead } from './pushText';
 
 const textFor = async (push: unknown) => {
   const fields = typeof push === 'object' && push !== null ? push as Record<string, unknown> : {};
@@ -11,7 +11,8 @@ const textFor = async (push: unknown) => {
   }, account);
   if (!read) return null;
   const state = await readEnvelope({ chatId: read.chatId, messageId: read.messageId, senderId: read.senderId, envelope: read.envelope });
-  return state.kind === 'text' && !state.content ? state.text : null;
+  if (state.kind !== 'text') return null;
+  return state.content ? pollPushText(state.content) : state.text;
 };
 
 export const answerPushDecryption = (container: ServiceWorkerContainer | undefined = typeof navigator === 'undefined' ? undefined : navigator.serviceWorker) => {

@@ -46,7 +46,7 @@ export interface PendingKeyBundle {
 
 export interface RoomCrypto {
   missingSessions(userIds: string[]): Promise<KeyRequest | null>;
-  shareRoomKey(roomId: string, userIds: string[]): Promise<KeyRequest[]>;
+  shareRoomKey(roomId: string, userIds: string[], rotationMessages?: number): Promise<KeyRequest[]>;
   changedIdentities(userIds: string[]): Promise<string[]>;
   encrypt(roomId: string, content: string): Promise<string>;
   decrypt(roomId: string, event: EncryptedEvent): Promise<DecryptResult>;
@@ -69,14 +69,6 @@ const errorCode = (error: unknown) => {
 };
 
 const userIds = (ids: string[]) => ids.map((id) => new UserId(id));
-
-const rotations = new Map<string, number>();
-const chatOfRoom = (roomId: string) => roomId.slice(1, roomId.indexOf(':'));
-
-export const setChatRotation = (chatId: string, messages: number | null) => {
-  if (messages && messages > 0) rotations.set(chatId, Math.ceil(messages));
-  else rotations.delete(chatId);
-};
 
 const IDENTITY_CHANGE = 'users that were verified have changed their identity';
 
@@ -117,10 +109,9 @@ export const createRoomCrypto = (machine: OlmMachine): RoomCrypto => ({
     const request = await machine.getMissingSessions(userIds(ids));
     return request ? toKeyRequest(request) : null;
   },
-  async shareRoomKey(roomId, ids) {
+  async shareRoomKey(roomId, ids, rotationMessages) {
     const settings = encryptionSettings();
-    const rotation = rotations.get(chatOfRoom(roomId));
-    if (rotation) settings.rotationPeriodMessages = BigInt(rotation);
+    if (rotationMessages && rotationMessages > 0) settings.rotationPeriodMessages = BigInt(Math.ceil(rotationMessages));
     const requests = await machine.shareRoomKey(new RoomId(roomId), userIds(ids), settings).catch((error: unknown) => {
       throw isIdentityChange(error) ? new IdentityChanged() : error;
     });
