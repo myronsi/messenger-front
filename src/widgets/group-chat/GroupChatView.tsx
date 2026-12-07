@@ -1,4 +1,3 @@
-import { AuthenticatedImage } from '@/shared/ui/AuthenticatedImage';
 import { isPersistedId } from '@/shared/api/entityId';
 import React, { useMemo, useState } from 'react';
 import { ChatHeaderSearch, PostCommentsContext, asChannelPosts, type Message, type ReactionInfo } from '@/entities/message';
@@ -20,6 +19,8 @@ import { useBackToClose } from '@/shared/lib/useBackToClose';
 import GroupProfileDialog from './GroupProfileDialog';
 import GroupChatHeader from './GroupChatHeader';
 import GroupReadStatusDialog from './GroupReadStatusDialog';
+import GroupPersonRow from './GroupPersonRow';
+import { groupPerson, membersById } from './groupPeople';
 import { useChannelThread } from './useChannelThread';
 import MentionJumpButton from './MentionJumpButton';
 import ChannelFooter from './ChannelFooter';
@@ -29,7 +30,6 @@ import { MessagePins } from '@/features/message-pins';
 import type { GroupChatViewModel } from './groupChatTypes';
 import { useElementHeight } from '@/shared/lib/useElementHeight';
 import { ReactionEmoji } from '@/entities/emoji';
-import { EmojiText } from '@/shared/ui/CustomEmoji';
 
 const renderMessageContent = (message: Message) => message.type === 'message' && typeof message.content === 'string'
   ? unescapeCurlyBraces(message.content)
@@ -60,6 +60,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
   const groupEncryptionText = useLanguage().translations.groupEncryption;
   const setupNeeded = useE2eeSetupState() === 'needed' && encrypted;
   const channel = isChannelMode(groupDetails?.group_mode);
+  const members = useMemo(() => membersById(groupDetails?.participants ?? []), [groupDetails?.participants]);
   const suspended = channel && isSuspendedChannel(groupDetails);
   const canPost = canPostAs(groupDetails?.group_mode, groupDetails?.current_user_role) && !suspended;
   const shownMessages = useMemo(() => (channel ? asChannelPosts(messages, { name: currentGroupName, avatarUrl: currentGroupAvatar }) : messages),
@@ -248,7 +249,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
         onCloseGroupConfirm={() => setGroupConfirm(null)}
       />
 
-      <GroupReadStatusDialog readStatusMessage={readStatusMessage} unreadParticipants={unreadParticipants} translations={translations}
+      <GroupReadStatusDialog readStatusMessage={readStatusMessage} members={members} unreadParticipants={unreadParticipants} translations={translations}
         getAvatarSrc={getAvatarSrc} handleOpenUserProfile={handleOpenUserProfile} onClose={() => setReadStatusMessage(null)} />
 
       <Dialog open={!!reactionDetails} onOpenChange={(open) => !open && setReactionDetails(null)}>
@@ -258,13 +259,8 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
           </DialogHeader>
           <div className="max-h-[50vh] space-y-2 overflow-y-auto">
             {reactionDetails?.reactions.map((reaction) => (
-              <button key={`${reaction.user_id}-${reaction.reaction}`} type="button" onClick={() => reaction.username && handleOpenUserProfile(reaction.username)} className="flex w-full items-center gap-3 rounded-md p-2 text-left hover:bg-accent">
-                <AuthenticatedImage src={getAvatarSrc(reaction.avatar_url)} alt={reaction.display_name || reaction.username || ''} className="h-8 w-8 rounded-full object-cover" />
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-medium"><EmojiText text={reaction.display_name || reaction.username} /></div>
-                  {reaction.username && <div className="truncate text-xs text-muted-foreground">@{reaction.username}</div>}
-                </div>
-              </button>
+              <GroupPersonRow key={`${reaction.user_id}-${reaction.reaction}`} person={groupPerson(reaction, members)}
+                formerLabel={translations.formerMember || 'Former member'} getAvatarSrc={getAvatarSrc} onOpenProfile={handleOpenUserProfile} />
             ))}
           </div>
         </DialogContent>
