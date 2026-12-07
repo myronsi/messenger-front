@@ -1,6 +1,6 @@
 import { ChevronRight, ShieldAlert } from 'lucide-react';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
-import { openSetupPrompt, useSetupPending, useSetupRequired } from '../model/setupPrompt';
+import { openSetupPrompt, useSetupPending, useSetupRequired } from '@/shared/lib/e2eeSetupPrompt';
 
 export const ProtectMessagesBanner = () => {
   const t = useLanguage().translations.protectPrompt;

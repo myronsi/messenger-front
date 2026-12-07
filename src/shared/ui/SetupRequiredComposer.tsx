@@ -1,7 +1,8 @@
+import type { ReactNode } from 'react';
 import { ShieldAlert } from 'lucide-react';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
+import { openSetupPrompt, useSetupRequired } from '@/shared/lib/e2eeSetupPrompt';
 import { Button } from '@/shared/ui/button';
-import { openSetupPrompt } from '../model/setupPrompt';
 
 export const SetupRequiredComposer = () => {
   const t = useLanguage().translations.protectPrompt;
@@ -13,3 +14,5 @@ export const SetupRequiredComposer = () => {
     </div>
   );
 };
+
+export const SetupRequiredGate = ({ children }: { children: ReactNode }) => (useSetupRequired() ? <SetupRequiredComposer /> : children);

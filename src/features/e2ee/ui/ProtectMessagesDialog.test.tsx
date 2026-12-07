@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { deriveRecoveryVerifier, parseRecoveryKey } from '@/shared/auth/deviceRecoveryKey';
-import { askForSetup, getSetupPrompt, resetSetupPrompt, SETUP_GRACE_MS } from '../model/setupPrompt';
+import { askForSetup, getSetupPrompt, resetSetupPrompt, SETUP_GRACE_MS } from '@/shared/lib/e2eeSetupPrompt';
 import { ProtectMessagesDialog } from './ProtectMessagesDialog';
 
 const [protectHistory, replaceKey, reauth] = [vi.fn(), vi.fn(), vi.fn()];

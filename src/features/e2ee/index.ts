@@ -9,6 +9,4 @@ export { useChatEncryption } from './model/useChatEncryption';
 export { findHistoryUnlock, removeHistoryUnlock, type PasskeyUnlock } from './model/historyUnlocks';
 export { useGroupKeys } from './model/useGroupKeys';
 export { useCanEncrypt } from './model/useCanEncrypt';
-export { useSetupRequired } from './model/setupPrompt';
 export { ProtectMessagesBanner } from './ui/ProtectMessagesBanner';
-export { SetupRequiredComposer } from './ui/SetupRequiredComposer';

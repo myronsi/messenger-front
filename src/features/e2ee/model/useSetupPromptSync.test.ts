@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetE2eeSetupState, setE2eeSetupState } from '@/shared/lib/e2eeSetupState';
-import { getSetupPrompt, resetSetupPrompt } from './setupPrompt';
+import { getSetupPrompt, resetSetupPrompt } from '@/shared/lib/e2eeSetupPrompt';
 import { useSetupPromptSync } from './useSetupPromptSync';
 
 const running = { value: false };

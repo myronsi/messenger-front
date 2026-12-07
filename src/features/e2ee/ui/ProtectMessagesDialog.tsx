@@ -5,6 +5,7 @@ import { getAccessToken } from '@/shared/auth/session';
 import { getTokenSubject } from '@/shared/auth/tokenClaims';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { useCurrentUsername } from '@/shared/contexts/CurrentUsernameContext';
+import { closeSetupPrompt, isSetupRequired, setupDeadline, useSetupPrompt } from '@/shared/lib/e2eeSetupPrompt';
 import { requestE2eeSetupRefresh } from '@/shared/lib/e2eeSetupState';
 import { fillTemplate } from '@/shared/lib/fillTemplate';
 import { Button } from '@/shared/ui/button';
@@ -20,7 +21,6 @@ import { runProtectionSetup, type SetupFailure } from '../model/protectionSetup'
 import { randomKeyId } from '../model/secretStorage';
 import type { SetupStep } from '../model/setup';
 import type { SetupMarker } from '../model/setupMarker';
-import { closeSetupPrompt, isSetupRequired, setupDeadline, useSetupPrompt } from '../model/setupPrompt';
 import { useE2eeSession } from '../model/useE2eeSession';
 import { FinishSetup } from './FinishSetup';
 import { PasskeyUnlockSettings } from './PasskeyUnlockSettings';

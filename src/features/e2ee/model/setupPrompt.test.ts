@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { isSetupRequired, setupDeadline, SETUP_GRACE_MS } from './setupPrompt';
+import { isSetupRequired, setupDeadline, SETUP_GRACE_MS } from '@/shared/lib/e2eeSetupPrompt';
 import { firstSetupPrompt } from './setupPromptDate';
 
 const DAY = 24 * 60 * 60 * 1000;

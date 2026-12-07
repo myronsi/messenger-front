@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { isE2eeEnabled } from '@/shared/lib/e2eeFlag';
+import { askForSetup, resetSetupPrompt } from '@/shared/lib/e2eeSetupPrompt';
 import { useE2eeSetupState, type E2eeSetupState } from '@/shared/lib/e2eeSetupState';
 import { isSetupRunning } from './setup';
-import { askForSetup, resetSetupPrompt } from './setupPrompt';
 import { firstSetupPrompt } from './setupPromptDate';
 import { useE2eeSession } from './useE2eeSession';
 

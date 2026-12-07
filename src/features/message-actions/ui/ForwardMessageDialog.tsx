@@ -13,6 +13,8 @@ import { fillTemplate } from '@/shared/lib/fillTemplate';
 import { plainEmoji } from '@/shared/lib/customEmoji';
 import { Dialog, DialogContent, DialogTitle } from '@/shared/ui/dialog';
 import { Button } from '@/shared/ui/button';
+import { useSetupRequired } from '@/shared/lib/e2eeSetupPrompt';
+import { SetupRequiredComposer } from '@/shared/ui/SetupRequiredComposer';
 import { toast } from '@/shared/ui/sonner';
 import { needsApp, type ForwardSource } from '../model/appForward';
 import type { FailureReason } from '../model/forwardTargets';
@@ -49,6 +51,7 @@ const REASON_KEYS = {
 const ForwardMessageDialog: React.FC<ForwardMessageDialogProps> = ({ open, onOpenChange, message, source, bulk, username, onForwarded }) => {
   const { translations: t } = useLanguage();
   const isMobile = useIsMobile();
+  const setupRequired = useSetupRequired();
   const dialogRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
@@ -187,7 +190,7 @@ const ForwardMessageDialog: React.FC<ForwardMessageDialogProps> = ({ open, onOpe
               className="h-10 w-full rounded-full bg-muted pl-9 pr-4 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring" />
           </div>
         </div>
-        <div ref={listRef} role="listbox" aria-multiselectable="true" aria-label={t.forwardTo} className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+        {setupRequired ? <SetupRequiredComposer /> : <div ref={listRef} role="listbox" aria-multiselectable="true" aria-label={t.forwardTo} className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
           {isLoading ? <p className="px-3 py-8 text-center text-sm text-muted-foreground">{t.loading}</p>
             : !targets.length ? <p className="px-3 py-8 text-center text-sm text-muted-foreground">{t.noChats}</p>
               : targets.map((target, index) => (
@@ -198,7 +201,7 @@ const ForwardMessageDialog: React.FC<ForwardMessageDialogProps> = ({ open, onOpe
                   disabled={sending || (atLimit && !selected.includes(target.id))} onActivate={activate} onToggle={toggle}
                   enterDelayMs={Math.min(index, 10) * 25} />
               ))}
-        </div>
+        </div>}
         <div className="shrink-0 border-t border-border px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {atLimit && <p className="mb-2 text-xs text-muted-foreground">{fillTemplate(t.forwardTargetLimit, { max: String(maxTargets) })}</p>}
           {statusMessage && <p role="alert" className="mb-2 text-sm text-destructive">{statusMessage}</p>}
