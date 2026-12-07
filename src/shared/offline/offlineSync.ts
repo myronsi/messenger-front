@@ -2,6 +2,7 @@ import { apiClient } from '@/shared/api/client';
 import type { components } from '@/shared/api/generated/schema';
 import { messageModel } from '@/shared/api/goModels';
 import { contractData } from '@/shared/api/tasks';
+import { forgetEncryptedChat, forgetEncryptedTexts, wipeDecryptedTexts } from '@/shared/lib/encryptedText';
 import type { OfflineDb } from './offlineDb';
 import { getOfflineDb, setOfflineCursorInit } from './offlineSession';
 
@@ -47,7 +48,14 @@ const toChange = (change: SyncChange): OfflineChange | null => {
   }
 };
 
+const forgetDecrypted = (change: OfflineChange) => {
+  if (change.type === 'updated') forgetEncryptedTexts(change.chatId, [change.message.id]);
+  else if (change.type === 'deleted') forgetEncryptedTexts(change.chatId, [change.messageId]);
+  else if (change.type === 'cleared') forgetEncryptedChat(change.chatId, change.beforeId);
+};
+
 const apply = async (db: OfflineDb, change: OfflineChange) => {
+  forgetDecrypted(change);
   if (change.type === 'updated') await db.updateMessage(change.chatId, change.message);
   else if (change.type === 'deleted') await db.removeMessages(change.chatId, [change.messageId]);
   else if (change.type === 'cleared') await db.clearUpTo(change.chatId, change.beforeId);
@@ -63,6 +71,7 @@ const run = async () => {
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const result = contractData(await apiClient.GET('/sync/changes', { params: { query: { cursor: next } } }));
     if (result.reset_required) {
+      await wipeDecryptedTexts();
       await db.clearData();
       await db.setCursor(result.next_cursor);
       changes.push({ type: 'reset' });

@@ -39,9 +39,14 @@ The receiving side checks every value before it shows it (`src/entities/message/
 
 When the last message's envelope is larger than 3 KiB, the server sends `encrypted: null` and `encrypted_truncated: true`. The chat list then shows the text if this device already decrypted that message, and otherwise "Encrypted message".
 
-## Decrypted text does not outlive the session (L21)
+## Decrypted text after a refresh (L21, U3)
 
-Decrypted texts, quotes and reactions are kept only in memory. They are cleared when the crypto runtime stops, on sign-out and on an account switch.
+Quotes and reactions are kept only in memory. Decrypted message results (text, content, header, the confirmed flag and the franking key) are also kept on the device, so a refresh shows them on the first paint instead of "Encrypted message" until the crypto worker is ready (`src/shared/lib/decryptedCache.ts`, decision 7 Dec).
+
+- **At rest.** One IndexedDB database, `messenger-decrypted-texts`. Each result is sealed with AES-GCM under a non-extractable WebCrypto key made for this device and session; the additional data is the session scope and the message place (`chatId|messageId`), so a record cannot be moved to another message or session.
+- **Matching.** A record is used only for the same message id and the same envelope (sender, session id and ciphertext, compared exactly). Another envelope at that place (an edit) drops the record. When the crypto worker is ready, every result shown from the cache is decrypted again in the background and replaced if it differs, so the confirmed flag and failures stay current.
+- **Order.** The cache is read on the main thread at app start. The worker starts at app start too (`E2eeRuntime`), and messages on screen are decrypted before the rest.
+- **Removed.** The whole database and its key are deleted at sign-out, account deletion, a sign-out from another tab, when the session ends because this device was removed, when protection is set up again, and when the offline sync has to start over (`reset_required`), because then the deletions in between are not known. Another account or session on the same device starts over with a new key. A message's record is removed when it is edited or deleted (live and in the offline sync), when history is cleared and when the chat is deleted or no longer in the chat list. At most 3,000 results are kept; the oldest go first.
 
 ## Pins
 
