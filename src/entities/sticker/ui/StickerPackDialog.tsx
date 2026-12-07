@@ -95,7 +95,7 @@ export const StickerPackDialog = ({ pack: ref, onClose }: StickerPackDialogProps
         <div className="flex flex-col gap-2">
           {pack.is_hidden && <p className="text-sm text-destructive">{translations.stickerPackHiddenNotice}</p>}
           {saveFailed && <p role="alert" className="text-sm text-destructive">{translations.stickerPackSaveFailed}</p>}
-          {!pack.is_hidden && (
+          {!pack.is_hidden && !pack.is_deleted && (
             <Button
               variant={pack.is_installed ? 'outline' : 'default'}
               disabled={saving}

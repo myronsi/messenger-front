@@ -116,6 +116,18 @@ describe('messageModel stickers', () => {
     });
     expect(messageModel({ ...base, type: 'sticker', content: null, is_deleted: true } as Parameters<typeof messageModel>[0]).sticker).toBeUndefined();
   });
+
+  it('never shows the cleartext sticker of an encrypted sticker message and keeps it aside for old messages', () => {
+    const image = { id: 'img', url: '/api/v2/attachments/img/content', kind: 'image', content_type: 'image/webp', filename: 'sticker.webp', size: 10 };
+    const sticker = { id: '7', pack_id: '3', emoji: '🐱', is_animated: false, image };
+    const encrypted = { algorithm: 'm.megolm.v1.aes-sha2', ciphertext: 'c', session_id: 's', sender_key: 'k', device_id: 'D' };
+    const old = messageModel({ ...base, type: 'sticker', content: null, attachment: image, sticker, encrypted } as Parameters<typeof messageModel>[0]);
+    const sealed = messageModel({ ...base, type: 'sticker', content: null, encrypted } as Parameters<typeof messageModel>[0]);
+
+    expect(old).toMatchObject({ sealed_sticker: true, cleartext_sticker: { id: '7', image_url: '/api/v2/attachments/img/content' } });
+    expect(old.sticker).toBeUndefined();
+    expect(sealed).toMatchObject({ sealed_sticker: true, sticker: undefined, cleartext_sticker: undefined, content: '' });
+  });
 });
 
 describe('messageModel new message types', () => {

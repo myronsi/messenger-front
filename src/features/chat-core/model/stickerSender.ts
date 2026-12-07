@@ -8,7 +8,8 @@ import {
   contactContent, locationContent, richFields, richSendBody, richSummary, stickerContent, type Message, type MessageSticker, type RichSend,
 } from '@/entities/message';
 import type { EncryptPoll, SealContent } from './encryptedSend';
-import type { Sticker } from '@/entities/sticker';
+import { rememberSealedSticker, type Sticker } from '@/entities/sticker';
+import { stickerModel } from '@/shared/api/goModels';
 import { createOptimisticMessage } from './optimisticMessage';
 import { mergeIncomingMessage } from './messageUpdates';
 import { createdMessage } from './unsentMessages';
@@ -26,17 +27,6 @@ interface StickerSenderOptions {
   seal?: () => SealContent | undefined;
   encryptPoll?: EncryptPoll;
 }
-
-export const messageSticker = (sticker: Sticker): MessageSticker => ({
-  id: sticker.id,
-  pack_id: sticker.pack_id,
-  pack_slug: sticker.pack_slug,
-  emoji: sticker.emoji,
-  image_url: sticker.image.url,
-  panel_url: sticker.image.panel_url || undefined,
-  message_url: sticker.image.message_url || undefined,
-  is_animated: sticker.is_animated,
-});
 
 type SendRequest = components['schemas']['SendMessageRequest'];
 type SendBody = Omit<SendRequest, 'client_temp_id' | 'reply_to'> | ReturnType<typeof richSendBody> | Record<string, unknown>;
@@ -70,11 +60,10 @@ export const createStickerSender = ({
 
   const post = async (tempId: EntityId, sticker: MessageSticker, replyTo?: EntityId | null) => {
     if (sticker.id == null) return;
-    const stickerId = String(sticker.id);
     const sealer = seal?.();
     await deliver(tempId, sealer
-      ? async () => ({ type: 'sticker', sticker_id: stickerId, ...(await sealer(sticker.emoji, stickerContent(stickerId, sticker.emoji))) })
-      : { type: 'sticker', sticker_id: stickerId }, replyTo, notSent);
+      ? async () => ({ type: 'sticker', ...(await sealer(sticker.emoji, stickerContent(sticker))) })
+      : { type: 'sticker', sticker_id: String(sticker.id) }, replyTo, notSent);
   };
 
   const sealedRich = async (sealer: SealContent, send: RichSend): Promise<SendBody> => {
@@ -108,7 +97,8 @@ export const createStickerSender = ({
   const send = (sticker: Sticker) => {
     const tempId = createTempMessageId();
     const reply = takeReply();
-    const content = messageSticker(sticker);
+    const content: MessageSticker = stickerModel(sticker);
+    if (seal?.()) void rememberSealedSticker(sticker);
     setMessages((previous) => [...previous, createOptimisticMessage(tempId, username, senderId(), {
       type: 'message', content: sticker.emoji, reply_to: reply?.id ?? null, sticker: content,
     })]);

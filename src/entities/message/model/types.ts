@@ -139,7 +139,7 @@ export interface Message extends RichFields, CommentFields {
   moderation_reason?: ModerationRemovalReason | null;
   edited_at?: string | null;
   type: 'message' | 'file';
-  sticker?: MessageSticker;
+  sticker?: MessageSticker; sealed_sticker?: boolean; cleartext_sticker?: MessageSticker;
   delivery_error?: string;
   forwarded_from?: ForwardedFrom | null;
   reactions?: ReactionInfo[]; reaction_counts?: components['schemas']['ReactionCount'][] | null; view_count?: number | null;

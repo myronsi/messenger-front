@@ -20,7 +20,7 @@ const frankingKey = (id: number) => bytesToBase64(new Uint8Array(32).fill(id));
 const sealed: Record<string, Record<string, unknown>> = {
   1: { msgtype: 'm.text', body: 'before' },
   2: { msgtype: POLL_MSGTYPE, body: 'Lunch?', question: 'Lunch?', options: [{ id: 'a', text: 'Pizza' }, { id: 'b', text: 'Soup' }], multiple: false },
-  3: stickerContent('42', '🐱'),
+  3: stickerContent({ id: '42', pack_id: '7', emoji: '🐱' }),
   4: locationContent({ latitude: 52.520008, longitude: 13.404954, accuracy_m: 25, title: 'Café' }),
   5: contactContent('1234567890'),
   6: { msgtype: IMPORT_HEADER_MSGTYPE, body: 'Imported chat', senders: { s1: 'Ben' } },

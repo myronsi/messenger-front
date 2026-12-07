@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { en } from '@/shared/lang/en';
 import { setLinkPreviewsEnabled } from '@/shared/lib/linkPreviewSetting';
 import { previewTiles, PREVIEW_ZOOM } from '../model/mapTiles';
-import { contactContent, locationContent, sealedLabel, sealedLocation, stickerContent } from '../model/sealedContent';
+import { contactContent, locationContent, sealedLabel, sealedLocation, sealedSticker, stickerContent } from '../model/sealedContent';
 import { LocationMessage } from './LocationMessage';
 import { SealedContact } from './SealedContact';
 import LinkPreviewCard from './LinkPreviewCard';
@@ -37,7 +37,16 @@ describe('contents that travel only inside the envelope', () => {
     expect(sealedLocation({ ...content, lat: 91 })).toBeNull();
     expect(sealedLabel(content, content.body, en)).toBe('📍 Marienplatz');
     expect(sealedLabel(contactContent('42'), '👤', en)).toBe(`👤 ${en.contactShare.label}`);
-    expect(sealedLabel(stickerContent('9', '🐱'), '🐱', en)).toBe(`🐱 ${en.sticker}`);
+    expect(sealedLabel(stickerContent({ id: '9', pack_id: '3', pack_slug: 'Pack0001', emoji: '🐱' }), '🐱', en)).toBe(`🐱 ${en.sticker}`);
+  });
+
+  it('reads a sealed sticker only with a numeric sticker id, and drops a pack id or slug that is not well formed', () => {
+    expect(sealedSticker(stickerContent({ id: '9', pack_id: '3', pack_slug: 'Pack0001', emoji: '🐱' })))
+      .toEqual({ stickerId: '9', packId: '3', packSlug: 'Pack0001', emoji: '🐱' });
+    expect(sealedSticker({ msgtype: 'io.messenger.sticker', body: '🐱', sticker_id: '9', pack_id: '../3', pack_slug: 'a/b' }))
+      .toEqual({ stickerId: '9', packId: null, packSlug: null, emoji: '🐱' });
+    expect(sealedSticker({ msgtype: 'io.messenger.sticker', body: '🐱', sticker_id: '9x' })).toBeNull();
+    expect(sealedSticker({ msgtype: 'm.text', body: '🐱', sticker_id: '9' })).toBeNull();
   });
 
   it('draws the 640 × 320 preview from zoom-16 tiles without a chat id, never from /maps/static', async () => {
