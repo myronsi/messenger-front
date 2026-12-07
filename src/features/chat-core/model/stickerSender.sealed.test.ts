@@ -6,6 +6,8 @@ import { createStickerSender } from './stickerSender';
 const post = vi.fn();
 vi.mock('@/shared/api/client', () => ({ apiClient: { POST: (...args: unknown[]) => post(...args) } }));
 vi.mock('@/shared/api/goSocket', () => ({ isGoApi: () => true }));
+const remember = vi.hoisted(() => vi.fn());
+vi.mock('@/entities/sticker', async (importOriginal) => ({ ...await importOriginal<object>(), rememberSealedSticker: remember }));
 
 const envelope = { algorithm: 'm.megolm.v1.aes-sha2', ciphertext: 'c', session_id: 's', sender_key: 'k', device_id: 'D' };
 const image = { id: 'img', url: '/api/v2/attachments/img/content', kind: 'image', content_type: 'image/webp', filename: 'sticker.webp', size: 10 } as Sticker['image'];
@@ -30,18 +32,29 @@ const sentBody = async () => {
 };
 
 describe('stickers, locations and contacts in an encrypted chat', () => {
-  beforeEach(() => post.mockReset().mockResolvedValue({ response: new Response(null, { status: 500 }), error: {} }));
+  beforeEach(() => {
+    remember.mockReset();
+    post.mockReset().mockResolvedValue({ response: new Response(null, { status: 500 }), error: {} });
+  });
 
-  it('sends a sticker as an envelope plus the cleartext sticker id the server checks', async () => {
+  it('sends a sticker with its sticker id and pack only inside the envelope, and keeps it as a recent sticker on the device', async () => {
     const { sender, seal } = setup();
 
     sender.send(sticker);
 
     const body = await sentBody();
-    expect(seal).toHaveBeenCalledWith('🐱', { msgtype: 'io.messenger.sticker', body: '🐱', sticker_id: '7' });
-    expect(body).toMatchObject({ type: 'sticker', sticker_id: '7', encrypted: envelope, franking_commitment: 'commitment' });
-    expect(body).not.toHaveProperty('content');
-    expect(body).not.toHaveProperty('attachment_id');
+    expect(seal).toHaveBeenCalledWith('🐱', { msgtype: 'io.messenger.sticker', body: '🐱', sticker_id: '7', pack_id: '3', pack_slug: 'ABCDEFGHJKLM' });
+    expect(body).toEqual({ type: 'sticker', encrypted: envelope, franking_commitment: 'commitment', client_temp_id: expect.any(String) });
+    expect(remember).toHaveBeenCalledWith(sticker);
+  });
+
+  it('seals a sticker of a built-in pack with no slug', async () => {
+    const { sender, seal } = setup();
+
+    sender.send({ ...sticker, pack_slug: undefined });
+
+    await sentBody();
+    expect(seal).toHaveBeenCalledWith('🐱', expect.objectContaining({ sticker_id: '7', pack_id: '3', pack_slug: null }));
   });
 
   it('sends a location and a contact only inside the envelope', async () => {

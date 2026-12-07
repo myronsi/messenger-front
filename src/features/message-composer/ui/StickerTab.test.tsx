@@ -5,7 +5,10 @@ import { StickerTab } from './StickerTab';
 
 const packs = vi.fn();
 const recent = vi.fn();
-vi.mock('@/entities/sticker', () => ({
+const sealedRecent = vi.fn();
+vi.mock('@/entities/sticker', async (importOriginal) => ({
+  mergeRecentStickers: (await importOriginal<typeof import('@/entities/sticker')>()).mergeRecentStickers,
+  useSealedRecentStickers: () => sealedRecent(),
   useListStickerPacksQuery: () => packs(),
   useListRecentStickersQuery: () => recent(),
   StickerImage: ({ emoji }: { emoji: string }) => <span>{emoji}</span>,
@@ -28,6 +31,7 @@ beforeEach(() => {
   packs.mockReset();
   recent.mockReset();
   recent.mockReturnValue({ currentData: [] });
+  sealedRecent.mockReset().mockReturnValue([]);
 });
 
 it('lists recent stickers before the packs and sends the one picked', () => {
@@ -56,4 +60,13 @@ it('says when there are no packs, and offers a retry when loading failed', () =>
   render(<StickerTab onPick={vi.fn()} />);
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   expect(refetch).toHaveBeenCalled();
+});
+
+it('puts the stickers last sent in encrypted chats on this device before the server’s recent ones, each sticker once', () => {
+  packs.mockReturnValue({ currentData: [pack] });
+  recent.mockReturnValue({ currentData: [sticker('2', '😺'), sticker('5', '🐶')] });
+  sealedRecent.mockReturnValue([sticker('1', '🐱'), sticker('2', '😺')]);
+  render(<StickerTab onPick={vi.fn()} />);
+  const recentSection = screen.getByRole('heading', { name: 'Recent' }).closest('section') as HTMLElement;
+  expect([...recentSection.querySelectorAll('button')].map((button) => button.title)).toEqual(['🐱', '😺', '🐶']);
 });

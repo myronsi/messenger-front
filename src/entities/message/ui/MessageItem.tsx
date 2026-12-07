@@ -27,6 +27,7 @@ import { loadAllReactions, useReactionsOf } from '../model/encryptedReactions';
 import { importedSenderName } from '../model/importedMessages';
 import { useImportNamesVersion } from '../model/importNames';
 import { useMessageEnvelope } from '../model/encryptedMessage';
+import { useMessageSticker } from '../model/sealedSticker';
 import { encryptedLayout } from '../model/encryptedMedia';
 import { AlertCircle, Check } from 'lucide-react';
 const PopRing: React.FC<{ isMine: boolean }> = ({ isMine }) => {
@@ -96,9 +97,10 @@ const MessageItem: React.FC<MessageItemProps> = ({
   const setRowRef = useCallback((element: HTMLDivElement | null) => { messageRefs.current[messageId] = element; }, [messageRefs, messageId]);
   const longPress = useLongPress(onLongPress ? (input) => onLongPress(message, input) : undefined, { mouse: true });
   const isMine = isOwnMessage(message);
-  const mediaKey = message.sticker?.image_url ?? (typeof message.content === 'string' ? '' : message.content?.file_url ?? '');
+  const sticker = useMessageSticker(message);
+  const mediaKey = sticker?.image_url ?? (typeof message.content === 'string' ? '' : message.content?.file_url ?? '');
   const [brokenMedia, setBrokenMedia] = useState<string | null>(null), mediaBroken = brokenMedia === mediaKey;
-  const isSticker = !!message.sticker && !message.is_deleted && !mediaBroken;
+  const isSticker = !!sticker && !message.is_deleted && !mediaBroken;
   const envelope = useMessageEnvelope(message.type === 'file' ? message : null);
   useImportNamesVersion();
   const encryptedImage = useMemo(() => encryptedLayout(message, envelope), [message, envelope]);
@@ -239,7 +241,7 @@ const MessageItem: React.FC<MessageItemProps> = ({
               )}
               <div className={isSticker ? `relative w-fit ${isMine ? 'ml-auto' : 'mr-auto'}` : 'relative'}>
                 <MessageContent
-                  message={message}
+                  message={message} sticker={sticker}
                   isMobile={isMobile} mediaBroken={mediaBroken} onMediaBroken={() => setBrokenMedia(mediaKey)} translations={translations}
                   getFileTypeConfig={getFileTypeConfig}
                   isOwnMessage={isOwnMessage}

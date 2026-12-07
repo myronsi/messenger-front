@@ -1,6 +1,7 @@
 import type { Translations } from '@/shared/contexts/LanguageContext';
 import { richLabel } from './richMessage';
 import type { LocationCreate, MessageLocation } from './richTypes';
+import type { MessageSticker } from './types';
 
 export const STICKER_MSGTYPE = 'io.messenger.sticker';
 export const LOCATION_MSGTYPE = 'm.location';
@@ -12,7 +13,23 @@ const TITLE_MAX = 100;
 type Content = Record<string, unknown>;
 type Words = Pick<Translations, 'contactShare' | 'locationShare' | 'sticker'>;
 
-export const stickerContent = (stickerId: string, emoji: string) => ({ msgtype: STICKER_MSGTYPE, body: emoji, sticker_id: stickerId });
+const ID = /^\d{1,20}$/;
+const PACK_SLUG = /^[A-Za-z0-9]{8,32}$/;
+
+export interface SealedSticker {
+  stickerId: string;
+  packId: string | null;
+  packSlug: string | null;
+  emoji: string;
+}
+
+export const stickerContent = ({ id, pack_id: packId, pack_slug: packSlug, emoji }: Pick<MessageSticker, 'id' | 'pack_id' | 'pack_slug' | 'emoji'>) => ({
+  msgtype: STICKER_MSGTYPE,
+  body: emoji,
+  sticker_id: String(id),
+  pack_id: packId == null ? null : String(packId),
+  pack_slug: packSlug || null,
+});
 
 export const locationContent = ({ latitude, longitude, accuracy_m: accuracy, title }: LocationCreate) => ({
   msgtype: LOCATION_MSGTYPE,
@@ -39,9 +56,18 @@ export const sealedContactId = (content: Content): string | null => (
   content.msgtype === CONTACT_MSGTYPE && typeof content.user_id === 'string' && /^\d{1,20}$/.test(content.user_id) ? content.user_id : null
 );
 
-export const sealedStickerId = (content: Content): string | null => (
-  content.msgtype === STICKER_MSGTYPE && typeof content.sticker_id === 'string' ? content.sticker_id : null
-);
+const matching = (value: unknown, pattern: RegExp) => (typeof value === 'string' && pattern.test(value) ? value : null);
+
+export const sealedSticker = (content: Content): SealedSticker | null => {
+  const stickerId = content.msgtype === STICKER_MSGTYPE ? matching(content.sticker_id, ID) : null;
+  if (!stickerId) return null;
+  return {
+    stickerId,
+    packId: matching(content.pack_id, ID),
+    packSlug: matching(content.pack_slug, PACK_SLUG),
+    emoji: typeof content.body === 'string' ? content.body : '',
+  };
+};
 
 export const sealedLabel = (content: Content, text: string, words: Words): string | null => {
   if (content.msgtype === STICKER_MSGTYPE) return `${text} ${words.sticker}`.trim();

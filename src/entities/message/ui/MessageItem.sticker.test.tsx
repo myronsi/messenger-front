@@ -48,4 +48,15 @@ describe('MessageItem sticker replies', () => {
     rerender(item({ ...sticker('1'), sticker: { emoji: '🐱', image_url: '/api/v2/attachments/s2/content' } }));
     expect(screen.getByTestId('sticker-message')).toBeInTheDocument();
   });
+
+  it('shows the encrypted notice, not a cleartext picture, for an encrypted sticker it cannot read', () => {
+    const envelope = { algorithm: 'm.megolm.v1.aes-sha2' as const, ciphertext: 'c', session_id: 's', sender_key: 'k', device_id: 'D' };
+    render(item({
+      ...sticker('2'), sticker: undefined, content: '', encrypted: envelope, sealed_sticker: true,
+      cleartext_sticker: { id: '7', emoji: '🐱', image_url: '/api/v2/attachments/s/content' },
+    }));
+    expect(screen.queryByTestId('sticker-message')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('sticker-img')).not.toBeInTheDocument();
+    expect(screen.getByTestId('encrypted-pending')).toBeInTheDocument();
+  });
 });

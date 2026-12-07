@@ -45,7 +45,7 @@ const contentModel = ({ attachment, attachments, content }: Pick<Schema['Message
   return { ...attachmentModel(first), caption: content || undefined, album: attachments?.map(attachmentModel) };
 };
 
-const stickerModel = (sticker: Schema['Sticker']) => ({
+export const stickerModel = (sticker: Schema['Sticker']) => ({
   id: sticker.id,
   pack_id: sticker.pack_id,
   pack_slug: sticker.pack_slug,
@@ -57,6 +57,13 @@ const stickerModel = (sticker: Schema['Sticker']) => ({
 });
 
 const isSticker = (item: { type: Schema['MessageType']; is_deleted: boolean }) => item.type === 'sticker' && !item.is_deleted;
+
+const stickerFields = (message: Schema['Message']) => {
+  const sticker = isSticker(message) && message.sticker ? stickerModel(message.sticker) : undefined;
+  return message.encrypted
+    ? { sticker: undefined, sealed_sticker: isSticker(message), cleartext_sticker: sticker }
+    : { sticker, sealed_sticker: undefined, cleartext_sticker: undefined };
+};
 
 const contactModel = (contact: Schema['ContactCard']) => ({ user_id: contact.user_id, user: contact.user ? userModel(contact.user) : null });
 
@@ -109,7 +116,7 @@ export const messageModel = (message: Schema['Message']) => ({
   timestamp: message.created_at,
   type: message.type === 'file' || message.type === 'voice' ? 'file' as const : 'message' as const,
   content: message.type === 'sticker' ? message.content || message.sticker?.emoji || '' : contentModel(message),
-  sticker: isSticker(message) && message.sticker ? stickerModel(message.sticker) : undefined,
+  ...stickerFields(message),
   ...richModel(message),
   is_system: message.type === 'system',
   reply_preview: message.reply_preview ? { ...replyPreviewModel(message.reply_preview), chat_id: message.chat_id } : undefined,

@@ -1,4 +1,7 @@
-import { StickerImage, StickerPeekOverlay, useListRecentStickersQuery, useListStickerPacksQuery, useStickerPeek, type Sticker, type StickerPack } from '@/entities/sticker';
+import {
+  mergeRecentStickers, StickerImage, StickerPeekOverlay, useListRecentStickersQuery, useListStickerPacksQuery, useSealedRecentStickers, useStickerPeek,
+  type Sticker, type StickerPack,
+} from '@/entities/sticker';
 import { recentStickersKey, stickerPacksKey, useStoredValue } from '@/shared/api/offlineStore';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 
@@ -40,6 +43,7 @@ export const StickerTab = ({ onPick, onManage, filter }: StickerTabProps) => {
   const { peekRef, peekIndex } = useStickerPeek();
   const storedPacks = useStoredValue<StickerPack[]>(stickerPacksKey);
   const storedRecent = useStoredValue<Sticker[]>(recentStickersKey);
+  const sealedRecent = useSealedRecentStickers();
   const packList = packs.currentData ?? storedPacks;
   const label = (emoji: string) => translations.stickerLabel.replace('{emoji}', emoji);
   const manage = onManage && (
@@ -58,7 +62,7 @@ export const StickerTab = ({ onPick, onManage, filter }: StickerTabProps) => {
     return packs.isError && !packs.isFetching ? message(translations.stickersUnavailable, () => { void packs.refetch(); }) : message(translations.loading);
   }
   const keep = (stickers: Sticker[], title: string) => (filter ? stickers.filter((sticker) => filter(sticker, title)) : stickers);
-  const recentStickers = keep(recent.currentData ?? storedRecent ?? [], '');
+  const recentStickers = keep(mergeRecentStickers(sealedRecent, recent.currentData ?? storedRecent ?? []), '');
   const filled = packList.map((pack) => ({ ...pack, stickers: keep(pack.stickers, pack.title) })).filter((pack) => pack.stickers.length > 0);
   if (!filled.length && !recentStickers.length) return message(filter ? translations.noSearchResults : translations.noStickerPacks);
   const all = [...recentStickers, ...filled.flatMap((pack) => pack.stickers)];

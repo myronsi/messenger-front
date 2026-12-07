@@ -4,7 +4,7 @@ import { DownloadButton } from './DownloadButton';
 import type { EntityId } from '@/shared/api/entityId';
 import type { Translations } from '@/shared/contexts/LanguageContext';
 import React from 'react';
-import { Message } from '../model/types';
+import type { Message, MessageSticker } from '../model/types';
 import { resolveMediaUrl } from '@/shared/lib/resolveMediaUrl';
 import { FileTypeConfig, genericFileType } from '@/shared/contexts/fileTypesConfig';
 import AudioMessage from './AudioMessage';
@@ -34,6 +34,7 @@ import { useLinkPreviewsEnabled } from '@/shared/lib/linkPreviewSetting';
 
 interface MessageContentProps {
   message: Message;
+  sticker?: MessageSticker;
   isMobile: boolean;
   translations: Translations;
   getFileTypeConfig: (fileName: string) => FileTypeConfig | undefined;
@@ -47,6 +48,7 @@ interface MessageContentProps {
 
 const MessageContent: React.FC<MessageContentProps> = ({
   message,
+  sticker,
   isMobile,
   translations,
   getFileTypeConfig,
@@ -60,7 +62,8 @@ const MessageContent: React.FC<MessageContentProps> = ({
   const imageDrawing = useImageDrawing();
   const linkPreviews = useLinkPreviewsEnabled();
   const lowData = useLowDataMode();
-  if (message.sticker && !message.is_deleted && !mediaBroken) return <StickerMessage sticker={message.sticker} onBroken={onMediaBroken} />;
+  const shownSticker = sticker ?? (message.encrypted ? undefined : message.sticker);
+  if (shownSticker && !message.is_deleted && !mediaBroken) return <StickerMessage sticker={shownSticker} onBroken={onMediaBroken} />;
   if (!message.is_deleted && message.sealed_poll && message.encrypted) {
     return <SealedPollMessage message={message} sealed={message.sealed_poll} isMine={isOwnMessage(message)} />;
   }
