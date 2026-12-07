@@ -5,7 +5,7 @@ import ConfirmModal from '@/shared/ui/ConfirmModal';
 import { toast } from '@/shared/ui/sonner';
 import { useGetCurrentUserQuery } from '@/features/profile';
 import { GroupCreateModal, useCreateGroup } from '@/features/groups';
-import { isE2eeEnabled, useCanEncrypt } from '@/features/e2ee';
+import { isE2eeEnabled, ProtectMessagesBanner, useCanEncrypt } from '@/features/e2ee';
 import type { GroupMode } from '@/entities/chat';
 import { QrScannerDialog } from '@/features/auth';
 import { useAppWorkerRegistration } from '@/shared/lib/useAppWorkerRegistration';
@@ -117,6 +117,7 @@ const ChatsListComponent: React.FC<ChatsListComponentProps> = (props) => {
     <div ref={model.containerRef} className="h-full bg-background text-foreground flex flex-col relative">
       {header}
       {playerBar}
+      <ProtectMessagesBanner />
       {pendingRequests > 0 && onOpenRequests && (
         <button type="button" onClick={onOpenRequests}
           className="mx-3 mb-1 mt-2.5 flex items-center gap-3 rounded-xl bg-primary/10 px-3.5 py-3 text-left text-primary transition-colors hover:bg-primary/15">

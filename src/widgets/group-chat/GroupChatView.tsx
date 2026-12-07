@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { ChatHeaderSearch, PostCommentsContext, asChannelPosts, type Message, type ReactionInfo } from '@/entities/message';
 import { CommentThreadPanel } from '@/features/channel-comments';
 import { unescapeCurlyBraces, useSecuringMembers } from '@/features/chat-core';
-import { ContactVerification, HistoryLoading } from '@/features/e2ee';
+import { ContactVerification, HistoryLoading, SetupRequiredComposer, useSetupRequired } from '@/features/e2ee';
 import { SetupNeededComposer } from '@/features/group-encryption';
 import { useE2eeSetupState } from '@/shared/lib/e2eeSetupState';
 import { fillTemplate } from '@/shared/lib/fillTemplate';
@@ -58,6 +58,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
   const securing = useSecuringMembers(String(chatId));
   const groupEncryptionText = useLanguage().translations.groupEncryption;
   const setupNeeded = useE2eeSetupState() === 'needed' && encrypted;
+  const setupRequired = useSetupRequired();
   const channel = isChannelMode(groupDetails?.group_mode);
   const suspended = channel && isSuspendedChannel(groupDetails);
   const canPost = canPostAs(groupDetails?.group_mode, groupDetails?.current_user_role) && !suspended;
@@ -147,7 +148,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
             {fillTemplate(groupEncryptionText.securing, { count: securing.toLocaleString() })}
           </p>
         )}
-        {setupNeeded ? <SetupNeededComposer /> : canPost ? <MessageComposer
+        {setupNeeded ? <SetupNeededComposer /> : canPost && setupRequired ? <SetupRequiredComposer /> : canPost ? <MessageComposer
           ref={messageInputRef}
           draftRef={composerDraftRef} setReplyTo={setReplyTo} setEditingMessage={setEditingMessage}
           replyTo={replyTo}

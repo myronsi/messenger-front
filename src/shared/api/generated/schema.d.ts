@@ -291,6 +291,13 @@ export interface paths {
          * Create or regenerate a recovery key after password and second-factor confirmation
          * @description Success also opens the calling session's E2EE re-auth grant for 300 seconds, exactly like `POST /e2ee/reauth`,
          *     so a setup flow can write protected `e2ee` keys next without sending the same two-factor code again.
+         *
+         *     `password` may be left out while the session holds the grant that a completed sign-in opened (registration,
+         *     password, two-factor or passkey sign-in, or the session-limit step for one of those; never a QR sign-in, and
+         *     none during the 24 hours after an account recovery). A grant from `POST /e2ee/reauth` or from an earlier key
+         *     change does not count, and the key change ends the sign-in grant, so it skips the password once. `code` is
+         *     still required while two-factor is on. Without such a grant a missing password answers `403
+         *     invalid_credentials` as before.
          */
         post: operations["replaceRecoveryKey"];
         delete?: never;
@@ -6708,7 +6715,8 @@ export interface components {
             new_recovery_verifier?: components["schemas"]["RecoveryVerifier"];
         };
         ReplaceRecoveryKeyRequest: {
-            password: string;
+            /** @description Required unless the session holds the grant of a completed sign-in (see `replaceRecoveryKey`). */
+            password?: string;
             code?: string;
             /** @description Sets a recovery key made on the device instead of a server-made one; the response then has no `recovery_key`. */
             recovery_verifier?: components["schemas"]["RecoveryVerifier"];
@@ -7182,6 +7190,11 @@ export interface components {
         RecentEmoji: string;
         ClientSettings: {
             appearance: components["schemas"]["AppearanceSettings"] | null;
+            /**
+             * @description When a device first showed the history-protection setup prompt to this account; `null` until one did. The
+             *     server keeps the first value written, so every device counts the same 7 days from it.
+             */
+            e2ee_setup_prompted_at: components["schemas"]["Timestamp"] | null;
             /** @description Newest first. */
             recent_emoji: components["schemas"]["RecentEmoji"][];
             /** @description Newest first. */
@@ -7196,6 +7209,12 @@ export interface components {
         /** @description Only the parts to replace. Duplicates in the lists are dropped, keeping the first. */
         UpdateClientSettingsRequest: {
             appearance?: components["schemas"]["AppearanceSettings"];
+            /**
+             * @description Set once, when a device first shows the history-protection setup prompt. Only the first value is stored:
+             *     later values are ignored and it cannot be cleared. A time in the future is stored as the server's current
+             *     time.
+             */
+            e2ee_setup_prompted_at?: components["schemas"]["Timestamp"];
             recent_emoji?: components["schemas"]["RecentEmoji"][];
             recent_reactions?: components["schemas"]["RecentEmoji"][];
         };
@@ -7834,6 +7853,14 @@ export interface components {
             /** @description Which server key made the tag */
             key_id: string;
         };
+        /**
+         * @description The franking commitment of an encrypted request's first message. A request has no server stamp (`tag`,
+         *     `key_id`): the first message is stamped when the request is approved and it becomes a message.
+         */
+        E2EERequestFranking: {
+            /** @description `HMAC-SHA-256(franking key, text)`, unpadded base64 */
+            commitment: string;
+        };
         RequestReportRequest: {
             reason: components["schemas"]["ContentReportReason"];
             /**
@@ -7858,16 +7885,21 @@ export interface components {
             /** @description The 32-byte franking key from inside the ciphertext, unpadded base64. */
             franking_key: string;
         };
-        /** @description `text` for a `text` message, `content` for a `file` or `voice` message. */
+        /**
+         * @description `text` for a plain `m.text` message, `content` for every other sealed content: a `file` or `voice` message,
+         *     and a poll, sticker, location, contact or import header. Only a `text` message may send `text`.
+         */
         FrankedMessage: {
             message_id: components["schemas"]["Id"];
             /** @description The decrypted text, exactly as the sender committed to it. */
             text?: string;
             /**
-             * @description The whole decrypted content of a `file` or `voice` message (`docs/e2ee-media.md`), which the server checks
-             *     in Matrix canonical JSON. For the reported message the server keeps the keys of its files (not of
-             *     thumbnails or display copies) wrapped, only while the report is open, so moderators can see them; for the
-             *     other messages it keeps only caption and file names.
+             * @description The whole decrypted content (without the franking key), which the server checks in Matrix canonical JSON,
+             *     the same bytes the sender committed to. Any message type may send it. For a `file` or `voice` message
+             *     (`docs/e2ee-media.md`) the server keeps the keys of the reported message's files (not of thumbnails or
+             *     display copies) wrapped, only while the report is open, so moderators can see them; for the other messages
+             *     it keeps only caption and file names. For any other content it keeps `body` (at most 4096 characters) as
+             *     the verified text; content without a string `body` answers `422`.
              */
             content?: {
                 [key: string]: unknown;
@@ -8953,6 +8985,11 @@ export interface components {
              *     it when the request is approved (it becomes the first message), rejected, or either account is deleted.
              */
             preview_encrypted?: components["schemas"]["E2EEEnvelope"];
+            /**
+             * @description With `preview_encrypted`: the franking commitment the requester sent with it. The client checks it against
+             *     the decrypted text and franking key before it offers to report the request.
+             */
+            preview_franking?: components["schemas"]["E2EERequestFranking"];
             /**
              * @description Direct-message requests between two set-up people: the id the chat gets when the request is approved,
              *     reserved when the request was made. The chat is encrypted from the start.

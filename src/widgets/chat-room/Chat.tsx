@@ -23,7 +23,7 @@ import { useGetCurrentUserQuery } from '@/features/profile';
 import { useGetBlockedUsersQuery } from '@/entities/user';
 import { useChatRequest } from './model/useChatRequest';
 import ChatRequestBanner from './ui/ChatRequestBanner';
-import { ContactVerification } from '@/features/e2ee';
+import { ContactVerification, SetupRequiredComposer, useSetupRequired } from '@/features/e2ee';
 import { useVoiceVideoBlocked } from './model/useVoiceVideoBlocked';
 import { DeletedChatFooter } from './ui/DeletedChatFooter';
 import { MessagePins, type PinChatContext } from '@/features/message-pins';
@@ -39,6 +39,7 @@ const Chat: React.FC<ChatProps> = ({ chatId, chatName, chatDisplayName, interloc
   const [presence, setPresence] = useState({ is_online: !!interlocutorIsOnline, last_seen: interlocutorLastSeen || null });
 
   const isPreview = !isPersistedId(chatId);
+  const setupRequired = useSetupRequired();
 
   const { data: blockedUsersData } = useGetBlockedUsersQuery();
   const voiceVideoBlocked = useVoiceVideoBlocked(chatId, username);
@@ -229,7 +230,7 @@ const Chat: React.FC<ChatProps> = ({ chatId, chatName, chatDisplayName, interloc
       </ImageDrawingProvider>
       {!interlocutorDeleted && !isBlockedByMe && (
         <div ref={composerRef} className={`pointer-events-none absolute inset-x-0 bottom-0 z-30 motion-composer ${selection.active || isSearchOpen ? 'is-hidden' : ''}`}>
-          <MessageComposer
+          {setupRequired ? <SetupRequiredComposer /> : <MessageComposer
             ref={messageInputRef}
             draftRef={composerDraftRef} setReplyTo={setReplyTo} setEditingMessage={setEditingMessage}
             messageInput={isPreview ? previewMessageInput : undefined}
@@ -256,7 +257,7 @@ const Chat: React.FC<ChatProps> = ({ chatId, chatName, chatDisplayName, interloc
             onVoiceUploadProgress={updateOptimisticUploadProgress}
             onVoiceUploadError={markOptimisticUploadFailed}
             onVoiceUploadComplete={settleOptimisticUpload}
-          />
+          />}
         </div>
       )}
       {!interlocutorDeleted && isBlockedByMe && (

@@ -3,6 +3,7 @@ import { getAccessToken } from '@/shared/auth/session';
 import type { SignupPasskey, SignupProtection } from '@/shared/auth/signupProtection';
 import { getTokenSession, getTokenSubject } from '@/shared/auth/tokenClaims';
 import { isOnboardingClosed } from '@/shared/lib/e2eeOnboarding';
+import { requestE2eeSetupRefresh } from '@/shared/lib/e2eeSetupState';
 import { reauthWithRecoveryKey } from './accountApi';
 import { RuntimeNotReady, type CryptoRuntime, type RuntimeStatus } from './cryptoRuntime';
 import { markSetupStarted } from './interruptedSetup';
@@ -71,6 +72,7 @@ export const createSignupProtection = (deps: SignupProtectionDeps = browserDeps)
       await whenRuntimeReady(runtime, deps.readyTimeoutMs);
       await protectHistory({ runtime, api: deps.api, reauth: () => deps.reauth(verifier) }, key, undefined, pendingKeyId);
       clearSetupMarker(userId);
+      requestE2eeSetupRefresh();
       return runtime;
     } catch (error) {
       isOnboardingClosed(error);
