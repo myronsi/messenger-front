@@ -74,6 +74,17 @@ describe('the unconfirmed sender icon next to the time', () => {
     expect(screen.queryByTestId('encrypted-unconfirmed')).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['a location', { msgtype: 'm.location', lat: 1, lon: 2 }],
+    ['a contact', { msgtype: 'io.messenger.contact', user_id: '7' }],
+    ['a sticker', { msgtype: 'io.messenger.sticker', sticker_id: '3' }],
+    ['a file', { msgtype: 'm.file', url: 'u' }],
+  ])('shows the icon for %s read with forwarded keys', (_name, content) => {
+    state.value = { kind: 'text', text: '', confirmed: false, content };
+    renderTime();
+    expect(screen.getByTestId('encrypted-unconfirmed')).toBeInTheDocument();
+  });
+
   it('shows no icon for a plain message', () => {
     renderTime({ ...message, encrypted: undefined });
     expect(screen.queryByTestId('encrypted-unconfirmed')).not.toBeInTheDocument();
