@@ -1,8 +1,10 @@
 import { matrixRoom, matrixUser, serverNameOf, type Envelope } from '../model/encryptedChats';
 import type { DecryptResult, RoomCrypto } from '../model/roomCrypto';
 import type { SessionRecords } from '../model/storeKey';
+import { fitsText, POLL_MSGTYPE, QUESTION_MAX } from '@/shared/e2eePolls/pollLimits';
 
 export const PAGE_TIMEOUT_MS = 2_000;
+export const LOCK_WAIT_MS = 2_000;
 export const PUSH_DECRYPT_MESSAGE = 'e2ee-push-decrypt';
 
 export interface PushToRead {
@@ -19,15 +21,20 @@ export interface PushSession {
 }
 
 export interface PushLocks {
-  request<T>(name: string, options: { ifAvailable: true }, task: (lock: unknown) => Promise<T>): Promise<T>;
+  request<T>(name: string, options: { ifAvailable: true } | { signal: AbortSignal }, task: (lock: unknown) => Promise<T>): Promise<T>;
+}
+
+export interface PageClient {
+  postMessage(message: unknown, transfer: Transferable[]): void;
 }
 
 export interface PushTextDeps {
   locks: PushLocks;
   session(account: string): Promise<PushSession | null>;
   decrypt(session: PushSession, read: PushToRead): Promise<string | null>;
-  askPage(read: PushToRead, timeoutMs: number): Promise<string | null>;
+  pages(): Promise<readonly PageClient[]>;
   timeoutMs?: number;
+  lockWaitMs?: number;
 }
 
 const ID = /^\d+$/;
@@ -53,13 +60,25 @@ export const pushText = async (data: Record<string, unknown>, account: string, d
   try {
     const session = await deps.session(account);
     if (!session) return null;
-    const own = await deps.locks.request(`e2ee-crypto:${session.sessionId}`, { ifAvailable: true }, async (lock) => (
-      lock ? { text: await deps.decrypt(session, read).catch(() => null) } : null
-    ));
+    const lockName = `e2ee-crypto:${session.sessionId}`;
+    const decryptOwn = async () => ({ text: await deps.decrypt(session, read).catch(() => null) });
+    const own = await deps.locks.request(lockName, { ifAvailable: true }, async (lock) => (lock ? decryptOwn() : null));
     if (own) return own.text;
-    return await deps.askPage(read, deps.timeoutMs ?? PAGE_TIMEOUT_MS);
+    const pages = await deps.pages();
+    if (pages.length) return await askPages(pages, read, deps.timeoutMs ?? PAGE_TIMEOUT_MS);
+    return (await waitForLock(deps.locks, lockName, deps.lockWaitMs ?? LOCK_WAIT_MS, decryptOwn)).text;
   } catch {
     return null;
+  }
+};
+
+const waitForLock = async <T,>(locks: PushLocks, name: string, ms: number, task: () => Promise<T>) => {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), ms);
+  try {
+    return await locks.request(name, { signal: stop.signal }, task);
+  } finally {
+    clearTimeout(timer);
   }
 };
 
@@ -73,11 +92,15 @@ export const ownedSession = async (records: Pick<SessionRecords, 'ids' | 'get'>,
   return owned.length === 1 ? owned[0] : null;
 };
 
-export const decryptedPushText = (result: DecryptResult) => (
-  result.kind === 'decrypted' && result.content.msgtype === 'm.text' && typeof result.content.body === 'string' && result.content.body
-    ? result.content.body
-    : null
+export const pollPushText = (content: Record<string, unknown> | undefined) => (
+  content?.msgtype === POLL_MSGTYPE && fitsText(content.question, QUESTION_MAX) ? `📊 ${content.question.trim()}` : null
 );
+
+export const decryptedPushText = (result: DecryptResult) => {
+  if (result.kind !== 'decrypted') return null;
+  if (result.content.msgtype === POLL_MSGTYPE) return pollPushText(result.content);
+  return result.content.msgtype === 'm.text' && typeof result.content.body === 'string' && result.content.body ? result.content.body : null;
+};
 
 export const decryptPushWith = async (room: Pick<RoomCrypto, 'decrypt'>, session: PushSession, read: PushToRead) => {
   const server = serverNameOf(session.userId);
@@ -85,10 +108,6 @@ export const decryptPushWith = async (room: Pick<RoomCrypto, 'decrypt'>, session
     sender: matrixUser(read.senderId, server), eventId: `$${read.messageId}`, sentAt: 0, content: { ...read.envelope },
   }));
 };
-
-export interface PageClient {
-  postMessage(message: unknown, transfer: Transferable[]): void;
-}
 
 export const askPages = (pages: readonly PageClient[], read: PushToRead, timeoutMs: number) => new Promise<string | null>((resolve) => {
   if (!pages.length) {
