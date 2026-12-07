@@ -2,7 +2,7 @@ import { apiClient } from '@/shared/api/client';
 import type { components } from '@/shared/api/generated/schema';
 import { messageModel } from '@/shared/api/goModels';
 import { contractData } from '@/shared/api/tasks';
-import { forgetEncryptedChat, forgetEncryptedTexts } from '@/shared/lib/encryptedText';
+import { forgetEncryptedChat, forgetEncryptedTexts, wipeDecryptedTexts } from '@/shared/lib/encryptedText';
 import type { OfflineDb } from './offlineDb';
 import { getOfflineDb, setOfflineCursorInit } from './offlineSession';
 
@@ -71,6 +71,7 @@ const run = async () => {
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const result = contractData(await apiClient.GET('/sync/changes', { params: { query: { cursor: next } } }));
     if (result.reset_required) {
+      await wipeDecryptedTexts();
       await db.clearData();
       await db.setCursor(result.next_cursor);
       changes.push({ type: 'reset' });
