@@ -67,6 +67,8 @@ export const chat = {
   messageEncryptionChanged: "El cifrado de este chat cambió mientras se enviaba el mensaje. Vuelve a intentarlo.",
   encryptionLineOlder: "Los mensajes por encima de esta línea no están cifrados de extremo a extremo.",
   encryptionLineAll: "Los mensajes están cifrados de extremo a extremo.",
+  encryptionStart: "Los mensajes de este chat están cifrados de extremo a extremo. Solo las personas de este chat pueden leerlos.",
+  encryptionLearnMore: "Más información",
   encryptedMessage: "Mensaje cifrado",
   reactionLimit: "Puedes añadir hasta 20 reacciones",
   encryptedWaiting: "Esperando la clave de este mensaje",

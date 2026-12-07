@@ -67,6 +67,8 @@ export const chat = {
   messageEncryptionChanged: "Die Verschlüsselung dieses Chats hat sich beim Senden geändert. Versuch es erneut.",
   encryptionLineOlder: "Nachrichten über dieser Linie sind nicht Ende-zu-Ende-verschlüsselt.",
   encryptionLineAll: "Nachrichten sind Ende-zu-Ende-verschlüsselt.",
+  encryptionStart: "Nachrichten in diesem Chat sind Ende-zu-Ende-verschlüsselt. Nur die Personen in diesem Chat können sie lesen.",
+  encryptionLearnMore: "Mehr erfahren",
   encryptedMessage: "Verschlüsselte Nachricht",
   reactionLimit: "Du kannst höchstens 20 Reaktionen hinzufügen",
   encryptedWaiting: "Warte auf den Schlüssel für diese Nachricht",

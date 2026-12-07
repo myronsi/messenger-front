@@ -15,6 +15,7 @@ import { TypingBubble } from '@/entities/typing';
 import ScrollToBottomButton from './ScrollToBottomButton';
 import { LoadingPill } from './LoadingPill';
 import { ChatGalleryContext, isVisualMediaMessage, Message, MessageChatContext, MessageItem, pendingImportIds, useChatGalleryEntries, playAudio, ReactionInfo, type MessageSelection } from '@/entities/message';
+import { EncryptionStartNotice, encryptionStart } from '@/entities/message';
 import { useFileTypes } from '@/shared/contexts/fileTypesConfig';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { useChatCovered } from '@/shared/contexts/ChatCoveredContext';
@@ -59,7 +60,7 @@ interface MessageListProps {
   onScrollStart?: () => void;
   selection?: MessageSelection;
   onSwipeReply?: (message: Message) => void;
-  chatId?: EntityId;
+  chatId?: EntityId; encrypted?: boolean;
   bottomAction?: React.ReactNode;
 }
 
@@ -67,11 +68,7 @@ const MESSAGE_LIST_BOTTOM_SPACE = 'pb-32 md:pb-36';
 
 const MessageList = memo(forwardRef<HTMLDivElement, MessageListProps>((props, ref) => {
   const {
-    messages: allMessages,
-    username,
-    userId,
-    interlocutorDeleted,
-    firstUnreadMessageId,
+    messages: allMessages, username, userId, interlocutorDeleted, firstUnreadMessageId,
     onMessageClick,
     onAvatarClick,
     highlightedMessageId,
@@ -115,6 +112,7 @@ const MessageList = memo(forwardRef<HTMLDivElement, MessageListProps>((props, re
   if (latchedBoundaryRef.current.key !== scrollToBottomKey) latchedBoundaryRef.current = { key: scrollToBottomKey, id: null };
 
   const messages = useMemo(() => allMessages.filter((message) => !message.is_deleted || message.is_deleting || message.removed_by_moderation), [allMessages]);
+  const encryption = useMemo(() => encryptionStart(messages, !!props.encrypted, hasMoreMessages), [messages, props.encrypted, hasMoreMessages]);
   // Latched per chat so the separator doesn't jump as messages become read.
   const visibleUnreadBoundaryId = (() => {
     if (latchedBoundaryRef.current.id !== null) return latchedBoundaryRef.current.id;
@@ -222,6 +220,7 @@ const MessageList = memo(forwardRef<HTMLDivElement, MessageListProps>((props, re
       )}
       <div ref={setContentRef} className={`px-[10px] pt-[calc(1.5rem+var(--pinned-inset,0px))] md:w-2/3 md:mx-auto md:px-0 [&>:not([hidden])~:not([hidden])]:mt-(--chat-gap) ${bottomSpaceClass}`} style={bottomSpaceStyle}>
         {isLoadingOlderMessages && <LoadingPill label={translations.loading} />}
+        {encryption.notice && !isLoadingInitialMessages && messageWindow.start === 0 && <EncryptionStartNotice />}
         {messages.length === 0 && (isLoadingInitialMessages ? <DelayedSpinner label={translations.loading} className="h-[55vh]" /> : (
           <div className="flex h-[55vh] items-center justify-center text-sm text-muted-foreground">{translations.noMessagesYet || 'No messages yet'}</div>
         ))}
@@ -239,6 +238,7 @@ const MessageList = memo(forwardRef<HTMLDivElement, MessageListProps>((props, re
               message={message}
               prevMessage={prevMessage}
               nextMessage={nextMessage}
+              contentBefore={message.system_event?.kind === 'encryption_enabled' ? encryption.contentBefore(index) : undefined}
               replyMessage={message.reply_to ? messagesById.get(message.reply_to) ?? message.reply_preview : undefined}
               userId={userId}
               isGroup={isGroup}

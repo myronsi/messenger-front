@@ -97,7 +97,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
         send={encrypted && encryptedUpload ? encryptedDrawingSender(encryptedUpload) : undefined}>
       <PostCommentsContext.Provider value={comments.handlers}>
       <MessageList
-        chatId={chatId}
+        chatId={chatId} encrypted={encrypted}
         messages={shownMessages}
         username={username}
         userId={currentUserId}

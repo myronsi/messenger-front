@@ -3,7 +3,7 @@ import { bubble, deleteAccounts, encryptionLine, reopenChat, signedUp, signedUpW
 import { acceptChatRequestIfPresent, openChatFromList, openPreviewChat, sendMessage } from './helpers';
 
 const OLDER = 'Messages above this line are not end-to-end encrypted.';
-const ALL = 'Messages are end-to-end encrypted.';
+const ALL = /^Messages in this chat are end-to-end encrypted\. Only people in this chat can read them\./;
 const CLEAR_URL = /\/chats\/[^/]+\/clear$/;
 
 test.describe('E2EE old history clear on a backend with E2EE on', () => {
