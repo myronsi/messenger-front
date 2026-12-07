@@ -49,6 +49,7 @@ interface MessageItemProps {
   message: Message;
   prevMessage: Message | null;
   nextMessage: Message | null;
+  contentBefore?: boolean;
   replyMessage?: Message;
   userId: EntityId;
   isGroup: boolean;
@@ -84,8 +85,8 @@ interface MessageItemProps {
   onSwipeReply?: (message: Message) => void;
 }
 const MessageItem: React.FC<MessageItemProps> = ({
-  message, prevMessage, nextMessage, replyMessage, userId, isGroup, showImportedName = false, isImage: isImageMessage, isMobile, showNewMessagesMarker,
-  nextShowsNewMessagesMarker, translations, interlocutorDeleted, isHighlighted, isContextHighlighted, messageRefs,
+  message, prevMessage, nextMessage, contentBefore, replyMessage, userId, isGroup, showImportedName = false, isImage: isImageMessage, isMobile,
+  showNewMessagesMarker, nextShowsNewMessagesMarker, translations, interlocutorDeleted, isHighlighted, isContextHighlighted, messageRefs,
   firstUnreadMarkerRef, getFormattedDateLabel, getMessageTime, isOwnMessage, getFileTypeConfig,
   renderMessageContent, onPlayAudio,
   onMessageClick, onClick, onAvatarClick, onReplyClick,
@@ -152,7 +153,7 @@ const MessageItem: React.FC<MessageItemProps> = ({
   const dateSeparator = showDateSeparator && isValidTimestamp(message.timestamp) && <DateSeparator label={getFormattedDateLabel(message.timestamp)} />;
   if (message.system_event) {
     const isMe = (id?: EntityId | null) => !!id && isOwnMessage({ ...message, is_own: false, sender_id: id, sender_username: null, sender: '' });
-    return <>{dateSeparator}<SystemMessageLine event={message.system_event} isMe={isMe} hasOlder={!!prevMessage} /></>;
+    return <>{dateSeparator}<SystemMessageLine event={message.system_event} isMe={isMe} hasOlder={contentBefore ?? !!prevMessage} /></>;
   }
   if (message.removed_by_moderation) {
     return <>{dateSeparator}<RemovedMessageLine message={message} isMine={isMine} time={timeLabel} rowRef={setRowRef} /></>;

@@ -6,6 +6,7 @@ import { systemEventText } from '../model/systemEvents';
 import { useMessageChatId } from '../model/messageChat';
 import { requestDeleteOlder } from '../model/olderHistoryRequest';
 import { EmojiText } from '@/shared/ui/CustomEmoji';
+import { EncryptionStartNotice } from './EncryptionStartNotice';
 
 interface SystemMessageLineProps {
   event: SystemEventInfo;
@@ -13,14 +14,14 @@ interface SystemMessageLineProps {
   hasOlder?: boolean;
 }
 
-const EncryptionLine = ({ hasOlder }: { hasOlder: boolean }) => {
+const EncryptionLine = () => {
   const { translations } = useLanguage();
   const chatId = useMessageChatId();
   return (
-    <div data-testid="system-message" data-encryption-line={hasOlder ? 'older' : 'all'} className="motion-message flex justify-center px-4">
+    <div data-testid="system-message" data-encryption-line="older" className="motion-message flex justify-center px-4">
       <p className="max-w-[85%] rounded-2xl bg-accent/80 px-3 py-1 text-center text-xs text-accent-foreground">
-        {hasOlder ? translations.encryptionLineOlder : translations.encryptionLineAll}
-        {hasOlder && chatId !== undefined && (
+        {translations.encryptionLineOlder}
+        {chatId !== undefined && (
           <button type="button" onClick={() => requestDeleteOlder(chatId)}
             className="ml-1 rounded-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
             {translations.chatCleanup.older.action}
@@ -33,7 +34,7 @@ const EncryptionLine = ({ hasOlder }: { hasOlder: boolean }) => {
 
 const SystemMessageLine: React.FC<SystemMessageLineProps> = ({ event, isMe, hasOlder = false }) => {
   const { translations } = useLanguage();
-  if (event.kind === 'encryption_enabled') return <EncryptionLine hasOlder={hasOlder} />;
+  if (event.kind === 'encryption_enabled') return hasOlder ? <EncryptionLine /> : <EncryptionStartNotice />;
   return (
     <div data-testid="system-message" className="motion-message flex justify-center px-4">
       <div className="max-w-[85%] rounded-full bg-accent/80 px-3 py-1 text-center text-xs text-accent-foreground">
