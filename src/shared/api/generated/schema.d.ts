@@ -291,6 +291,13 @@ export interface paths {
          * Create or regenerate a recovery key after password and second-factor confirmation
          * @description Success also opens the calling session's E2EE re-auth grant for 300 seconds, exactly like `POST /e2ee/reauth`,
          *     so a setup flow can write protected `e2ee` keys next without sending the same two-factor code again.
+         *
+         *     `password` may be left out while the session holds the grant that a completed sign-in opened (registration,
+         *     password, two-factor or passkey sign-in, or the session-limit step for one of those; never a QR sign-in, and
+         *     none during the 24 hours after an account recovery). A grant from `POST /e2ee/reauth` or from an earlier key
+         *     change does not count, and the key change ends the sign-in grant, so it skips the password once. `code` is
+         *     still required while two-factor is on. Without such a grant a missing password answers `403
+         *     invalid_credentials` as before.
          */
         post: operations["replaceRecoveryKey"];
         delete?: never;
@@ -6715,7 +6722,8 @@ export interface components {
             new_recovery_verifier?: components["schemas"]["RecoveryVerifier"];
         };
         ReplaceRecoveryKeyRequest: {
-            password: string;
+            /** @description Required unless the session holds the grant of a completed sign-in (see `replaceRecoveryKey`). */
+            password?: string;
             code?: string;
             /** @description Sets a recovery key made on the device instead of a server-made one; the response then has no `recovery_key`. */
             recovery_verifier?: components["schemas"]["RecoveryVerifier"];
@@ -7189,6 +7197,11 @@ export interface components {
         RecentEmoji: string;
         ClientSettings: {
             appearance: components["schemas"]["AppearanceSettings"] | null;
+            /**
+             * @description When a device first showed the history-protection setup prompt to this account; `null` until one did. The
+             *     server keeps the first value written, so every device counts the same 7 days from it.
+             */
+            e2ee_setup_prompted_at: components["schemas"]["Timestamp"] | null;
             /** @description Newest first. */
             recent_emoji: components["schemas"]["RecentEmoji"][];
             /** @description Newest first. */
@@ -7203,6 +7216,12 @@ export interface components {
         /** @description Only the parts to replace. Duplicates in the lists are dropped, keeping the first. */
         UpdateClientSettingsRequest: {
             appearance?: components["schemas"]["AppearanceSettings"];
+            /**
+             * @description Set once, when a device first shows the history-protection setup prompt. Only the first value is stored:
+             *     later values are ignored and it cannot be cleared. A time in the future is stored as the server's current
+             *     time.
+             */
+            e2ee_setup_prompted_at?: components["schemas"]["Timestamp"];
             recent_emoji?: components["schemas"]["RecentEmoji"][];
             recent_reactions?: components["schemas"]["RecentEmoji"][];
         };
