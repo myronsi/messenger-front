@@ -1,6 +1,7 @@
 export { useChatTransport } from './model/useChatTransport';
 export { useChatSocket } from './model/useChatSocket';
 export { useMessageEvents } from './model/useMessageEvents';
+export { useEncryptionCatchUp } from './model/encryptionCatchUp';
 export { useMessageSender } from './model/useMessageSender';
 export { useMessageHistory } from './model/useMessageHistory';
 export { useUnsentMessageStorage } from './model/unsentMessageStorage';

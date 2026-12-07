@@ -23,6 +23,7 @@ import { useGetCurrentUserQuery } from '@/features/profile';
 import { useGetBlockedUsersQuery } from '@/entities/user';
 import { useChatRequest } from './model/useChatRequest';
 import ChatRequestBanner from './ui/ChatRequestBanner';
+import { PlainFallbackNotice } from './ui/PlainFallbackNotice';
 import { ContactVerification } from '@/features/e2ee';
 import { SetupRequiredGate } from '@/shared/ui/SetupRequiredComposer';
 import { useVoiceVideoBlocked } from './model/useVoiceVideoBlocked';
@@ -130,14 +131,7 @@ const Chat: React.FC<ChatProps> = ({ chatId, chatName, chatDisplayName, interloc
     setIsClosing(false);
   };
 
-  const {
-    handleMessageClick,
-    onOpenReactionMenu,
-    onOpenProfile,
-    interlocutorAvatar,
-    jumpToSearchResult,
-    onScrollStart,
-  } = useChatInteractions({
+  const { handleMessageClick, onOpenReactionMenu, onOpenProfile, interlocutorAvatar, jumpToSearchResult, onScrollStart } = useChatInteractions({
     chatName, username, userId, interlocutorDeleted, interlocutorAvatarUrl, messages,
     contextMenu, setContextMenu, reactionMenu, setReactionMenu, setIsClosing,
     closeMenus, messageRefs, onOpenUserProfile, setIsUserProfileOpen, scrollToMessage,
@@ -187,6 +181,7 @@ const Chat: React.FC<ChatProps> = ({ chatId, chatName, chatDisplayName, interloc
       {request.isRequest && !isSearchOpen && <ChatRequestBanner request={request} chatName={chatName} displayName={chatDisplayName || chatName}
         avatar={interlocutorAvatar} translations={translations} onOpenProfile={onOpenProfile} />}
       {encryptedPeerId && !isSearchOpen && <ContactVerification userId={encryptedPeerId} name={chatDisplayName || chatName} banner />}
+      {!isSearchOpen && <PlainFallbackNotice username={username} chatName={chatName} />}
       <ImageDrawingProvider chatId={chatId} enabled={!isPreview && (!encrypted || !!encryptedUpload)} onSent={settleOptimisticUpload}
         send={encrypted && encryptedUpload ? encryptedDrawingSender(encryptedUpload) : undefined}>
       <MessageList

@@ -36,10 +36,10 @@ const deferred = <T,>() => {
   return { promise, resolve, reject };
 };
 
-const setup = (onChatCreated = vi.fn()) => {
+const setup = (onChatCreated = vi.fn(), translations = {} as Translations) => {
   const hook = renderHook(() => usePreviewChat({
     chatId: -5, chatName: 'bob', chatDisplayName: 'Bob', username: 'alice', userId: '1',
-    directDraftDisabled: false, directDraftReason: null, translations: {} as Translations,
+    directDraftDisabled: false, directDraftReason: null, translations,
     initialPendingApprovalRequest: false, initialPendingApprovalMessage: '', onChatCreated,
   }));
   return { ...hook, onChatCreated };
@@ -91,6 +91,21 @@ describe('usePreviewChat', () => {
     expect(mocks.undo).toHaveBeenCalledOnce();
     expect(result.current.previewFailedMessages).toHaveLength(1);
     expect(result.current.previewFailedMessages[0].delivery_error).toBeTruthy();
+  });
+
+  it.each([
+    ['a network error', new TypeError('Failed to fetch'), 'NOT SENT'],
+    ['a server error', { status: 503, data: null }, 'NOT SENT'],
+    ['a refusal by the privacy settings', { status: 403, data: { code: 'forbidden' } }, 'PRIVACY'],
+  ])('names %s as such on the failed first message', async (_case, error, text) => {
+    mocks.createChat.mockReturnValue({ unwrap: () => Promise.reject(error) });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const translations = { messageNotSent: 'NOT SENT', messageNotDeliveredPrivacy: 'PRIVACY' } as unknown as Translations;
+    const { result } = setup(vi.fn(), translations);
+
+    await act(async () => { await result.current.handleSendMessagePreview(); });
+
+    expect(result.current.previewFailedMessages[0].delivery_error).toBe(text);
   });
 
   it('creates the chat once, without a first message, when two messages are sent in the same tick and sends both in order', async () => {

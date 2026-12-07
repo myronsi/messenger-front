@@ -8,8 +8,8 @@ import { formatDateLabel, formatTime } from '@/shared/utils/dateFormatters';
 
 
 import {
-  unescapeCurlyBraces, useChatSocket, useChatTransport, useEncryptingSocket, useLatest, useMessageEvents, useMessageHistory, useMessageSender,
-  useUnsentMessageStorage, useServerOutbox,
+  unescapeCurlyBraces, useChatSocket, useChatTransport, useEncryptingSocket, useEncryptionCatchUp, useLatest, useMessageEvents, useMessageHistory,
+  useMessageSender, useUnsentMessageStorage, useServerOutbox,
   type ServerEvent,
 } from '@/features/chat-core';
 import type { ComposerDraftHandle } from '@/features/message-composer';
@@ -67,7 +67,7 @@ export const useChat = (
     currentUserIdRef, onBackRef, translationsRef, setModal,
   });
 
-  const { encrypted, encryptPayload, encryptedPeerId } = useDirectEncryption(chatId, username);
+  const { encrypted, encryptPayload, encryptedPeerId, refreshEncryption } = useDirectEncryption(chatId, username);
   const reactionFailed = useCallback(() => toast.error(translationsRef.current.messageNotEncrypted), [translationsRef]);
   const reactionSocketRef = useEncryptingSocket(wsRef, encryptPayload, reactionFailed);
   const {
@@ -90,6 +90,10 @@ export const useChat = (
   });
 
   useUnsentMessageStorage({ chatId, messages, setMessages, resend: resendPending, notConfirmed: translations.messageDeliveryNotConfirmed });
+  const onEncryptionConflict = useEncryptionCatchUp({
+    encrypted, messages, refresh: refreshEncryption, resend: resendPending,
+    fail: (messageId) => markMessageFailed(messageId, translationsRef.current.messageEncryptionChanged),
+  });
   useServerOutbox({ chatId, setMessages, username, senderId: currentUserId, translationsRef });
 
   const handleExtraEvent = useCallback((event: ServerEvent) => {
@@ -104,7 +108,7 @@ export const useChat = (
 
   const handleSocketEvent = useMessageEvents({
     chatId, username, transport, currentUserIdRef, translationsRef, onBackRef, setMessages, setModal,
-    markMessageFailed, markLatestPendingMessageFailed, chatDeletedKey: 'chatDeleted', onExtraEvent: handleExtraEvent,
+    markMessageFailed, markLatestPendingMessageFailed, chatDeletedKey: 'chatDeleted', onExtraEvent: handleExtraEvent, onEncryptionConflict,
   });
 
   useChatSocket({

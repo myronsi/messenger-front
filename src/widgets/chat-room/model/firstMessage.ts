@@ -1,5 +1,6 @@
 import { apiClient } from '@/shared/api/client';
-import { contractData } from '@/shared/api/tasks';
+import type { components } from '@/shared/api/generated/schema';
+import { ContractProblem, contractData } from '@/shared/api/tasks';
 import { EncryptionUnavailable, encryptText } from '@/shared/lib/encryptedText';
 import type { CreateChatArgs, CreateChatResponse } from '@/entities/chat';
 
@@ -15,9 +16,29 @@ export interface FirstMessage {
 export interface FirstMessageDeps {
   ownId: string | null;
   createWith: (field: FirstField) => Promise<CreateChatResponse>;
+  onPlainFallback?: () => void;
 }
 
 const MODE_CONFLICTS = new Set(['chat_encrypted', 'chat_not_encrypted']);
+export const SEND_RETRY_DELAYS_MS = [1_000, 3_000];
+
+export const transientFailure = (error: unknown) => (
+  error instanceof ContractProblem ? error.status >= 500 : error instanceof TypeError
+);
+
+const pause = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
+
+const postMessage = async (chatId: string, body: components['schemas']['SendMessageRequest']) => {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return contractData(await apiClient.POST('/chats/{chat_id}/messages', { params: { path: { chat_id: chatId } }, body }));
+    } catch (error) {
+      const wait = SEND_RETRY_DELAYS_MS[attempt];
+      if (wait === undefined || !transientFailure(error)) throw error;
+      await pause(wait);
+    }
+  }
+};
 
 export const modeConflict = (error: unknown) => {
   const { status, data } = (error ?? {}) as { status?: unknown; data?: { code?: unknown } | null };
@@ -35,24 +56,24 @@ const sealed = async (chatId: string, memberIds: string[], body: string) => {
   return { encrypted: envelope, franking_commitment: frankingCommitment };
 };
 
-const readEncrypted = async (chatId: string) => !!contractData(await apiClient.GET('/chats/{chat_id}', {
+export const readEncryptedSince = async (chatId: string) => contractData(await apiClient.GET('/chats/{chat_id}', {
   params: { path: { chat_id: chatId } },
-})).encrypted_since;
+})).encrypted_since ?? null;
 
-export const sendToChat = async (chatId: string, encrypted: boolean, memberIds: string[], message: FirstMessage) => {
-  const post = async (asEnvelope: boolean) => contractData(await apiClient.POST('/chats/{chat_id}/messages', {
-    params: { path: { chat_id: chatId } },
-    body: {
-      client_temp_id: message.clientTempId, type: 'text',
-      ...(asEnvelope ? await sealed(chatId, memberIds, message.content) : { content: message.content }),
-    },
-  }));
+const readEncrypted = async (chatId: string) => !!await readEncryptedSince(chatId);
+
+export const sendToChat = async (chatId: string, encrypted: boolean, memberIds: string[], message: FirstMessage, onPlainFallback?: () => void) => {
+  const post = async (asEnvelope: boolean) => postMessage(chatId, {
+    client_temp_id: message.clientTempId, type: 'text',
+    ...(asEnvelope ? await sealed(chatId, memberIds, message.content) : { content: message.content }),
+  });
   try {
     await post(encrypted);
   } catch (error) {
     if (!modeConflict(error)) throw error;
     const now = await readEncrypted(chatId);
     if (now === encrypted) throw error;
+    if (!now) onPlainFallback?.();
     await post(now);
   }
 };
@@ -70,6 +91,7 @@ const attachToRequest = async (response: CreateChatResponse, memberIds: string[]
     if (!again.approval_required) return again;
     const current = again.reserved_chat_id == null ? null : String(again.reserved_chat_id);
     if (current === reserved) throw error;
+    if (reserved && !current) deps.onPlainFallback?.();
     return deps.createWith(await field(current));
   }
 };
@@ -85,10 +107,10 @@ export const sendFirstMessage = async (
     const answer = await attachToRequest(response, memberIds, message.content, deps);
     if (answer.approval_required) return 'request';
     if (answer.chat_id == null) throw new Error('Chat was not created');
-    await sendToChat(String(answer.chat_id), !!answer.encrypted, memberIds, message);
+    await sendToChat(String(answer.chat_id), !!answer.encrypted, memberIds, message, deps.onPlainFallback);
     return 'sent';
   }
   if (response.chat_id == null) throw new Error('Chat was not created');
-  await sendToChat(String(response.chat_id), !!response.encrypted, memberIds, message);
+  await sendToChat(String(response.chat_id), !!response.encrypted, memberIds, message, deps.onPlainFallback);
   return 'sent';
 };

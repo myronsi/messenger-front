@@ -8,7 +8,8 @@ import { useGetCurrentUserQuery } from '@/features/profile';
 import { useAppDispatch } from '@/shared/hooks/redux';
 import type { ComposerDraftHandle } from '@/features/message-composer';
 import {
-  useChatTransport, useEncryptingSocket, useLatest, useMessageHistory, useMessageSender, useServerOutbox, useUnsentMessageStorage,
+  useChatTransport, useEncryptingSocket, useEncryptionCatchUp, useLatest, useMessageHistory, useMessageSender, useServerOutbox,
+  useUnsentMessageStorage,
 } from '@/features/chat-core';
 import { toast } from '@/shared/ui/sonner';
 import { useImportedHistorySync } from '@/features/chat-import';
@@ -82,6 +83,10 @@ export const useGroupChatScreen = ({
     chatId, messages, setMessages, resend: sender.resendPending, notConfirmed: rawTranslations.messageDeliveryNotConfirmed,
   });
   useServerOutbox({ chatId, setMessages, username, senderId: currentUserId, translationsRef });
+  const onEncryptionConflict = useEncryptionCatchUp({
+    encrypted: encryption.encrypted, messages, refresh: refreshGroupDetails, resend: sender.resendPending,
+    fail: (messageId) => sender.markMessageFailed(messageId, translationsRef.current.messageEncryptionChanged),
+  });
 
   useGroupChatSocket({
     token, chatId, username, translations, transport, currentUserIdRef, translationsRef, onBackRef,
@@ -89,6 +94,7 @@ export const useGroupChatScreen = ({
     markMessageFailed: sender.markMessageFailed, markLatestPendingMessageFailed: sender.markLatestPendingMessageFailed,
     onReconnected: () => { sender.resendUnconfirmed(); void history.catchUpAfterReconnect(); },
     onOpened: () => { void history.catchUpAfterReconnect(true); },
+    onEncryptionConflict,
   });
 
   const {
