@@ -32,6 +32,8 @@ export const callApiStatus = async (page: Page, path: string, method: string, bo
 };
 
 export const encryptionLine = (page: Page) => page.getByTestId('system-message').filter({ hasText: /end-to-end encrypted\./ });
+export const encryptionStartNotice = (page: Page) => page.locator('[data-encryption-line="start"]');
+export const switchLine = (page: Page) => page.locator('[data-encryption-line="older"]');
 export const bubble = (page: Page, text: string) => page.locator('[data-message-id]').filter({ hasText: text });
 export const notDecrypted = /Encrypted message|Waiting for the key for this message|This message can't be decrypted|Sent from a device its owner hasn't verified/;
 
@@ -143,7 +145,10 @@ export const newEncryptedChat = async (anna: Person, ben: Person, opener: string
   expect(JSON.stringify(history), 'plaintext on the server').not.toContain(opener);
   expect(history.items.map((item) => item.type), 'a new encrypted chat has no encryption_enabled line').toEqual(['text']);
   expect(history.items[0].encrypted?.ciphertext).toBeTruthy();
-  for (const page of [anna.page, ben.page]) await expect(encryptionLine(page)).toHaveCount(0);
+  for (const page of [anna.page, ben.page]) {
+    await expect(encryptionStartNotice(page)).toBeVisible({ timeout: 30_000 });
+    await expect(switchLine(page)).toHaveCount(0);
+  }
   return chatId;
 };
 

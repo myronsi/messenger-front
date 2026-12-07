@@ -4,7 +4,7 @@ import { useSettingsLayout } from '../model/settingsLayout';
 import { PageBackHeader } from '@/shared/ui/PageBackHeader';
 import type { EntityId } from '@/shared/api/entityId';
 import { isGoApi } from '@/shared/api/goSocket';
-import { requestContentReport } from '@/entities/message';
+import { requestContentReport, UnconfirmedSenderIcon } from '@/entities/message';
 import { requestReportOf } from '../model/requestReport';
 import React from 'react';
 import { Check, Flag, Inbox, MessageSquare, X } from 'lucide-react';
@@ -24,7 +24,7 @@ function RequestPreview({ request }: { request: ApprovalRequest }) {
       className={`mt-2 rounded-md bg-muted px-3 py-2 text-sm ${preview.text === null ? 'italic text-muted-foreground' : 'text-foreground'}`}>
       {preview.text ?? translations.encryptedMessage}
       {!preview.confirmed && (
-        <span data-testid="encrypted-unconfirmed" className="mt-1 block text-xs opacity-70">{translations.encryptedUnconfirmed}</span>
+        <UnconfirmedSenderIcon label={translations.encryptedUnconfirmed} hint={translations.encryptedUnconfirmedHint} className="ml-1.5 align-[-1px] text-muted-foreground" />
       )}
     </div>
   );

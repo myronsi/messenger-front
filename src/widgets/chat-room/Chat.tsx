@@ -222,7 +222,7 @@ const Chat: React.FC<ChatProps> = ({ chatId, chatName, chatDisplayName, interloc
           isLoadingNewerMessages={isLoadingNewerMessages}
           onMarkMessagesRead={request.readMarker(markMessagesRead)}
           onResendMessage={!isPreview ? onListResend : undefined}
-          scrollToBottomKey={chatId}
+          scrollToBottomKey={chatId} encrypted={encrypted}
           onScrollStart={onListScrollStart}
           selection={isPreview ? undefined : selection}
           onSwipeReply={isPreview ? undefined : startReply}

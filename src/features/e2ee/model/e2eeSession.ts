@@ -4,6 +4,7 @@ import { endSession, getAccessToken, subscribeToAccessToken } from '@/shared/aut
 import { getTokenSession } from '@/shared/auth/tokenClaims';
 import { deleteIdbDatabase } from '@/shared/offline/idbBackend';
 import { createCryptoRuntime } from './cryptoRuntime';
+import { forgetDecryptedFor } from './decryptedEvents';
 import { storedHistoryMarks } from './historyMarks';
 import { createHistorySharing } from './historySharing';
 import { historySharingApi, joinLineOf } from './historySharingApi';
@@ -111,6 +112,7 @@ export const startE2eeSession = () => {
   const stopRealtime = realtime.subscribe({
     onOpen: () => runtime.requestSync(),
     onEvent: (event) => {
+      forgetDecryptedFor(event);
       if (event.type === 'e2ee_sync') runtime.requestSync();
       if (event.type === 'message') {
         const line = joinLineOf(event.data.message);
