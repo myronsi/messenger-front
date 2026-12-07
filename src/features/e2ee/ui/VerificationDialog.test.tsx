@@ -126,6 +126,12 @@ describe('VerificationDialog', () => {
     expect(screen.getByRole('status')).toHaveTextContent("The emoji didn't match, so nothing was verified.");
   });
 
+  it('names a contact who asks by display name and @username, so a chosen name cannot pass as an own device', () => {
+    setViews([view({ userId: '@ben:messenger', own: false, id: '@ben:messenger|in' })]);
+    render(<VerificationDialog />);
+    expect(screen.getByRole('status')).toHaveTextContent('Ben (@ben) wants to verify you.');
+  });
+
   it('does not open for requests that ended before it saw them', () => {
     setViews([view({ stage: 'done' }), view({ id: '@u:messenger|old', stage: 'cancelled' })]);
     render(<VerificationDialog />);
@@ -136,7 +142,7 @@ describe('VerificationDialog', () => {
     const ben = { userId: '@ben:messenger', own: false, weStarted: true };
     setViews([view({ ...ben, id: '@ben:messenger|a' }), view({ ...ben, id: '@ben:messenger|b' })]);
     render(<VerificationDialog />);
-    expect(screen.getByRole('status')).toHaveTextContent('Waiting for Ben to accept');
+    expect(screen.getByRole('status')).toHaveTextContent('Waiting for Ben (@ben) to accept');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(flow.cancel.mock.calls.map(([id]) => id).sort()).toEqual(['@ben:messenger|a', '@ben:messenger|b']));
   });

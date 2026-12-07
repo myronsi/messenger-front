@@ -25,7 +25,9 @@ const cancelledText = (t: Texts, view: VerificationView) => {
 const usePeerName = (view: VerificationView) => {
   const id = localUserId(view.userId);
   const { data } = useGetUserByIdQuery(id, { skip: view.own || !id });
-  return data?.display_name || data?.username || id;
+  const handle = data?.username ? `@${data.username}` : '';
+  if (data?.display_name && handle) return `${data.display_name} (${handle})`;
+  return data?.display_name || handle || id;
 };
 
 const VerificationPanel = ({ view, siblings, flow, onClose }: {

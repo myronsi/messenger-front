@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { canonicalJson } from './canonicalJson';
 
@@ -18,5 +20,15 @@ describe('canonicalJson', () => {
 
   it('refuses numbers JSON cannot hold', () => {
     expect(() => canonicalJson({ n: Number.NaN })).toThrow();
+  });
+});
+
+describe('the canonical JSON vectors shared with the server (L146)', () => {
+  const file = JSON.parse(readFileSync(join(process.cwd(), 'src/shared/lib/canonicalJson.vectors.json'), 'utf8')) as {
+    vectors: { name: string; input: string; canonical: string }[];
+  };
+
+  it.each(file.vectors.map((vector) => [vector.name, vector] as const))('%s', (_name, vector) => {
+    expect(canonicalJson(JSON.parse(vector.input))).toBe(vector.canonical);
   });
 });
