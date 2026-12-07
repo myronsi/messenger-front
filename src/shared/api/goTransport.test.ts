@@ -168,6 +168,20 @@ describe('Go migration transport', () => {
     expect((await response.json()).history.map((item: { id: string; is_deleted: boolean }) => [item.id, item.is_deleted])).toEqual([[id, false], ['9', true]]);
   });
 
+  it('passes a binary upload chunk through byte for byte with its content type', async () => {
+    const chunk = new Uint8Array(3 * 1024 * 1024 + 7).map((_, index) => (index * 151 + 128) % 256);
+    const native = vi.fn().mockResolvedValue(json({ id: 'u1', received: chunk.length }));
+    await withGoTransport(native, base)(`${base}/upload-sessions/u1/chunks?offset=0`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: new Blob([chunk]),
+    });
+    const [target, init] = native.mock.calls[0] as [string, RequestInit];
+    const sent = new Uint8Array(await new Response(init.body).arrayBuffer());
+    expect(target).toBe(`${base}/upload-sessions/u1/chunks?offset=0`);
+    expect(new Headers(init.headers).get('Content-Type')).toBe('application/octet-stream');
+    expect(sent.length).toBe(chunk.length);
+    expect(sent.every((byte, index) => byte === chunk[index])).toBe(true);
+  });
+
   it('sends the current password when starting two-factor setup', async () => {
     const native = vi.fn().mockResolvedValue(json({ secret: 'test', otpauth_uri: 'otpauth://test' }));
     await withGoTransport(native, base)(`${base}/auth/me/2fa/setup`, {

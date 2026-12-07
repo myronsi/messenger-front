@@ -52,7 +52,7 @@ export const withGoTransport = (nativeFetch: typeof fetch, baseUrl: string): typ
   if (!['GET', 'HEAD'].includes(method)) {
     if (headers.get('Content-Type')?.includes('multipart/form-data')) form = await request.formData();
     else if (headers.get('Content-Type')?.includes('json')) data = await request.json();
-    else body = await request.text() || undefined;
+    else body = await request.arrayBuffer().then((bytes) => (bytes.byteLength ? bytes : undefined));
   }
   const send = (target: string, verb = 'GET', payload?: unknown, multipart?: FormData) => {
     const nextHeaders = new Headers(headers);
