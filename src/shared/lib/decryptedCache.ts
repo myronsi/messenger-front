@@ -17,6 +17,7 @@ interface Opened {
 }
 
 export const MAX_DECRYPTED_ENTRIES = 3000;
+const OWNER_LOCK = 'messenger-decrypted-texts-owner';
 const WRITE_DELAY_MS = 300;
 
 const encoder = new TextEncoder();
@@ -56,13 +57,17 @@ const unseal = async (scope: string, key: CryptoKey, record: SealedRecord): Prom
   }
 };
 
-const ownerKey = async (store: DecryptedBackend, scope: string) => {
+const exclusive = async (task: () => Promise<CryptoKey>): Promise<CryptoKey> => (
+  typeof navigator !== 'undefined' && navigator.locks ? await navigator.locks.request(OWNER_LOCK, task) : task()
+);
+
+const ownerKey = (store: DecryptedBackend, scope: string) => exclusive(async () => {
   const owner = await store.owner().catch(() => undefined);
   if (owner?.scope === scope && owner.key) return owner.key;
   const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   await store.reset({ scope, key });
   return key;
-};
+});
 
 const restore = async (store: DecryptedBackend, current: Opened) => {
   const key = await current.key;
@@ -121,9 +126,12 @@ const flushWrites = () => {
 
 export const keptText = (place: string, envelopeKey: string): CachedText | undefined => {
   const hit = kept.get(place);
-  if (!hit) return undefined;
-  if (hit.envelopeKey === envelopeKey) return hit.entry;
-  forgetPlaces([place]);
+  return hit?.envelopeKey === envelopeKey ? hit.entry : undefined;
+};
+
+export const forgetStaleText = (place: string | null, envelopeKey: string) => {
+  const hit = place === null ? undefined : kept.get(place);
+  if (place !== null && hit && hit.envelopeKey !== envelopeKey) forgetPlaces([place]);
   return undefined;
 };
 
