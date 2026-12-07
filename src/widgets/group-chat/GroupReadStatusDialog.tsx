@@ -5,9 +5,12 @@ import { EmojiText } from '@/shared/ui/CustomEmoji';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/shared/ui/dialog';
 import type { GroupParticipant } from './GroupProfileTypes';
 import type { GroupTranslations } from './groupChatTypes';
+import GroupPersonRow from './GroupPersonRow';
+import { groupPerson, type GroupMembersById } from './groupPeople';
 
 interface Props {
   readStatusMessage: Message | null;
+  members: GroupMembersById;
   unreadParticipants: GroupParticipant[];
   translations: GroupTranslations;
   getAvatarSrc: (avatarUrl?: string | null) => string;
@@ -15,7 +18,9 @@ interface Props {
   onClose: () => void;
 }
 
-const GroupReadStatusDialog: React.FC<Props> = ({ readStatusMessage, unreadParticipants, translations, getAvatarSrc, handleOpenUserProfile, onClose }) => (
+const GroupReadStatusDialog: React.FC<Props> = ({
+  readStatusMessage, members, unreadParticipants, translations, getAvatarSrc, handleOpenUserProfile, onClose,
+}) => (
   <Dialog open={!!readStatusMessage} onOpenChange={(open) => !open && onClose()}>
     <DialogContent className="max-w-md">
       <DialogHeader>
@@ -27,13 +32,8 @@ const GroupReadStatusDialog: React.FC<Props> = ({ readStatusMessage, unreadParti
           {(readStatusMessage?.read_by || []).length > 0 ? (
             <div className="space-y-2">
               {readStatusMessage?.read_by.map((read) => (
-                <button key={read.user_id} type="button" onClick={() => read.username && handleOpenUserProfile(read.username)} className="flex w-full items-center gap-3 rounded-md p-2 text-left hover:bg-accent">
-                  <AuthenticatedImage src={getAvatarSrc(read.avatar_url)} alt={read.display_name || read.username || ''} className="h-8 w-8 rounded-full object-cover" />
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-medium"><EmojiText text={read.display_name || read.username} /></div>
-                    {read.username && <div className="truncate text-xs text-muted-foreground">@{read.username}</div>}
-                  </div>
-                </button>
+                <GroupPersonRow key={read.user_id} person={groupPerson(read, members)} formerLabel={translations.formerMember || 'Former member'}
+                  getAvatarSrc={getAvatarSrc} onOpenProfile={handleOpenUserProfile} />
               ))}
             </div>
           ) : (
