@@ -5,6 +5,7 @@ import { ChatHeaderSearch, PostCommentsContext, asChannelPosts, type Message, ty
 import { CommentThreadPanel } from '@/features/channel-comments';
 import { unescapeCurlyBraces, useSecuringMembers } from '@/features/chat-core';
 import { ContactVerification, HistoryLoading } from '@/features/e2ee';
+import { SetupRequiredGate } from '@/shared/ui/SetupRequiredComposer';
 import { SetupNeededComposer } from '@/features/group-encryption';
 import { useE2eeSetupState } from '@/shared/lib/e2eeSetupState';
 import { fillTemplate } from '@/shared/lib/fillTemplate';
@@ -147,7 +148,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
             {fillTemplate(groupEncryptionText.securing, { count: securing.toLocaleString() })}
           </p>
         )}
-        {setupNeeded ? <SetupNeededComposer /> : canPost ? <MessageComposer
+        {setupNeeded ? <SetupNeededComposer /> : canPost ? <SetupRequiredGate><MessageComposer
           ref={messageInputRef}
           draftRef={composerDraftRef} setReplyTo={setReplyTo} setEditingMessage={setEditingMessage}
           replyTo={replyTo}
@@ -172,7 +173,7 @@ const GroupChatView: React.FC<{ model: GroupChatViewModel }> = ({ model }) => {
             members: groupDetails.participants,
             canMentionAll: !channel && (groupDetails.current_user_role === 'owner' || groupDetails.current_user_role === 'admin'),
           } : undefined}
-        /> : <ChannelFooter chatId={chatId} />}
+        /></SetupRequiredGate> : <ChannelFooter chatId={chatId} />}
       </div>
 
       {contextMenu && isPersistedId(currentUserId) && (

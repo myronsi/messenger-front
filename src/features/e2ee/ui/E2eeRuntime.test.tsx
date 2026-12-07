@@ -40,6 +40,8 @@ vi.mock('@/shared/lib/encryptedText', () => ({ setEncryptedTextProvider: vi.fn()
 vi.mock('../model/textProvider', () => ({ createTextProvider: () => ({}) }));
 vi.mock('./VerificationDialog', () => ({ VerificationDialog: () => null }));
 vi.mock('./SetupToJoinDialog', () => ({ SetupToJoinDialog: () => null }));
+vi.mock('./ProtectMessagesDialog', () => ({ ProtectMessagesDialog: () => null }));
+vi.mock('../model/useSetupPromptSync', () => ({ useSetupPromptSync: vi.fn() }));
 vi.mock('../model/useSignInUnlock', () => ({ useSignInUnlock: vi.fn() }));
 vi.mock('../model/useAskOwnDevices', () => ({ useAskOwnDevices: vi.fn() }));
 vi.mock('@/shared/lib/useOpenEncryptionSetup', () => ({ useOpenEncryptionSetup: () => vi.fn() }));

@@ -21,3 +21,20 @@ never has a second recovery key.
    gives PRF only on sign-in, with one more passkey prompt. A passkey without PRF is only a sign-in passkey, as before.
    The salt is the fixed history-unlock salt that passkey sign-in also asks for (`HISTORY_UNLOCK_PRF_SALT`), so the
    same registration (`passkey_signin_<hash>`) unlocks the history inside a later passkey sign-in.
+
+## Accounts from before end-to-end encryption
+
+Accounts made before sign-up setup have no history protection, so their direct chats stay unencrypted. When the
+app opens (also right after sign-in) and history protection is off, it shows **Protect your messages** once per load.
+
+1. **Same key step.** The dialog makes a new key K on the device and shows it in the recovery-key step (save it and
+   tick the box). It says that K replaces the old recovery key. Right after a sign-in (password, two-factor or
+   passkey; not QR) the server takes the new key without the password. Otherwise the dialog asks for the password
+   once. Then the usual setup (`protectHistory`) runs. Settings uses the same step (`protectionSetup.ts`).
+2. **Later, for 7 days.** The first time the dialog opens, the app stores the date in the synced client settings
+   (`e2ee_setup_prompted_at`); the server keeps the first value, so another device does not restart the count.
+   Until 7 days after it, **Later** closes the dialog, and a banner at the top of the chat list opens it again.
+3. **Then required.** After 7 days the dialog has no **Later**. Chats still open and read, but the composer of every
+   chat is replaced by a bar that opens the dialog, until the setup is done.
+4. **Set up elsewhere.** An account with history protection on another device is not asked to set it up again; it
+   keeps the verify or unlock path in Settings → History protection. An interrupted setup offers **Finish setup**.

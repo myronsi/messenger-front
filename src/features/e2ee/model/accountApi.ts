@@ -3,7 +3,7 @@ import { ApiProblem } from '@/shared/api/problem';
 import { keyApi } from './keyApi';
 
 export interface PasswordProof {
-  password: string;
+  password?: string;
   code?: string;
 }
 
@@ -11,7 +11,7 @@ const failed = (result: { error?: unknown; response: Response }) => new ApiProbl
 
 export const replaceWithDeviceRecoveryKey = async ({ password, code }: PasswordProof, verifier: string) => {
   const result = await apiClient.POST('/me/recovery-key', {
-    body: { password, recovery_verifier: verifier, ...(code ? { code } : {}) },
+    body: { ...(password ? { password } : {}), recovery_verifier: verifier, ...(code ? { code } : {}) },
   });
   if (!result.response.ok) throw failed(result);
 };

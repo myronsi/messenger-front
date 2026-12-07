@@ -24,6 +24,7 @@ import { useGetBlockedUsersQuery } from '@/entities/user';
 import { useChatRequest } from './model/useChatRequest';
 import ChatRequestBanner from './ui/ChatRequestBanner';
 import { ContactVerification } from '@/features/e2ee';
+import { SetupRequiredGate } from '@/shared/ui/SetupRequiredComposer';
 import { useVoiceVideoBlocked } from './model/useVoiceVideoBlocked';
 import { DeletedChatFooter } from './ui/DeletedChatFooter';
 import { MessagePins, type PinChatContext } from '@/features/message-pins';
@@ -229,7 +230,7 @@ const Chat: React.FC<ChatProps> = ({ chatId, chatName, chatDisplayName, interloc
       </ImageDrawingProvider>
       {!interlocutorDeleted && !isBlockedByMe && (
         <div ref={composerRef} className={`pointer-events-none absolute inset-x-0 bottom-0 z-30 motion-composer ${selection.active || isSearchOpen ? 'is-hidden' : ''}`}>
-          <MessageComposer
+          <SetupRequiredGate><MessageComposer
             ref={messageInputRef}
             draftRef={composerDraftRef} setReplyTo={setReplyTo} setEditingMessage={setEditingMessage}
             messageInput={isPreview ? previewMessageInput : undefined}
@@ -256,7 +257,7 @@ const Chat: React.FC<ChatProps> = ({ chatId, chatName, chatDisplayName, interloc
             onVoiceUploadProgress={updateOptimisticUploadProgress}
             onVoiceUploadError={markOptimisticUploadFailed}
             onVoiceUploadComplete={settleOptimisticUpload}
-          />
+          /></SetupRequiredGate>
         </div>
       )}
       {!interlocutorDeleted && isBlockedByMe && (
