@@ -41,12 +41,7 @@ export const EncryptedMessageText: React.FC<EncryptedMessageTextProps> = ({
     );
   }
   if (state?.kind === 'text' && !state.content) {
-    return (
-      <>
-        <MessageTextBody text={state.text} trailing={trailing} mentionsAll={message.mentions_all} />
-        {!state.confirmed && <span data-testid="encrypted-unconfirmed" className="mt-1 block text-xs opacity-70">{translations.encryptedUnconfirmed}</span>}
-      </>
-    );
+    return <MessageTextBody text={state.text} trailing={trailing} mentionsAll={message.mentions_all} />;
   }
   return (
     <span data-testid="encrypted-pending" className="inline-flex items-center gap-1.5 italic opacity-75">
