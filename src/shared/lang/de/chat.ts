@@ -75,6 +75,7 @@ export const chat = {
   encryptedUnverified: "Von einem Gerät gesendet, das sein Besitzer nicht bestätigt hat",
   encryptedFailed: "Diese Nachricht kann nicht entschlüsselt werden",
   encryptedUnconfirmed: "Der Absender kann auf diesem Gerät nicht bestätigt werden",
+  encryptedUnconfirmedHint: "Dieses Gerät hat den Schlüssel für diese Nachricht aus deiner Schlüsselsicherung oder von einem anderen Gerät bekommen und kann deshalb nicht bestätigen, wer sie gesendet hat.",
   encryptedFileDamaged: "Diese Datei ist beschädigt",
   encryptedFileFailed: "Diese Datei konnte nicht heruntergeladen werden",
   encryptedTooLong: "Die Beschriftung ist für eine verschlüsselte Nachricht zu lang. Kürze sie und versuche es noch einmal.",
