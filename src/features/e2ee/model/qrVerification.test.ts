@@ -95,6 +95,28 @@ describe('verifying a new own device with a QR code', () => {
     await scanned(pair, id, pair.newFlow, pair.oldFlow);
   }, 60_000);
 
+  it('keeps the open request when the new device asks again, so the trusted device still shows its code', async () => {
+    const pair = await ownDevices(flowOf);
+    const id = await requestedAndShown(pair);
+
+    expect(await pair.newFlow.verifyThisDevice()).toBe(id);
+    await pair.newFlow.refresh();
+    expect(stages(pair, id)).toEqual(['ready', 'qr-show']);
+    await scanned(pair, id, pair.newFlow, pair.oldFlow);
+    await pair.oldFlow.answerQrScanned(id, true);
+    await vi.waitFor(() => { pair.pump(); expect(stages(pair, id)).toEqual(['done', 'done']); }, WAIT);
+  }, 60_000);
+
+  it('starts a new request after the first was cancelled, and the trusted device shows a code for it', async () => {
+    const pair = await ownDevices(flowOf);
+    const first = await requestedAndShown(pair);
+    await pair.newFlow.cancel(first);
+    await vi.waitFor(() => { pair.pump(); expect(stages(pair, first)).toEqual(['cancelled', 'cancelled']); }, WAIT);
+
+    const second = await requestedAndShown(pair);
+    expect(second).not.toBe(first);
+  }, 60_000);
+
   it('leaves a device that only signed in, for example by QR sign-in, unverified and without secrets', async () => {
     const pair = await ownDevices(flowOf);
     for (let round = 0; round < 3; round += 1) {
