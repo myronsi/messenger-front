@@ -31,6 +31,7 @@ export interface KeptSecrets {
 export interface EngineStatus {
   crossSigning: boolean;
   backupVersion: string | null;
+  deviceVerified?: boolean;
 }
 
 export interface CryptoEngine extends RoomCrypto, Verifications {
@@ -176,9 +177,15 @@ export const createCryptoEngine = (machine: OlmMachine): CryptoEngine => {
       const crossSigning = await machine.crossSigningStatus();
       const backup = await machine.getBackupKeys();
       const enabled = await machine.isBackupEnabled();
+      const own = await machine.getDevice(machine.userId, machine.deviceId);
+      const identity = await machine.getIdentity(machine.userId);
+      const deviceVerified = !!own?.isCrossSignedByOwner() || (!!identity && 'trustsOurOwnDevice' in identity && identity.isVerified());
+      own?.free();
+      identity?.free();
       return {
         crossSigning: crossSigning.hasMaster && crossSigning.hasSelfSigning && crossSigning.hasUserSigning,
         backupVersion: enabled ? backup.backupVersion ?? null : null,
+        deviceVerified,
       };
     },
     async close() {

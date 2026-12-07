@@ -241,4 +241,30 @@ describe('crypto runtime', () => {
     await runtime.stop();
     expect(runtime.getState().status).toBe('stopped');
   });
+
+  it('lets waiting engine work run between sync pages, so a verification update is not held behind a long transfer', async () => {
+    const { runtime, server, api } = setup();
+    runtime.start(sessionId);
+    await until(runtime, 'ready');
+    await vi.waitFor(() => expect(server.oneTimeKeyCount(userId, sessionId)).toBeGreaterThan(0));
+    server.syncPageSize = 1;
+    for (let index = 0; index < 4; index += 1) server.queueToDevice(otherUser, userId, sessionId, 'io.messenger.e2ee.ping', { index });
+    const order: string[] = [];
+    const sync = api.sync;
+    let queued = false;
+    vi.spyOn(api, 'sync').mockImplementation(async (since) => {
+      order.push('sync');
+      if (!queued) {
+        queued = true;
+        void runtime.use(async () => { order.push('task'); });
+      }
+      return sync(since);
+    });
+
+    runtime.requestSync();
+
+    await vi.waitFor(() => expect(order.filter((step) => step === 'sync').length).toBeGreaterThanOrEqual(4));
+    expect(order.indexOf('task')).toBe(1);
+    await runtime.stop();
+  });
 });

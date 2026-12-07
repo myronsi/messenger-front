@@ -17,7 +17,7 @@ export const SECRET_NAMES = {
 export const DEFAULT_KEY_TYPE = 'm.secret_storage.default_key';
 
 export type SetupStep = 'cross-signing' | 'backup' | 'secret-storage' | 'done';
-export type ProtectionStatus = 'off' | 'on' | 'other-device';
+export type ProtectionStatus = 'off' | 'on' | 'finishing' | 'other-device';
 
 export interface SetupDeps {
   runtime: Pick<CryptoRuntime, 'use' | 'sessionKey'>;
@@ -159,5 +159,6 @@ export const readProtection = async ({ runtime, api }: StatusDeps): Promise<Prot
     api.getBackup(),
   ]);
   if (local.crossSigning && defaultKey && backup && local.backupVersion === backup.version) return 'on';
-  return defaultKey || backup ? 'other-device' : 'off';
+  if (!defaultKey && !backup) return 'off';
+  return local.deviceVerified && (!local.crossSigning || local.backupVersion === null) ? 'finishing' : 'other-device';
 };

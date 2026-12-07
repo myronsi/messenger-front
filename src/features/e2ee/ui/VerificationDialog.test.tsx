@@ -26,6 +26,8 @@ vi.mock('./QrCodeScanner', () => ({
     <button onClick={() => onProblem('denied')}>Fake deny</button>
   </>,
 }));
+const protection = vi.hoisted(() => ({ value: null as string | null }));
+vi.mock('../model/useProtection', () => ({ useProtection: (wanted: boolean) => (wanted ? protection.value : null) }));
 vi.mock('@/entities/user', () => ({ useGetUserByIdQuery: () => ({ data: { display_name: 'Ben', username: 'ben' } }) }));
 vi.mock('../model/useVerifications', async (importOriginal) => {
   const { useSyncExternalStore } = await import('react');
@@ -45,6 +47,7 @@ const view = (patch: Partial<VerificationView>): VerificationView => ({
 describe('VerificationDialog', () => {
   beforeEach(() => {
     views = [];
+    protection.value = null;
     openSetup.mockReset();
     Object.values(flow).forEach((mock) => mock.mockReset().mockResolvedValue(undefined));
   });
@@ -68,6 +71,21 @@ describe('VerificationDialog', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Your other device is verified and gets your keys.');
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByTestId('verification-dialog')).not.toBeInTheDocument();
+  });
+
+  it('says this device is verified at once and shows the key transfer finishing below it', () => {
+    setViews([view({ weStarted: true, stage: 'confirmed' })]);
+    protection.value = 'finishing';
+    const { rerender } = render(<VerificationDialog />);
+    act(() => setViews([view({ weStarted: true, stage: 'done' })]));
+
+    expect(screen.getAllByRole('status')[0]).toHaveTextContent('This device is verified.');
+    expect(screen.getByTestId('verification-finishing')).toHaveTextContent('Finishing setup… Keep your other device open for a moment.');
+
+    protection.value = 'on';
+    rerender(<VerificationDialog />);
+    expect(screen.queryByTestId('verification-finishing')).not.toBeInTheDocument();
+    expect(screen.getByTestId('verification-finished')).toHaveTextContent('Setup finished. Your history unlocks here.');
   });
 
   it('declines a sign-in that is not the user', async () => {
