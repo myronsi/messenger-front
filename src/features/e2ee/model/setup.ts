@@ -1,5 +1,6 @@
 import { problemCode, problemStatus } from '@/shared/api/problem';
 import { deriveSecretStorageKey } from '@/shared/auth/deviceRecoveryKey';
+import { wipeDecryptedTexts } from '@/shared/lib/encryptedText';
 import { RuntimeNotReady, type CryptoRuntime } from './cryptoRuntime';
 import { sendKeyRequests } from './sendKeyRequests';
 import type { ServerBackup } from './engine';
@@ -84,6 +85,7 @@ export const protectHistory = (
   if (!key) return Promise.reject(new RuntimeNotReady());
   const active = running.get(key);
   if (active) return active;
+  void wipeDecryptedTexts();
   const run = runSetup(deps, recoveryKey, onStep, pendingKeyId).finally(() => {
     if (running.get(key) === run) running.delete(key);
   });
