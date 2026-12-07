@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import type { components } from '@/shared/api/generated/schema';
 import { onAccountCleared } from '@/shared/auth/accountStorage';
+import { forgetPlaces, keepText, keptText, onKeptTexts, wipeDecryptedCache } from './decryptedCache';
 
 export type Envelope = components['schemas']['E2EEEnvelope'];
 
@@ -50,6 +51,7 @@ export type DecryptedTextListener = (read: EnvelopeToRead, text: string, header?
 const READING: EnvelopeText = { kind: 'reading' };
 const UNAVAILABLE: EnvelopeText = { kind: 'unavailable' };
 const FAILED: EnvelopeText = { kind: 'failed' };
+const WAITING = { kind: 'waiting' } as const;
 const WANTED_MAX = 2000;
 const pending = () => (provider ? READING : UNAVAILABLE);
 const cache = new Map<string, EnvelopeText>();
@@ -58,6 +60,9 @@ const bindings = new Map<string, string>();
 const ownSends = new Map<string, EnvelopeText>();
 const running = new Set<string>();
 const wanted = new Map<string, EnvelopeToRead>();
+const rechecks = new Map<string, EnvelopeToRead>();
+const checking = new Set<string>();
+const mounted = new Map<string, number>();
 const listeners = new Set<() => void>();
 const textListeners = new Set<DecryptedTextListener>();
 let provider: EncryptedTextProvider | null = null;
@@ -83,10 +88,35 @@ const bind = (read: EnvelopeToRead) => {
   if (place && !bindings.has(envelopeKey)) bindings.set(envelopeKey, place);
 };
 
-const store = (key: string, read: EnvelopeToRead, entry: EnvelopeText) => {
+const store = (key: string, read: EnvelopeToRead, entry: EnvelopeText, persist = true) => {
   cache.set(key, entry);
   const place = placeOf(read);
-  if (place && entry.kind === 'text') latest.set(place, entry);
+  if (!place || entry.kind !== 'text') return;
+  latest.set(place, entry);
+  if (persist) keepText(place, envelopeKeyOf(read.senderId, read.envelope), entry);
+};
+
+const sameText = (a: EnvelopeText | undefined, b: EnvelopeText) => a?.kind === b.kind && JSON.stringify(a) === JSON.stringify(b);
+
+const recheck = (key: string, read: EnvelopeToRead) => {
+  rechecks.set(key, read);
+  if (!provider || checking.has(key)) return;
+  checking.add(key);
+  const reading = provider;
+  void reading.read(read).catch(() => WAITING).then((result) => {
+    checking.delete(key);
+    if (provider !== reading || !rechecks.has(key) || result.kind === 'waiting') return;
+    rechecks.delete(key);
+    if (sameText(cache.get(key), result)) return;
+    const place = placeOf(read);
+    if (result.kind === 'text') store(key, read, result);
+    else {
+      cache.set(key, result);
+      if (place) latest.delete(place);
+      if (place) forgetPlaces([place]);
+    }
+    notify();
+  });
 };
 
 const cachedFor = (read: EnvelopeToRead, key: string) => {
@@ -94,11 +124,19 @@ const cachedFor = (read: EnvelopeToRead, key: string) => {
   const hit = cache.get(key);
   if (hit) return hit;
   const own = ownSends.get(ownKeyOf(read));
-  if (!own) return undefined;
+  if (own) {
+    bind(read);
+    ownSends.delete(ownKeyOf(read));
+    store(key, read, own);
+    return own;
+  }
+  const place = placeOf(read);
+  const restored = place ? keptText(place, envelopeKeyOf(read.senderId, read.envelope)) : undefined;
+  if (!restored) return undefined;
   bind(read);
-  ownSends.delete(ownKeyOf(read));
-  store(key, read, own);
-  return own;
+  store(key, read, restored, false);
+  queueMicrotask(() => recheck(key, read));
+  return restored;
 };
 let version = 0;
 const notify = () => {
@@ -121,11 +159,14 @@ const finished = (key: string, read: EnvelopeToRead, result: EnvelopeText) => {
   textListeners.forEach((listener) => (header ? listener(read, text, header) : listener(read, text)));
 };
 
+const visibleFirst = <T,>(entries: [string, T][]) => entries.sort(([a], [b]) => Number(mounted.has(b)) - Number(mounted.has(a)));
+
 const retryUnsettled = () => {
   generation += 1;
   for (const [key, entry] of cache) if (!settled(entry)) cache.delete(key);
   notify();
-  for (const [key, read] of [...wanted]) startReading(key, read);
+  for (const [key, read] of visibleFirst([...wanted])) startReading(key, read);
+  for (const [key, read] of visibleFirst([...rechecks])) recheck(key, read);
 };
 
 export const setEncryptedTextProvider = (next: EncryptedTextProvider | null) => {
@@ -167,7 +208,7 @@ function startReading(key: string, read: EnvelopeToRead) {
   running.add(key);
   const reading = provider;
   const started = generation;
-  void reading.read(read).catch(() => ({ kind: 'waiting' }) as const).then((result) => {
+  void reading.read(read).catch(() => WAITING).then((result) => {
     running.delete(key);
     if (provider !== reading) return;
     if (started === generation || settled(result)) store(key, read, result);
@@ -214,6 +255,15 @@ export const useEnvelopeText = (read: EnvelopeToRead | null): EnvelopeText | nul
   useEffect(() => {
     if (read && key && !cachedFor(read, key)) startReading(key, read);
   });
+  useEffect(() => {
+    if (!key) return undefined;
+    mounted.set(key, (mounted.get(key) ?? 0) + 1);
+    return () => {
+      const left = (mounted.get(key) ?? 1) - 1;
+      if (left > 0) mounted.set(key, left);
+      else mounted.delete(key);
+    };
+  }, [key]);
   return entry;
 };
 
@@ -228,11 +278,18 @@ function clearTexts() {
   ownSends.clear();
   running.clear();
   wanted.clear();
+  rechecks.clear();
+  checking.clear();
 }
 
 export const resetEncryptedTextCache = () => {
   clearTexts();
+  void wipeDecryptedCache();
   notify();
 };
+
+export { forgetEncryptedChat, forgetEncryptedTexts, keepEncryptedChatsOnly, wipeDecryptedCache as wipeDecryptedTexts } from './decryptedCache';
+
+onKeptTexts(notify);
 
 onAccountCleared(resetEncryptedTextCache);
