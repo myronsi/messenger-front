@@ -1,6 +1,6 @@
-import { expect, request, type Browser, type Page } from '@playwright/test';
+import { expect, request, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import {
-  acceptChatRequestIfPresent, closeProfile, confirmRecoveryReceipt, createEnglishContext, createSmokeUser, loginUser, openChatFromList, openPreviewChat,
+  acceptChatRequestIfPresent, closeProfile, confirmRecoveryReceipt, createEnglishContext, loginUser, openChatFromList, openPreviewChat,
   openProfile, openSecuritySetting, pageAccessToken, registerUser, sendMessage, waitForLoginPage, waitForMessenger, type SmokeUser,
 } from './helpers';
 
@@ -76,23 +76,34 @@ export const turnOnHistoryProtection = async (page: Page, user: SmokeUser) => {
   await closeProfile(page);
 };
 
-export const signedUp = async (browser: Browser, label: string) => {
+export const signedUp = async (browser: Browser, user: SmokeUser) => {
   const context = await createEnglishContext(browser);
   const page = await context.newPage();
-  const user = createSmokeUser(label);
   await registerUser(page, user);
   return { context, page, user };
 };
 
-export const signedUpWithoutProtection = async (browser: Browser, label: string) => {
-  const user = createSmokeUser(label);
+const register = async (api: APIRequestContext, user: SmokeUser) => {
+  const response = await api.post(`${process.env.E2E_API_URL}/auth/register`, {
+    data: { username: user.username, display_name: user.displayName, password: user.password, terms_version: ACCEPTED_TERMS, age_confirmed: true },
+  });
+  expect(response.ok(), `Registration returned HTTP ${response.status()}`).toBe(true);
+  return (await response.json() as { access_token: string }).access_token;
+};
+
+export const registerByApi = async (user: SmokeUser) => {
   const api = await request.newContext();
   try {
-    const response = await api.post(`${process.env.E2E_API_URL}/auth/register`, {
-      data: { username: user.username, display_name: user.displayName, password: user.password, terms_version: ACCEPTED_TERMS, age_confirmed: true },
-    });
-    expect(response.ok(), `Registration returned HTTP ${response.status()}`).toBe(true);
-    const { access_token: token } = await response.json() as { access_token: string };
+    return await register(api, user);
+  } finally {
+    await api.dispose();
+  }
+};
+
+export const signedUpWithoutProtection = async (browser: Browser, user: SmokeUser) => {
+  const api = await request.newContext();
+  try {
+    const token = await register(api, user);
     const signedOut = await api.post(`${process.env.E2E_API_URL}/auth/logout`, { headers: { Authorization: `Bearer ${token}` } });
     expect(signedOut.ok(), `Signing out the registration session returned HTTP ${signedOut.status()}`).toBe(true);
   } finally {
@@ -152,14 +163,6 @@ export const newEncryptedChat = async (anna: Person, ben: Person, opener: string
   return chatId;
 };
 
-export const deleteAccounts = async (people: Person[]) => {
-  for (const person of people) {
-    const answer = await callApiStatus(person.page, '/me', 'DELETE', { password: person.user.password }).catch(() => null);
-    expect.soft([200, 204], 'DELETE /me of a throwaway account, which the page transport reports as 200').toContain(answer?.status);
-    const after = await callApiStatus(person.page, '/me', 'GET', undefined).catch(() => null);
-    expect.soft(after?.status, 'GET /me after the account was deleted').not.toBe(200);
-  }
-};
 
 export type FrankedEntry = { message_id: string; text?: string; content?: Record<string, unknown>; franking_key: string };
 

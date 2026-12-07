@@ -53,15 +53,33 @@ These tests are skipped unless `E2E_E2EE=1`. The normal `smoke` job in `ci.yml` 
 
    `E2E_E2EE_SERVER_NAME` defaults to `messenger-dev`; set it when the backend uses another `E2EE_SERVER_NAME`. The two tests that run without `E2E_SESSION_LIMIT` take about 50 s together.
 
+3. When you are done, start the stack again without the override, so E2EE and the session limit are back to the development defaults:
+
+   ```sh
+   docker compose -f compose.dev.yaml up --detach --wait
+   ```
+
+Every test deletes the accounts it signed up when it ends, also when it fails, times out or a page crashes: the `throwaways` fixture in `throwaways.ts` records each account before it signs up and deletes it afterwards, through the open page or, if that is gone, by signing in with `/auth/login` and calling `DELETE /me`. Their sessions, keys and messages go with them. It also closes every browser context the test opened.
+
 ### Against staging
 
-The milestone 2, verification and milestone 3 tests also run against staging, through `playwright.staging.config.ts`. That config uses the deployed app and blocks the service worker, so the run always loads the newest build:
+The milestone 2, verification and milestone 3 tests also run against staging, through `playwright.staging.config.ts`. That config uses the deployed app and blocks the service worker, so the run always loads the newest build. The deployed front must be a build with `VITE_E2EE=true`, and the staging backend must run with `E2EE_SERVER_NAME` set; otherwise sign-up makes no device keys and every test fails at history protection:
 
 ```sh
 E2E_API_URL=https://staging.messenger.viserix.com/api/v2 E2E_E2EE=1 npx playwright test -c playwright.staging.config.ts go-e2ee -g "switches to encryption"
 ```
 
-The milestone 3 media tests run with `E2E_E2EE_FILES=1` (and `E2E_E2EE_PHOTOS=1` once F6b is deployed, `E2E_E2EE_VOICE=1` once F7 is deployed) and `go-e2ee-media` instead of `go-e2ee -g …`. The verification tests run as `go-e2ee-verify`. Count the passed tests in the report: a skipped test proves nothing. Unlike the milestone 1 and 2 tests, the verification and media tests delete both accounts at the end (`DELETE /me`).
+The milestone 3 media tests run with `E2E_E2EE_FILES=1` (and `E2E_E2EE_PHOTOS=1` once F6b is deployed, `E2E_E2EE_VOICE=1` once F7 is deployed) and `go-e2ee-media` instead of `go-e2ee -g …`. The verification tests run as `go-e2ee-verify`. Count the passed tests in the report: a skipped test proves nothing.
 
-- Each run creates two throwaway accounts, `smoke_e2ee_anna_*` and `smoke_e2ee_ben_*`. Their passwords and recovery keys exist only in the test run and are never printed. The prefix makes the accounts easy to find and delete later.
+- Each test creates throwaway accounts such as `smoke_e2ee_anna_*` and `smoke_e2ee_ben_*` and deletes them when it ends. Their passwords and recovery keys exist only in the test run and are never printed. A run that is killed (a cancelled job, a closed terminal) leaves its accounts; the sweep below deletes them.
 - The backend allows 20 registrations per IP and hour (`register_ip`). Every run uses two of them, so a `429` on `/auth/register` means the limit, not a bug.
+
+### Sweep leftover accounts
+
+`smoke-sweep.spec.ts` deletes the `smoke_e2ee_*` accounts that are more than two hours old, so a run still in progress keeps its own. The creation time is in the name. For each account it signs in with the smoke password (signing one session out when the session limit is reached) and calls `DELETE /me`. It registers one account of its own to search with and deletes that one too. It stops early when the backend answers `429`; run it again later. It is skipped unless `E2E_SWEEP=1`, so the normal smoke runs never delete anything.
+
+```sh
+E2E_API_URL=https://staging.messenger.viserix.com/api/v2 E2E_SWEEP=1 npx playwright test -c playwright.staging.config.ts smoke-sweep
+```
+
+The `swept` annotation in the report says how many accounts it found and deleted. Against the development stack, use `E2E_API_URL=http://localhost:8080/api/v2` and the default config.
