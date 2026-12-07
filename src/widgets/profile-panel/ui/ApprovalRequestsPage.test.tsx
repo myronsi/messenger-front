@@ -11,7 +11,7 @@ vi.mock('@/shared/lib/encryptedText', async (original) => ({
 vi.mock('@/shared/contexts/LanguageContext', () => ({
   useLanguage: () => ({
     translations: {
-      encryptedMessage: 'Encrypted message', encryptedUnconfirmed: "The sender can't be confirmed on this device", appShell: { messageRequests: 'Requests' },
+      encryptedMessage: 'Encrypted message', encryptedUnconfirmed: "The sender can't be confirmed on this device", encryptedUnconfirmedHint: 'Key from the backup', appShell: { messageRequests: 'Requests' },
       reject: 'Reject', approve: 'Approve', moderation: { report: 'Report' },
     },
   }),
@@ -50,7 +50,8 @@ describe('message requests', () => {
     mocks.peek.mockResolvedValue({ kind: 'text', text: 'hi from bob', confirmed: false });
     renderPage([encryptedRequest]);
     expect(await screen.findByText('hi from bob')).toBeInTheDocument();
-    expect(screen.getByTestId('encrypted-unconfirmed')).toHaveTextContent("The sender can't be confirmed on this device");
+    expect(screen.getByTestId('encrypted-unconfirmed')).toHaveAccessibleName("The sender can't be confirmed on this device");
+    expect(screen.queryByText('Key from the backup')).not.toBeInTheDocument();
   });
 
   it('shows "Encrypted message" while the key is missing, keeps the request answerable, and reads it once the key arrives', async () => {

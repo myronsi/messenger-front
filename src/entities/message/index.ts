@@ -23,7 +23,7 @@ export * from './model/audioLibrary'; export * from './model/playlistExports';
 export { startAudioSession } from './model/audioSession';
 export { attachmentIdFromUrl, messageAudioTrack } from './model/messageAudioTrack'; export { encryptedAudioTrack, encryptedTrack, shownMedia } from './model/encryptedAudio';
 export * from './model/trackActions';
-export { TrackMenu } from './ui/TrackMenu';
+export { TrackMenu } from './ui/TrackMenu'; export { UnconfirmedSenderIcon } from './ui/UnconfirmedSender';
 export { AddToPlaylistDialog, AddToPlaylistHost } from './ui/AddToPlaylistDialog';
 export { nextPlaybackSpeed, usePlaybackSpeed } from './model/playbackSpeed';
 export * from './model/reactionUsage'; export * from './model/reactionToggle';

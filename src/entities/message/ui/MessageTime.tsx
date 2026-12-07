@@ -10,6 +10,7 @@ import { IMPORT_SOURCE_NAMES } from '../model/importSourceName';
 import { fillTemplate } from '@/shared/lib/fillTemplate';
 import { History } from 'lucide-react';
 import { PostViews } from './PostViews';
+import { MessageUnconfirmedSender } from './UnconfirmedSender';
 
 const importedLabel = (message: Message, translations: Translations) => (message.import ? fillTemplate(translations.chatImport.importedFrom, {
   source: IMPORT_SOURCE_NAMES[message.import.source],
@@ -71,6 +72,7 @@ const MessageTime: React.FC<MessageTimeProps> = ({
       )}
       {message.view_count != null && !message.is_deleted && <PostViews count={message.view_count} translations={translations} />}
       {message.edited_at && <span>{translations.edited}</span>}
+      {message.encrypted && !message.is_deleted && <MessageUnconfirmedSender message={message} translations={translations} interactive={interactive} />}
       <span>{time}</span>
       {isMine && !message.delivery_error && (interactive && isGroup && !isUploading && !isPending && onOpenReadStatus ? (
         <button type="button" aria-label={translations.readBy} className="inline-flex items-center gap-0.5 transition-colors duration-150" onClick={(event) => {
