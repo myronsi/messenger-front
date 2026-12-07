@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import type { components } from '@/shared/api/generated/schema';
 import { onAccountCleared } from '@/shared/auth/accountStorage';
-import { forgetPlaces, keepText, keptText, onKeptTexts, wipeDecryptedCache } from './decryptedCache';
+import { forgetPlaces, forgetStaleText, keepText, keptText, onKeptTexts, wipeDecryptedCache } from './decryptedCache';
 
 export type Envelope = components['schemas']['E2EEEnvelope'];
 
@@ -53,6 +53,7 @@ const UNAVAILABLE: EnvelopeText = { kind: 'unavailable' };
 const FAILED: EnvelopeText = { kind: 'failed' };
 const WAITING = { kind: 'waiting' } as const;
 const WANTED_MAX = 2000;
+export const OWN_SENDS_MAX = 200;
 const pending = () => (provider ? READING : UNAVAILABLE);
 const cache = new Map<string, EnvelopeText>();
 const latest = new Map<string, EnvelopeText>();
@@ -119,24 +120,24 @@ const recheck = (key: string, read: EnvelopeToRead) => {
   });
 };
 
-const cachedFor = (read: EnvelopeToRead, key: string) => {
+const peekFor = (read: EnvelopeToRead, key: string) => {
   if (replayed(read)) return FAILED;
-  const hit = cache.get(key);
+  const hit = cache.get(key) ?? ownSends.get(ownKeyOf(read));
   if (hit) return hit;
-  const own = ownSends.get(ownKeyOf(read));
-  if (own) {
-    bind(read);
-    ownSends.delete(ownKeyOf(read));
-    store(key, read, own);
-    return own;
-  }
   const place = placeOf(read);
-  const restored = place ? keptText(place, envelopeKeyOf(read.senderId, read.envelope)) : undefined;
-  if (!restored) return undefined;
+  return place ? keptText(place, envelopeKeyOf(read.senderId, read.envelope)) : undefined;
+};
+
+const cachedFor = (read: EnvelopeToRead, key: string) => {
+  const seen = peekFor(read, key);
+  if (seen === FAILED || (seen && cache.get(key) === seen)) return seen;
+  if (!seen) return forgetStaleText(placeOf(read), envelopeKeyOf(read.senderId, read.envelope));
   bind(read);
-  store(key, read, restored, false);
-  queueMicrotask(() => recheck(key, read));
-  return restored;
+  const own = ownSends.get(ownKeyOf(read)) === seen;
+  if (own) ownSends.delete(ownKeyOf(read));
+  store(key, read, seen, own);
+  if (!own) queueMicrotask(() => recheck(key, read));
+  return seen;
 };
 let version = 0;
 const notify = () => {
@@ -194,6 +195,7 @@ export const encryptText = async (text: TextToEncrypt) => {
   if (!provider) throw new EncryptionUnavailable();
   const { envelope, frankingKey, frankingCommitment } = await provider.encrypt(text);
   const own = text.keepOwn === false ? null : provider.ownUserId();
+  if (own && ownSends.size >= OWN_SENDS_MAX) ownSends.delete(ownSends.keys().next().value as string);
   if (own) ownSends.set(ownKeyOf({ chatId: text.chatId, senderId: own, envelope }), {
     kind: 'text', text: text.body, confirmed: true, frankingKey, frankingCommitment, ...(text.content ? { content: text.content } : {}),
   });
@@ -251,7 +253,7 @@ const subscribe = (listener: () => void) => {
 
 export const useEnvelopeText = (read: EnvelopeToRead | null): EnvelopeText | null => {
   const key = read ? keyOf(read) : null;
-  const entry = useSyncExternalStore(subscribe, () => (read && key ? cachedFor(read, key) ?? pending() : read ? pending() : null));
+  const entry = useSyncExternalStore(subscribe, () => (read && key ? peekFor(read, key) ?? pending() : read ? pending() : null));
   useEffect(() => {
     if (read && key && !cachedFor(read, key)) startReading(key, read);
   });
