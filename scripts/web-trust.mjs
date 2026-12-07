@@ -23,6 +23,15 @@ export const holdsOriginal = (file, data, files) => {
 
 export const sriSha384 = (data) => `sha384-${createHash("sha384").update(data).digest("base64")}`;
 
+export const PUSH_BUNDLE_GLOB = "assets/e2ee-push-*.js";
+
+export const pushBundleFile = (code) => `assets/e2ee-push-${sha256Hex(code).slice(0, 10)}.js`;
+
+export const importPushBundleFirst = (importScripts, url) => {
+  if (!url) throw new Error("the push bundle was not built, so the service worker cannot import it");
+  return [url, ...importScripts.filter((script) => script !== url)];
+};
+
 const TAG = /<(script|link)\b[^>]*>/gi;
 
 const attribute = (tag, name) => new RegExp(`\\s${name}\\s*=\\s*"([^"]*)"`, "i").exec(tag)?.[1] ?? null;

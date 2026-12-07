@@ -6,10 +6,16 @@ export class WasmIntegrityError extends Error {
 
 export const isWasmIntegrityFailure = (error: unknown) => error instanceof Error && error.message === WASM_INTEGRITY_FAILED;
 
+const BASE64_CHUNK = 0x8000;
+
 const base64 = (bytes: ArrayBuffer) => {
-  let text = '';
-  for (const byte of new Uint8Array(bytes)) text += String.fromCharCode(byte);
-  return btoa(text);
+  const view = new Uint8Array(bytes) as Uint8Array & { toBase64?: () => string };
+  if (typeof view.toBase64 === 'function') return view.toBase64();
+  const parts: string[] = [];
+  for (let start = 0; start < view.length; start += BASE64_CHUNK) {
+    parts.push(String.fromCharCode(...view.subarray(start, start + BASE64_CHUNK)));
+  }
+  return btoa(parts.join(''));
 };
 
 export const fetchVerifiedWasm = async (url: string, integrity: string, fetchImpl: typeof fetch = fetch) => {

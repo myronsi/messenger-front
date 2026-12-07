@@ -8,7 +8,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
-import { addHtmlIntegrity, CRYPTO_WASM_FILE, sriSha384 } from "./scripts/web-trust.mjs";
+import {
+  addHtmlIntegrity, CRYPTO_WASM_FILE, importPushBundleFirst, PUSH_BUNDLE_GLOB, pushBundleFile, sriSha384,
+} from "./scripts/web-trust.mjs";
 
 const { version: packageVersion } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf-8")) as { version: string };
 
@@ -60,7 +62,7 @@ export const htmlIntegrityPlugin = (): Plugin => {
   };
 };
 
-export const PUSH_BUNDLE = "e2ee-push.js";
+const PUSH_ENTRY = "e2ee-push.js";
 const BROWSER_TARGET = ["chrome107", "edge107", "firefox104", "safari16"];
 const CRYPTO_WASM_ASSET = /^assets\/matrix_sdk_crypto_wasm_bg-[\w-]+\.wasm$/;
 const CRYPTO_WASM_DEFAULT_URL = 'new URL("./pkg/matrix_sdk_crypto_wasm_bg.wasm", import.meta.url)';
@@ -75,7 +77,11 @@ const withoutDefaultWasmUrl = (): Plugin => ({
   },
 });
 
-export const pushBundlePlugin = (): Plugin => {
+export interface PushScript {
+  url?: string;
+}
+
+export const pushBundlePlugin = (pushScript: PushScript = {}): Plugin => {
   let base = "/";
   return {
     name: "e2ee-push-bundle",
@@ -108,14 +114,16 @@ export const pushBundlePlugin = (): Plugin => {
               entry: path.resolve(import.meta.dirname, "src/features/e2ee/push/serviceWorkerEntry.ts"),
               formats: ["iife"],
               name: "messengerE2eePush",
-              fileName: () => PUSH_BUNDLE,
+              fileName: () => PUSH_ENTRY,
             },
           },
         });
         const outputs = (Array.isArray(built) ? built : [built]) as { output: { type: string; fileName: string; code?: string }[] }[];
-        const chunk = outputs.flatMap((result) => result.output).find((file) => file.type === "chunk" && file.fileName === PUSH_BUNDLE);
+        const chunk = outputs.flatMap((result) => result.output).find((file) => file.type === "chunk" && file.fileName === PUSH_ENTRY);
         if (!chunk?.code) this.error("the push bundle was not built");
-        this.emitFile({ type: "asset", fileName: PUSH_BUNDLE, source: chunk.code });
+        const fileName = pushBundleFile(chunk.code);
+        this.emitFile({ type: "asset", fileName, source: chunk.code });
+        pushScript.url = `${base}${fileName}`;
       },
     },
   };
@@ -185,6 +193,7 @@ const mockApiPlugin = (): Plugin => ({
 // https://vitejs.dev/config/
 export default defineConfig(({ command, mode }) => {
   const isMobile = mode === "mobile";
+  const pushScript: PushScript = {};
   const useMockApi = command === "serve" && loadEnv(mode, process.cwd(), "VITE_").VITE_API_MOCK === "true";
   if (isMobile && command === "build") {
     assertAbsoluteMobileUrls(loadEnv(mode, process.cwd(), "VITE_"));
@@ -217,7 +226,7 @@ export default defineConfig(({ command, mode }) => {
       tailwindcss(),
       buildInfoPlugin(),
       htmlIntegrityPlugin(),
-      ...(isMobile ? [] : [pushBundlePlugin()]),
+      ...(isMobile ? [] : [pushBundlePlugin(pushScript)]),
       ...(useMockApi ? [mockApiPlugin()] : []),
       ...(isMobile ? [] : [precompressPlugin()]),
       VitePWA({
@@ -225,6 +234,11 @@ export default defineConfig(({ command, mode }) => {
         disable: isMobile || Boolean(process.env.VITEST),
         registerType: "autoUpdate",
         injectRegister: false,
+        integration: {
+          beforeBuildServiceWorker: (options) => {
+            options.workbox.importScripts = importPushBundleFirst(options.workbox.importScripts ?? [], pushScript.url);
+          },
+        },
         includeAssets: ["apple-touch-icon-180x180.png"],
         manifest: {
           id: "/",
@@ -251,7 +265,7 @@ export default defineConfig(({ command, mode }) => {
           importScripts: ['/notification-worker.js'],
           // Only the app shell is precached; API, WebSocket and media requests always go to the network.
           globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2,wasm}"],
-          globIgnores: ["static/**", "favicon.ico", PUSH_BUNDLE],
+          globIgnores: ["static/**", "favicon.ico", PUSH_BUNDLE_GLOB],
           manifestTransforms: [(entries) => ({ manifest: [...entries].sort((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0)) })],
           navigateFallback: "/index.html",
           navigateFallbackDenylist: [/^\/api(\/|$)/, /^\/static\//],
