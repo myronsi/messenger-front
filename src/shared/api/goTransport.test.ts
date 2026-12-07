@@ -61,6 +61,17 @@ describe('Go migration transport', () => {
     });
   });
 
+  it('reads a 204 to the end and passes it on as an empty 204, so DevTools shows no aborted request', async () => {
+    const drain = vi.fn().mockResolvedValue(new ArrayBuffer(0));
+    const native = vi.fn().mockResolvedValue({ ok: true, status: 204, statusText: 'No Content', headers: new Headers({ 'X-Request-Id': 'r1' }), arrayBuffer: drain });
+    const response = await withGoTransport(native, base)(`${base}/me/notifications`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: true }),
+    });
+    expect(drain).toHaveBeenCalledOnce();
+    expect(response.status).toBe(204);
+    expect(response.headers.get('X-Request-Id')).toBe('r1');
+    expect(await response.text()).toBe('');
+  });
   it('maps chat and group deletion to their Go resources', async () => {
     const native = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
     const fetch = withGoTransport(native, base);

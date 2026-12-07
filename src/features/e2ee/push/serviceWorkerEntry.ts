@@ -3,7 +3,7 @@ import { createRoomCrypto } from '../model/roomCrypto';
 import { idbSessionRecords } from '../model/sessionRecordsIdb';
 import { cryptoStoreName, unwrapStoreKey } from '../model/storeKey';
 import { initVerifiedWasm } from '../model/wasmIntegrity';
-import { askPages, decryptPushWith, ownedSession, pushText, type PushSession, type PushToRead } from './pushText';
+import { decryptPushWith, ownedSession, pushText, type PushSession, type PushToRead } from './pushText';
 
 declare const __CRYPTO_WASM_URL__: string;
 
@@ -59,6 +59,6 @@ scope.e2eePush = {
     locks: navigator.locks,
     session: (owner) => ownedSession(idbSessionRecords, owner),
     decrypt,
-    askPage: async (read, timeoutMs) => askPages(await scope.clients.matchAll({ type: 'window', includeUncontrolled: true }), read, timeoutMs),
+    pages: () => scope.clients.matchAll({ type: 'window', includeUncontrolled: true }),
   }),
 };

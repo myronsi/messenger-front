@@ -60,8 +60,14 @@ contact photo on the left needs a native app with conversation notifications (`M
 A push for an end-to-end encrypted chat has an empty `body`, `encrypted: true` and, while the payload fits in 3 KiB,
 the message's `envelope`. With previews on, the worker decrypts it on the device:
 
-- Production builds emit `/e2ee-push.js`, a classic-script crypto bundle (`src/features/e2ee/push/serviceWorkerEntry.ts`)
-  that `notification-worker.js` imports at its top. It loads the precached WASM only on the first encrypted push,
+- Production builds emit `/assets/e2ee-push-<hash>.js`, a classic-script crypto bundle
+  (`src/features/e2ee/push/serviceWorkerEntry.ts`). The name carries the hash of its content, and the generated
+  `sw.js` imports it by that name before `notification-worker.js`, so each service worker version runs exactly the
+  bundle of its own build. The browser stores imported scripts with the service worker version, so the bundle is not
+  precached a second time; if it cannot be loaded, the new service worker does not install and the previous one stays.
+  Browsers do not check integrity on worker scripts, so the root of trust stays the origin's `sw.js`
+  ([build-integrity.md](build-integrity.md)).
+- It loads the precached WASM only on the first encrypted push after the worker starts and keeps it for later pushes,
   through the same SHA-384-checked loader as the crypto worker; a service worker has no blob URLs, so it passes the
   checked bytes as a data URL.
 - The page records which user owns each session's wrapped crypto store key in IndexedDB. The worker decrypts only for
@@ -69,9 +75,12 @@ the message's `envelope`. With previews on, the worker decrypts it on the device
 - When an app page of that session holds the Web Lock `e2ee-crypto:<session>`, the worker asks the page
   (`e2ee-push-decrypt` over a `MessageChannel`), which reads the message through the same text cache as the chat.
   Otherwise the worker takes the lock, opens the store, decrypts and closes it. Page and worker never use the store
-  at the same time.
-- Without an envelope, without the room key on the device yet, when the page does not answer within 2 seconds, on
-  any error and for anything but text, the notification shows the localized label as without a decrypted text.
+  at the same time. When no page is open but the lock is taken (another push of the same burst is being decrypted),
+  the worker waits for it up to 2 seconds.
+- A poll shows its question after 📊.
+- Without an envelope, without the room key on the device yet, when the page does not answer or the lock does not
+  come free within 2 seconds, on any error and for anything but text and polls, the notification shows the localized
+  label as without a decrypted text.
   It never shows ciphertext, an error or the server's `body`. With previews off nothing is decrypted.
 - The worker keeps no replay binding: a replayed envelope can show its text in one notification, while the chat
   shows "This message can't be decrypted".

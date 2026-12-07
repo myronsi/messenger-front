@@ -1,5 +1,4 @@
 /* Loaded by the generated app service worker. Keep notification account state across worker restarts. */
-try { importScripts('/e2ee-push.js'); } catch { self.e2eePush = null; }
 const notificationCache = 'messenger-notification-account';
 const accountKey = new URL('/__notification_account', self.location.origin).href;
 const settingsKey = new URL('/__notification_settings', self.location.origin).href;

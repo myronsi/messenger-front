@@ -5,7 +5,8 @@ import path from 'node:path';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  addHtmlIntegrity, compareHashes, formatHashesFile, hashDist, holdsOriginal, integrityTargets, npmVersion, parseHashesFile, publicEnv, sriSha384,
+  addHtmlIntegrity, compareHashes, formatHashesFile, hashDist, holdsOriginal, importPushBundleFirst, integrityTargets, npmVersion, parseHashesFile, publicEnv,
+  pushBundleFile, sriSha384,
 } from '../../scripts/web-trust.mjs';
 
 const entry = Buffer.from('import "./chunk.js";');
@@ -100,5 +101,19 @@ describe('web trust build helpers', () => {
     expect(npmVersion({ npm_config_user_agent: 'pnpm/9.0.0 node/v22.23.5' }, path.join(folder, 'bin', 'node'))).toBe('11.1.0');
     expect(npmVersion({}, path.join(folder, 'bin', 'node'))).toBe('11.1.0');
     expect(() => npmVersion({}, path.join(folder, 'node'))).toThrow('npm was not found');
+  });
+
+  it('names the push bundle by the hash of its content', () => {
+    const code = 'var messengerE2eePush = 1;';
+    expect(pushBundleFile(code)).toBe(`assets/e2ee-push-${createHash('sha256').update(code).digest('hex').slice(0, 10)}.js`);
+    expect(pushBundleFile(`${code} `)).not.toBe(pushBundleFile(code));
+  });
+
+  it('makes the service worker import the push bundle first and refuses a build without it', () => {
+    expect(importPushBundleFirst(['/notification-worker.js'], '/assets/e2ee-push-0123456789.js'))
+      .toEqual(['/assets/e2ee-push-0123456789.js', '/notification-worker.js']);
+    expect(importPushBundleFirst(['/notification-worker.js', '/assets/e2ee-push-0123456789.js'], '/assets/e2ee-push-0123456789.js'))
+      .toEqual(['/assets/e2ee-push-0123456789.js', '/notification-worker.js']);
+    expect(() => importPushBundleFirst(['/notification-worker.js'], undefined)).toThrow('the push bundle was not built');
   });
 });
