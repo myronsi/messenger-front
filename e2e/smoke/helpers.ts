@@ -130,14 +130,17 @@ export const registerUser = async (page: Page, user: SmokeUser) => {
   await waitForMessenger(page);
 };
 
-export const loginUser = async (page: Page, user: SmokeUser) => {
+export const submitLogin = async (page: Page, user: SmokeUser) => {
   await page.goto('/login');
   await waitForLoginPage(page);
 
   await page.getByLabel('Username').fill(user.username);
   await page.getByLabel('Password', { exact: true }).fill(user.password);
   await page.getByRole('button', { name: LOGIN_BUTTON_NAME, exact: true }).click();
+};
 
+export const loginUser = async (page: Page, user: SmokeUser) => {
+  await submitLogin(page, user);
   await waitForMessenger(page);
 };
 

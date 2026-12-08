@@ -1,7 +1,7 @@
 import { expect, request, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import {
-  acceptChatRequestIfPresent, closeProfile, confirmRecoveryReceipt, createEnglishContext, loginUser, openChatFromList, openPreviewChat,
-  openProfile, openSecuritySetting, pageAccessToken, registerUser, sendMessage, waitForLoginPage, waitForMessenger, type SmokeUser,
+  acceptChatRequestIfPresent, closeProfile, confirmRecoveryReceipt, createEnglishContext, openChatFromList, openPreviewChat,
+  openProfile, openSecuritySetting, pageAccessToken, registerUser, sendMessage, submitLogin, waitForLoginPage, waitForMessenger, type SmokeUser,
 } from './helpers';
 
 export const callApi = async <T,>(page: Page, path: string, method = 'GET', body?: unknown) => {
@@ -118,8 +118,9 @@ export const signedUpWithoutProtection = async (browser: Browser, user: SmokeUse
   }
   const context = await createEnglishContext(browser);
   const page = await context.newPage();
-  await loginUser(page, user);
+  await submitLogin(page, user);
   await putOffProtection(page);
+  await waitForMessenger(page);
   return { context, page, user };
 };
 
