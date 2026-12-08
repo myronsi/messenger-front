@@ -13,15 +13,9 @@ import { closeForGood } from '@/shared/api/reconnect';
 import { markServerKept } from './serverOutbox';
 import { mirrorEventOffline, useOfflineChanges } from './offlineMirror';
 import type { Translations } from '@/shared/contexts/LanguageContext';
+import { errorText, showOperationError } from './operationErrors';
 import type { ReadBatchEvent, ReadEvent, ServerEvent } from './socketEvents';
 import type { ChatTransport, SetMessages, ShowError } from './types';
-
-const ENCRYPTION_ERRORS = new Set(['chat_encrypted', 'chat_not_encrypted']);
-
-const errorText = (event: { code?: string; field?: string; message?: string }, translations: Translations) => {
-  if (event.field === 'voice_video_messages') return translations.voiceVideoBlocked;
-  return event.code && ENCRYPTION_ERRORS.has(event.code) ? translations.messageEncryptionChanged : event.message;
-};
 
 interface MessageEventsOptions {
   chatId: EntityId;
@@ -150,7 +144,7 @@ export const useMessageEvents = ({
         ));
         return;
       case 'error':
-        if (event.operation_error) { if (event.code !== 'account_restricted') setModal({ type: 'error', message: errorText(event, translationsRef.current) ?? '' }); }
+        if (event.operation_error) showOperationError(event, translationsRef.current, setModal);
         else if (event.message_id) {
           if (onEncryptionConflict?.(event.message_id, event.code)) return;
           markMessageFailed(event.message_id, errorText(event, translationsRef.current));

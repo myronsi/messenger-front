@@ -13,7 +13,7 @@ vi.mock('@/shared/ui/AuthenticatedImage', () => ({ AuthenticatedImage: (props: {
 vi.mock('@/entities/user', () => ({ useSearchUsersQuery: () => ({ data: undefined, isFetching: false }) }));
 vi.mock('@/entities/chat', () => ({
   useGetOneOnOneChatsQuery: () => ({ data: { chats: [
-    { id: 1, interlocutor_name: 'mailen', interlocutor_display_name: 'Mai' },
+    { id: 1, interlocutor_id: 101, interlocutor_name: 'mailen', interlocutor_display_name: 'Mai' },
     { id: 2, interlocutor_name: 'alex', interlocutor_display_name: 'Alex' },
   ] } }),
 }));
@@ -112,6 +112,24 @@ describe('GroupCreateModal group type (H2)', () => {
     expect(screen.queryByTestId('group-invite-hint')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: text.create }));
     await waitFor(() => expect(onCreate).toHaveBeenLastCalledWith(expect.objectContaining({ encrypted: false })));
+  });
+
+  it('says so only when a picked person may have no setup', async () => {
+    const checkSetup = vi.fn(async (ids: readonly string[]) => ids.filter((id) => id !== '101'));
+    await named(vi.fn(), { canEncrypt: true, checkSetup });
+    fireEvent.click(screen.getByRole('checkbox', { name: /Mai/ }));
+    await waitFor(() => expect(checkSetup).toHaveBeenLastCalledWith(['101']));
+    expect(screen.queryByTestId('group-invite-hint')).toBeNull();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Alex/ }));
+    expect(await screen.findByTestId('group-invite-hint')).toHaveTextContent(text.inviteHint);
+    expect(checkSetup).toHaveBeenLastCalledWith(['101', '-2']);
+  });
+
+  it('keeps the hint when the check fails', async () => {
+    await named(vi.fn(), { canEncrypt: true, checkSetup: vi.fn(async () => { throw new TypeError('offline'); }) });
+    fireEvent.click(screen.getByRole('checkbox', { name: /Mai/ }));
+    expect(await screen.findByTestId('group-invite-hint')).toBeInTheDocument();
   });
 
   it('offers only the large group until this device has finished setup', async () => {
