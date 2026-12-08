@@ -42,6 +42,14 @@ describe('page answers to the service worker', () => {
     expect(container.removeEventListener).toHaveBeenCalled();
   });
 
+  it('answers with the question for an encrypted poll', async () => {
+    resetNotifications('1');
+    provider(async () => ({ kind: 'text', text: '📊 Lunch?', confirmed: true, content: { msgtype: 'io.messenger.poll', body: '📊 Lunch?', question: 'Lunch?' } }));
+    const { ask } = page();
+
+    expect(await ask({ type: PUSH_DECRYPT_MESSAGE, push: { ...push, messageId: '904' } })).toEqual({ text: '📊 Lunch?' });
+  });
+
   it('answers without text for another account, a missing id, media or a replayed envelope', async () => {
     resetNotifications('1');
     provider(async ({ messageId }) => (messageId === '903'

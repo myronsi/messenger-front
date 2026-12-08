@@ -68,6 +68,27 @@ describe('initVerifiedWasm', () => {
     }
   });
 
+  it('encodes a module larger than one chunk the same way with and without the native encoder', async () => {
+    const large = Uint8Array.from({ length: 100_003 }, (_, index) => (index * 31) & 0xff);
+    const largeIntegrity = `sha384-${createHash('sha384').update(large).digest('base64')}`;
+    const expected = `data:application/wasm;base64,${Buffer.from(large).toString('base64')}`;
+    const createObjectURL = URL.createObjectURL;
+    const prototype = Uint8Array.prototype as Uint8Array & { toBase64?: () => string };
+    const native = vi.fn(function (this: Uint8Array) { return Buffer.from(this).toString('base64'); });
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: undefined });
+    try {
+      const urls: string[] = [];
+      await initVerifiedWasm(async (url) => { urls.push(url); }, '/assets/crypto.wasm', largeIntegrity, serve(large));
+      Object.defineProperty(prototype, 'toBase64', { configurable: true, value: native });
+      await initVerifiedWasm(async (url) => { urls.push(url); }, '/assets/crypto.wasm', largeIntegrity, serve(large));
+      expect(urls).toEqual([expected, expected]);
+      expect(native).toHaveBeenCalled();
+    } finally {
+      delete prototype.toBase64;
+      Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL });
+    }
+  });
+
   it('never calls the loader with bytes that fail the check', async () => {
     const tampered = wasm.slice();
     tampered[0] ^= 0x01;
