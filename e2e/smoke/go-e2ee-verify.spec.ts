@@ -1,11 +1,12 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
 import {
   closeProfile, confirmRecoveryReceipt, createEnglishContext, openChatFromList, openProfile, openSecuritySetting, waitForLoginPage, waitForMessenger,
 } from './helpers';
 import {
-  bubble, callApi, deleteAccounts, notDecrypted, reopenChat, signedUp, signedUpWithoutProtection, signIn, switchedChat, typeAndSend, type HistoryItem,
+  bubble, callApi, notDecrypted, reopenChat, signIn, switchedChat, typeAndSend, type HistoryItem,
   type Person,
 } from './e2ee';
+import { test, type Throwaways } from './throwaways';
 
 const verificationDialog = (page: Page) => page.getByTestId('verification-dialog');
 const protectedStatus = /^History protected\./;
@@ -77,37 +78,44 @@ const startOwnVerification = async (oldDevice: Page, newDevice: Page) => {
   await compareEmoji(newDevice, oldDevice, signInQuestion, true);
 };
 
-const closeAll = async (people: (Person | null)[]) => {
-  for (const person of people) await person?.context.close();
+type SharedHistory = { anna: Person; ben: Person; history: string };
+
+const withSharedHistory = async (throwaways: Throwaways, moment: string, body: (scene: SharedHistory) => Promise<void>) => {
+  const run = Date.now().toString(36);
+  const anna = await throwaways.signedUp('e2ee_anna');
+  const ben = await throwaways.signedUpWithoutProtection('e2ee_ben');
+  await switchedChat(anna, ben, `opener ${run}`);
+  const history = `history before ${moment} ${run}`;
+  await typeAndSend(anna.page, history);
+  await expect(bubble(ben.page, history)).toBeVisible({ timeout: 30_000 });
+  await body({ anna, ben, history });
 };
 
-type SharedHistory = { anna: Person; ben: Person; history: string; opened: Person[] };
-
-const withSharedHistory = async (browser: Browser, moment: string, body: (scene: SharedHistory) => Promise<void>) => {
-  const run = Date.now().toString(36);
-  const anna = await signedUp(browser, 'e2ee_anna');
-  const ben = await signedUpWithoutProtection(browser, 'e2ee_ben');
-  const opened: Person[] = [];
-  try {
-    await switchedChat(anna, ben, `opener ${run}`);
-    const history = `history before ${moment} ${run}`;
-    await typeAndSend(anna.page, history);
-    await expect(bubble(ben.page, history)).toBeVisible({ timeout: 30_000 });
-    await body({ anna, ben, history, opened });
-  } finally {
-    await deleteAccounts([anna, ben]);
-    await closeAll([anna, ben, ...opened]);
-  }
+const verifiedContact = async (throwaways: Throwaways, run: string) => {
+  const anna = await throwaways.signedUp('e2ee_anna');
+  const ben = await throwaways.signedUpWithoutProtection('e2ee_ben');
+  const chatId = await switchedChat(anna, ben, `opener ${run}`);
+  await anna.page.getByTestId('chat-header').getByRole('button').filter({ hasText: ben.user.displayName }).first().click();
+  const section = anna.page.getByTestId('contact-verification');
+  await section.getByRole('button', { name: 'Verify', exact: true }).click({ timeout: 30_000 });
+  await compareEmoji(anna.page, ben.page, 'wants to verify you', false);
+  await verificationDialog(anna.page).getByRole('button', { name: 'They match', exact: true }).click();
+  await verificationDialog(ben.page).getByRole('button', { name: 'They match', exact: true }).click();
+  await expect(verificationDialog(anna.page)).toContainText('is verified.', { timeout: 30_000 });
+  await expect(verificationDialog(ben.page)).toContainText('is verified.', { timeout: 30_000 });
+  await closeDialogs(anna.page, ben.page);
+  await expect(section.getByText('Verified', { exact: true })).toBeVisible({ timeout: 30_000 });
+  await anna.page.screenshot({ path: test.info().outputPath('contact-verified.png') });
+  return { anna, ben, chatId };
 };
 
 test.describe('E2EE device verification on a backend with E2EE on', () => {
   test.skip(process.env.E2E_E2EE !== '1', 'Needs a backend with E2EE on; see e2e/smoke/README.md');
 
-  test('a second sign-in verified with emoji on the first device reads the encrypted history without the recovery key', async ({ browser }) => {
+  test('a second sign-in verified with emoji on the first device reads the encrypted history without the recovery key', async ({ browser, throwaways }) => {
     test.setTimeout(240_000);
-    await withSharedHistory(browser, 'the second device', async ({ anna, ben, history, opened }) => {
+    await withSharedHistory(throwaways, 'the second device', async ({ anna, ben, history }) => {
       const second = await signedInAgain(browser, anna);
-      opened.push(second);
       await expect(verificationDialog(second.page)).toContainText('On your other device, tap Approve.', { timeout: 30_000 });
       await compareEmoji(second.page, anna.page, signInQuestion, true);
       await verificationDialog(second.page).getByRole('button', { name: 'They match', exact: true }).click();
@@ -125,11 +133,10 @@ test.describe('E2EE device verification on a backend with E2EE on', () => {
     });
   });
 
-  test('a device signed in by QR approval gets no keys, and a mismatched emoji comparison changes nothing', async ({ browser }) => {
+  test('a device signed in by QR approval gets no keys, and a mismatched emoji comparison changes nothing', async ({ browser, throwaways }) => {
     test.setTimeout(240_000);
-    await withSharedHistory(browser, 'the QR sign-in', async ({ anna, ben, history, opened }) => {
+    await withSharedHistory(throwaways, 'the QR sign-in', async ({ anna, ben, history }) => {
       const second = await signedInByQr(browser, anna);
-      opened.push(second);
       await openChatFromList(second.page, ben.user.username);
       await expect(undecrypted(second.page).first()).toBeVisible({ timeout: 30_000 });
       await expect(bubble(second.page, history)).toHaveCount(0);
@@ -149,65 +156,52 @@ test.describe('E2EE device verification on a backend with E2EE on', () => {
     });
   });
 
-  test('a contact verified with emoji shows Verified, and a changed identity pauses sending until OK', async ({ browser }) => {
+  test('a contact verified with emoji shows Verified', async ({ throwaways }) => {
+    test.setTimeout(240_000);
+    await verifiedContact(throwaways, Date.now().toString(36));
+  });
+
+  test('a changed identity of a verified contact pauses sending until OK', async ({ browser, throwaways }) => {
+    test.fail(true, 'Since back #345 (L136) replacing cross-signing keys needs two-factor or a recovery key set 24 hours ago, which a new smoke account cannot have');
     test.setTimeout(300_000);
     const run = Date.now().toString(36);
-    const anna = await signedUp(browser, 'e2ee_anna');
-    const ben = await signedUpWithoutProtection(browser, 'e2ee_ben');
-    let benNew: Person | null = null;
-    try {
-      const chatId = await switchedChat(anna, ben, `opener ${run}`);
-      await anna.page.getByTestId('chat-header').getByRole('button').filter({ hasText: ben.user.displayName }).first().click();
-      const section = anna.page.getByTestId('contact-verification');
-      await section.getByRole('button', { name: 'Verify', exact: true }).click({ timeout: 30_000 });
-      await compareEmoji(anna.page, ben.page, 'wants to verify you', false);
-      await verificationDialog(anna.page).getByRole('button', { name: 'They match', exact: true }).click();
-      await verificationDialog(ben.page).getByRole('button', { name: 'They match', exact: true }).click();
-      await expect(verificationDialog(anna.page)).toContainText('is verified.', { timeout: 30_000 });
-      await expect(verificationDialog(ben.page)).toContainText('is verified.', { timeout: 30_000 });
-      await closeDialogs(anna.page, ben.page);
-      await expect(section.getByText('Verified', { exact: true })).toBeVisible({ timeout: 30_000 });
-      await anna.page.screenshot({ path: test.info().outputPath('contact-verified.png') });
+    const { anna, ben, chatId } = await verifiedContact(throwaways, run);
 
-      const profile = anna.page.getByRole('dialog', { name: 'User Profile' });
-      await profile.getByRole('button', { name: 'Close', exact: true }).click();
-      await expect(profile).toHaveCount(0);
-      await expect(anna.page.getByTestId('message-input-field')).toBeVisible();
-      benNew = await signedInAgain(browser, ben);
-      await verificationDialog(benNew.page).getByRole('button', { name: 'Try another way', exact: true }).click({ timeout: 30_000 });
-      await expect(verificationDialog(benNew.page)).toHaveCount(0);
-      await expect(benNew.page.getByText(otherDeviceStatus)).toBeVisible({ timeout: 30_000 });
-      await benNew.page.getByRole('button', { name: 'Set up again on this device', exact: true }).click();
-      await benNew.page.getByRole('button', { name: 'Set up again anyway', exact: true }).click();
-      await confirmRecoveryReceipt(benNew.page);
-      await benNew.page.getByLabel('Current password', { exact: true }).fill(ben.user.password);
-      await benNew.page.getByRole('button', { name: 'Turn on', exact: true }).click();
-      await expect(benNew.page.getByText('History protection is on.', { exact: true })).toBeVisible({ timeout: 30_000 });
-      await closeProfile(benNew.page);
+    const profile = anna.page.getByRole('dialog', { name: 'User Profile' });
+    await profile.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(profile).toHaveCount(0);
+    await expect(anna.page.getByTestId('message-input-field')).toBeVisible();
+    const benNew = await signedInAgain(browser, ben);
+    await verificationDialog(benNew.page).getByRole('button', { name: 'Try another way', exact: true }).click({ timeout: 30_000 });
+    await expect(verificationDialog(benNew.page)).toHaveCount(0);
+    await expect(benNew.page.getByText(otherDeviceStatus)).toBeVisible({ timeout: 30_000 });
+    await benNew.page.getByRole('button', { name: 'Set up again on this device', exact: true }).click();
+    await benNew.page.getByRole('button', { name: 'Set up again anyway', exact: true }).click();
+    await confirmRecoveryReceipt(benNew.page);
+    await benNew.page.getByLabel('Current password', { exact: true }).fill(ben.user.password);
+    await benNew.page.getByRole('button', { name: 'Turn on', exact: true }).click();
+    await expect(benNew.page.getByText('History protection is on.', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await closeProfile(benNew.page);
 
-      const warning = anna.page.getByTestId('contact-identity-changed');
-      await expect(warning).toContainText('Sending is paused until you accept the change or verify again.', { timeout: 60_000 });
-      await expect(warning.getByRole('button', { name: 'Verify again', exact: true })).toBeVisible();
-      await anna.page.screenshot({ path: test.info().outputPath('identity-changed.png') });
+    const warning = anna.page.getByTestId('contact-identity-changed');
+    await expect(warning).toContainText('Sending is paused until you accept the change or verify again.', { timeout: 60_000 });
+    await expect(warning.getByRole('button', { name: 'Verify again', exact: true })).toBeVisible();
+    await anna.page.screenshot({ path: test.info().outputPath('identity-changed.png') });
 
-      const serverCount = async () => (await callApi<{ items: HistoryItem[] }>(anna.page, `/chats/${chatId}/messages`)).items.length;
-      const before = await serverCount();
-      const paused = `paused while the keys changed ${run}`;
-      await typeAndSend(anna.page, paused);
-      await openChatFromList(benNew.page, anna.user.username);
-      await benNew.page.waitForTimeout(10_000);
-      await expect(bubble(benNew.page, paused)).toHaveCount(0);
-      test.info().annotations.push({ type: 'paused send', description: `server messages before ${before}, after ${await serverCount()}` });
+    const serverCount = async () => (await callApi<{ items: HistoryItem[] }>(anna.page, `/chats/${chatId}/messages`)).items.length;
+    const before = await serverCount();
+    const paused = `paused while the keys changed ${run}`;
+    await typeAndSend(anna.page, paused);
+    await openChatFromList(benNew.page, anna.user.username);
+    await benNew.page.waitForTimeout(10_000);
+    await expect(bubble(benNew.page, paused)).toHaveCount(0);
+    test.info().annotations.push({ type: 'paused send', description: `server messages before ${before}, after ${await serverCount()}` });
 
-      await warning.getByRole('button', { name: 'OK', exact: true }).click();
-      await expect(warning).toHaveCount(0, { timeout: 30_000 });
-      const resumed = `sent after OK ${run}`;
-      await typeAndSend(anna.page, resumed);
-      await expect(bubble(benNew.page, resumed)).toBeVisible({ timeout: 60_000 });
-      test.info().annotations.push({ type: 'paused message after OK', description: `readable on the new device: ${await bubble(benNew.page, paused).count()}` });
-    } finally {
-      await deleteAccounts([anna, ben]);
-      await closeAll([anna, ben, benNew]);
-    }
+    await warning.getByRole('button', { name: 'OK', exact: true }).click();
+    await expect(warning).toHaveCount(0, { timeout: 30_000 });
+    const resumed = `sent after OK ${run}`;
+    await typeAndSend(anna.page, resumed);
+    await expect(bubble(benNew.page, resumed)).toBeVisible({ timeout: 60_000 });
+    test.info().annotations.push({ type: 'paused message after OK', description: `readable on the new device: ${await bubble(benNew.page, paused).count()}` });
   });
 });

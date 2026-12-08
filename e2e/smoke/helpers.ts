@@ -17,16 +17,23 @@ const mainNavButton = (page: Page, label: 'Chats' | 'Settings' | 'Profile') => m
 const chatListItemSelector = (chatName: string) => `[data-testid="chat-list-item"][data-chat-name="${chatName}"]`;
 const searchResultSelector = (username: string) => `[data-testid="user-search-result"][data-username="${username}"]`;
 
+const SUFFIX_LENGTH = 12;
+const smokePassword = (suffix: string) => `SmokePass1!${suffix}`;
+
 export const createSmokeUser = (label: string): SmokeUser => {
-  const suffix = uniquePart().slice(0, 12);
+  const suffix = uniquePart().slice(0, SUFFIX_LENGTH);
   const username = `smoke_${label}_${suffix}`.slice(0, 32);
 
   return {
     username,
     displayName: `Smoke ${label} ${suffix}`.slice(0, 50),
-    password: `SmokePass1!${suffix}`,
+    password: smokePassword(suffix),
   };
 };
+
+export const smokeUserNamed = (username: string): SmokeUser => ({
+  username, displayName: username, password: smokePassword(username.slice(-SUFFIX_LENGTH)),
+});
 
 const accessTokens = new WeakMap<Page, string>();
 
@@ -123,14 +130,17 @@ export const registerUser = async (page: Page, user: SmokeUser) => {
   await waitForMessenger(page);
 };
 
-export const loginUser = async (page: Page, user: SmokeUser) => {
+export const submitLogin = async (page: Page, user: SmokeUser) => {
   await page.goto('/login');
   await waitForLoginPage(page);
 
   await page.getByLabel('Username').fill(user.username);
   await page.getByLabel('Password', { exact: true }).fill(user.password);
   await page.getByRole('button', { name: LOGIN_BUTTON_NAME, exact: true }).click();
+};
 
+export const loginUser = async (page: Page, user: SmokeUser) => {
+  await submitLogin(page, user);
   await waitForMessenger(page);
 };
 

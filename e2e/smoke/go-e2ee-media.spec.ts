@@ -1,9 +1,10 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import {
-  attachAndSend, bubble, callApi, deleteAccounts, drawPngs, expectAttachShown, notDecrypted, reopenChat, signedUp, signedUpWithoutProtection, switchedChat,
+  attachAndSend, bubble, callApi, drawPngs, expectAttachShown, notDecrypted, reopenChat, switchedChat,
   type HistoryItem,
 } from './e2ee';
+import { test } from './throwaways';
 import { FAKE_MEDIA_ARGS } from './callHelpers';
 import { pageAccessToken } from './helpers';
 
@@ -97,156 +98,138 @@ test.describe('E2EE milestone 3 media on a backend with encrypted uploads', () =
     test.skip(!hasEncryptedMedia(meta.api_version), `Backend contract ${meta.api_version} is older than ${ENCRYPTED_MEDIA_API}`);
   });
 
-  test('an encrypted file with a caption reaches the other side, downloads byte for byte before and after a reload, and the server stores only ciphertext', async ({ browser }) => {
+  test('an encrypted file with a caption reaches the other side, downloads byte for byte before and after a reload, and the server stores only ciphertext', async ({ throwaways }) => {
     test.skip(process.env.E2E_E2EE_FILES !== '1', 'Needs encrypted files in the front (F6a); set E2E_E2EE_FILES=1');
     test.setTimeout(300_000);
-    const anna = await signedUp(browser, 'e2ee_anna');
-    const ben = await signedUpWithoutProtection(browser, 'e2ee_ben');
+    const anna = await throwaways.signedUp('e2ee_anna');
+    const ben = await throwaways.signedUpWithoutProtection('e2ee_ben');
     const run = Date.now().toString(36);
     const marker = `m3 smoke file body ${run}`;
     const file = { name: `m3-smoke-${run}.txt`, mimeType: 'text/plain', buffer: Buffer.from(`${marker}\n`.repeat(200)) };
     const caption = `file caption ${run}`;
-    try {
-      const chatId = await switchedChat(anna, ben, `hello before the switch ${run}`);
-      await expectAttachShown(anna.page);
+    const chatId = await switchedChat(anna, ben, `hello before the switch ${run}`);
+    await expectAttachShown(anna.page);
 
-      await attachAndSend(anna.page, [file], caption);
-      const received = bubble(ben.page, file.name);
-      await expect(received).toBeVisible({ timeout: 60_000 });
-      await expect(received).toContainText(caption);
-      await expect(received).not.toContainText(notDecrypted);
-      const downloaded = await downloadFrom(ben.page, received);
-      expect(downloaded.name).toBe(file.name);
-      expect(downloaded.body.equals(file.buffer), 'downloaded bytes equal the sent file').toBe(true);
+    await attachAndSend(anna.page, [file], caption);
+    const received = bubble(ben.page, file.name);
+    await expect(received).toBeVisible({ timeout: 60_000 });
+    await expect(received).toContainText(caption);
+    await expect(received).not.toContainText(notDecrypted);
+    const downloaded = await downloadFrom(ben.page, received);
+    expect(downloaded.name).toBe(file.name);
+    expect(downloaded.body.equals(file.buffer), 'downloaded bytes equal the sent file').toBe(true);
 
-      const history = await callApi<{ items: MediaItem[] }>(ben.page, `/chats/${chatId}/messages`);
-      const raw = JSON.stringify(history);
-      for (const secret of [file.name, caption, marker]) expect(raw, 'plaintext on the server').not.toContain(secret);
-      const files = history.items.filter((item) => item.type === 'file' && !item.is_deleted);
-      expect(files).toHaveLength(1);
-      expect(files[0].content).toBeNull();
-      expect(files[0].encrypted?.ciphertext).toBeTruthy();
-      expect(files[0].attachment).toMatchObject({ encrypted: true, filename: '', content_type: 'application/octet-stream' });
-      expect([files[0].attachment!.thumbnail_url ?? null, files[0].attachment!.display_url ?? null], 'no server preview').toEqual([null, null]);
-      const stored = await storedBytes(ben.page, files[0].attachment!.url);
-      expect(stored.type).toContain('application/octet-stream');
-      expect(stored.body.length).toBeGreaterThan(0);
-      expect(stored.body.equals(file.buffer)).toBe(false);
-      expect(stored.body.includes(marker), 'stored file holds the plaintext').toBe(false);
+    const history = await callApi<{ items: MediaItem[] }>(ben.page, `/chats/${chatId}/messages`);
+    const raw = JSON.stringify(history);
+    for (const secret of [file.name, caption, marker]) expect(raw, 'plaintext on the server').not.toContain(secret);
+    const files = history.items.filter((item) => item.type === 'file' && !item.is_deleted);
+    expect(files).toHaveLength(1);
+    expect(files[0].content).toBeNull();
+    expect(files[0].encrypted?.ciphertext).toBeTruthy();
+    expect(files[0].attachment).toMatchObject({ encrypted: true, filename: '', content_type: 'application/octet-stream' });
+    expect([files[0].attachment!.thumbnail_url ?? null, files[0].attachment!.display_url ?? null], 'no server preview').toEqual([null, null]);
+    const stored = await storedBytes(ben.page, files[0].attachment!.url);
+    expect(stored.type).toContain('application/octet-stream');
+    expect(stored.body.length).toBeGreaterThan(0);
+    expect(stored.body.equals(file.buffer)).toBe(false);
+    expect(stored.body.includes(marker), 'stored file holds the plaintext').toBe(false);
 
-      const plain = await plainFileSend(anna.page, chatId);
-      expect(plain.uploaded, 'plain upload').toBe(true);
-      expect(plain.status, 'plain file send to an encrypted chat').toBe(409);
-      expect(plain.code).toBe('chat_encrypted');
+    const plain = await plainFileSend(anna.page, chatId);
+    expect(plain.uploaded, 'plain upload').toBe(true);
+    expect(plain.status, 'plain file send to an encrypted chat').toBe(409);
+    expect(plain.code).toBe('chat_encrypted');
 
-      await reopenChat(anna.page, ben.user.username);
-      await reopenChat(ben.page, anna.user.username);
-      for (const viewer of [anna.page, ben.page]) {
-        await expect(bubble(viewer, file.name)).toBeVisible({ timeout: 30_000 });
-        await expect(bubble(viewer, file.name)).toContainText(caption);
-        await expect(viewer.locator('[data-message-id]').filter({ hasText: notDecrypted })).toHaveCount(0);
-      }
-      const again = await downloadFrom(ben.page, bubble(ben.page, file.name));
-      expect(again.body.equals(file.buffer), 'downloaded bytes after a reload').toBe(true);
-    } finally {
-      await deleteAccounts([anna, ben]);
-      await anna.context.close();
-      await ben.context.close();
+    await reopenChat(anna.page, ben.user.username);
+    await reopenChat(ben.page, anna.user.username);
+    for (const viewer of [anna.page, ben.page]) {
+      await expect(bubble(viewer, file.name)).toBeVisible({ timeout: 30_000 });
+      await expect(bubble(viewer, file.name)).toContainText(caption);
+      await expect(viewer.locator('[data-message-id]').filter({ hasText: notDecrypted })).toHaveCount(0);
     }
+    const again = await downloadFrom(ben.page, bubble(ben.page, file.name));
+    expect(again.body.equals(file.buffer), 'downloaded bytes after a reload').toBe(true);
   });
 
-  test('an encrypted photo and an album of three show decoded on the other side and after a reload, and the server stores only ciphertext', async ({ browser }) => {
+  test('an encrypted photo and an album of three show decoded on the other side and after a reload, and the server stores only ciphertext', async ({ throwaways }) => {
     test.skip(process.env.E2E_E2EE_PHOTOS !== '1', 'Needs encrypted photos and albums in the front (F6b); set E2E_E2EE_PHOTOS=1');
     test.setTimeout(300_000);
-    const anna = await signedUp(browser, 'e2ee_anna');
-    const ben = await signedUpWithoutProtection(browser, 'e2ee_ben');
+    const anna = await throwaways.signedUp('e2ee_anna');
+    const ben = await throwaways.signedUpWithoutProtection('e2ee_ben');
     const run = Date.now().toString(36);
     const photoCaption = `photo caption ${run}`;
     const albumCaption = `album caption ${run}`;
-    try {
-      const chatId = await switchedChat(anna, ben, `hello before the switch ${run}`);
-      await expectAttachShown(anna.page);
-      const images = await drawPngs(anna.page, run, 4);
+    const chatId = await switchedChat(anna, ben, `hello before the switch ${run}`);
+    await expectAttachShown(anna.page);
+    const images = await drawPngs(anna.page, run, 4);
 
-      await attachAndSend(anna.page, images.slice(0, 1), photoCaption);
-      await attachAndSend(anna.page, images.slice(1), albumCaption);
-      await expect(bubble(ben.page, albumCaption)).toBeVisible({ timeout: 60_000 });
+    await attachAndSend(anna.page, images.slice(0, 1), photoCaption);
+    await attachAndSend(anna.page, images.slice(1), albumCaption);
+    await expect(bubble(ben.page, albumCaption)).toBeVisible({ timeout: 60_000 });
 
-      const history = await callApi<{ items: MediaItem[] }>(ben.page, `/chats/${chatId}/messages`);
-      const raw = JSON.stringify(history);
-      for (const secret of [photoCaption, albumCaption, ...images.map((image) => image.name)]) expect(raw, 'plaintext on the server').not.toContain(secret);
-      const media = history.items.filter((item) => item.type === 'file' && !item.is_deleted);
-      expect(media).toHaveLength(2);
-      expect(media.every((item) => item.content === null && !!item.encrypted?.ciphertext)).toBe(true);
-      const filesOf = (item: MediaItem) => (item.attachments ?? []).filter((attachment) => !attachment.part);
-      const album = media.find((item) => filesOf(item).length === 3);
-      const photo = media.find((item) => item !== album);
-      expect(album, 'album with three files').toBeDefined();
-      expect(album!.attachments!.filter((attachment) => attachment.part === 'thumbnail'), 'one thumbnail part per album photo').toHaveLength(3);
-      for (const attachment of [photo!.attachment!, ...album!.attachments!]) {
-        expect(attachment).toMatchObject({ encrypted: true, kind: 'image', filename: '', content_type: 'application/octet-stream' });
-        expect([attachment.thumbnail_url ?? null, attachment.display_url ?? null], 'no server preview').toEqual([null, null]);
-        expect(attachment.width ?? null).toBeNull();
-      }
-      for (const attachment of [photo!.attachment!, filesOf(album!)[0]]) {
-        const stored = await storedBytes(ben.page, attachment.url);
-        expect(stored.type).toContain('application/octet-stream');
-        expect(startsLikeImage(stored.body), 'stored photo starts like an image').toBe(false);
-      }
-
-      const showsDecoded = async (viewer: Page) => {
-        const sentPhoto = bubble(viewer, photoCaption);
-        const sentAlbum = bubble(viewer, albumCaption);
-        await sentPhoto.scrollIntoViewIfNeeded();
-        await expect.poll(() => decodedImages(sentPhoto), { timeout: 60_000, message: 'decoded photo' }).toBeGreaterThanOrEqual(1);
-        await sentAlbum.scrollIntoViewIfNeeded();
-        await expect(sentAlbum.getByTestId('message-album')).toBeVisible();
-        await expect.poll(() => decodedImages(sentAlbum), { timeout: 60_000, message: 'decoded album images' }).toBeGreaterThanOrEqual(3);
-        await expect(viewer.locator('[data-message-id]').filter({ hasText: notDecrypted })).toHaveCount(0);
-      };
-      await showsDecoded(ben.page);
-      await reopenChat(anna.page, ben.user.username);
-      await reopenChat(ben.page, anna.user.username);
-      await showsDecoded(anna.page);
-      await showsDecoded(ben.page);
-    } finally {
-      await deleteAccounts([anna, ben]);
-      await anna.context.close();
-      await ben.context.close();
+    const history = await callApi<{ items: MediaItem[] }>(ben.page, `/chats/${chatId}/messages`);
+    const raw = JSON.stringify(history);
+    for (const secret of [photoCaption, albumCaption, ...images.map((image) => image.name)]) expect(raw, 'plaintext on the server').not.toContain(secret);
+    const media = history.items.filter((item) => item.type === 'file' && !item.is_deleted);
+    expect(media).toHaveLength(2);
+    expect(media.every((item) => item.content === null && !!item.encrypted?.ciphertext)).toBe(true);
+    const filesOf = (item: MediaItem) => (item.attachments ?? []).filter((attachment) => !attachment.part);
+    const album = media.find((item) => filesOf(item).length === 3);
+    const photo = media.find((item) => item !== album);
+    expect(album, 'album with three files').toBeDefined();
+    expect(album!.attachments!.filter((attachment) => attachment.part === 'thumbnail'), 'one thumbnail part per album photo').toHaveLength(3);
+    for (const attachment of [photo!.attachment!, ...album!.attachments!]) {
+      expect(attachment).toMatchObject({ encrypted: true, kind: 'image', filename: '', content_type: 'application/octet-stream' });
+      expect([attachment.thumbnail_url ?? null, attachment.display_url ?? null], 'no server preview').toEqual([null, null]);
+      expect(attachment.width ?? null).toBeNull();
     }
+    for (const attachment of [photo!.attachment!, filesOf(album!)[0]]) {
+      const stored = await storedBytes(ben.page, attachment.url);
+      expect(stored.type).toContain('application/octet-stream');
+      expect(startsLikeImage(stored.body), 'stored photo starts like an image').toBe(false);
+    }
+
+    const showsDecoded = async (viewer: Page) => {
+      const sentPhoto = bubble(viewer, photoCaption);
+      const sentAlbum = bubble(viewer, albumCaption);
+      await sentPhoto.scrollIntoViewIfNeeded();
+      await expect.poll(() => decodedImages(sentPhoto), { timeout: 60_000, message: 'decoded photo' }).toBeGreaterThanOrEqual(1);
+      await sentAlbum.scrollIntoViewIfNeeded();
+      await expect(sentAlbum.getByTestId('message-album')).toBeVisible();
+      await expect.poll(() => decodedImages(sentAlbum), { timeout: 60_000, message: 'decoded album images' }).toBeGreaterThanOrEqual(3);
+      await expect(viewer.locator('[data-message-id]').filter({ hasText: notDecrypted })).toHaveCount(0);
+    };
+    await showsDecoded(ben.page);
+    await reopenChat(anna.page, ben.user.username);
+    await reopenChat(ben.page, anna.user.username);
+    await showsDecoded(anna.page);
+    await showsDecoded(ben.page);
   });
-  test('a voice message recorded in an encrypted chat plays on the other side after a reload, and the server stores only ciphertext', async ({ browser }) => {
+  test('a voice message recorded in an encrypted chat plays on the other side after a reload, and the server stores only ciphertext', async ({ throwaways }) => {
     test.skip(process.env.E2E_E2EE_VOICE !== '1', 'Needs encrypted voice messages in the front (F7); set E2E_E2EE_VOICE=1');
     test.setTimeout(300_000);
-    const [anna, ben] = [await signedUp(browser, 'e2ee_anna'), await signedUpWithoutProtection(browser, 'e2ee_ben')];
-    try {
-      const chatId = await switchedChat(anna, ben, `hello before the switch ${Date.now().toString(36)}`);
-      await anna.context.grantPermissions(['microphone']);
-      await anna.page.getByRole('button', { name: 'Hold to record a voice message' }).hover();
-      await anna.page.mouse.down();
-      await expect(anna.page.getByTestId('recording-bar')).toBeVisible({ timeout: 15_000 });
-      await anna.page.waitForTimeout(2_500);
-      await anna.page.mouse.up();
-      const voices = async () => (await callApi<{ items: MediaItem[] }>(ben.page, `/chats/${chatId}/messages`)).items.filter((item) => item.type === 'voice' && !item.is_deleted);
-      await expect.poll(async () => (await voices()).length, { timeout: 60_000, message: 'one voice message on the server' }).toBe(1);
-      const [voice] = await voices();
-      expect(voice.content === null && !!voice.encrypted?.ciphertext, 'envelope instead of content').toBe(true);
-      const attachment = voice.attachment ?? voice.attachments?.[0];
-      expect(attachment).toMatchObject({ encrypted: true, kind: 'voice', filename: '', content_type: 'application/octet-stream' });
-      const stored = await storedBytes(ben.page, attachment!.url);
-      expect(['\x1aE\xdf\xa3', 'OggS', 'RIFF'], 'stored voice starts like audio').not.toContain(stored.body.subarray(0, 4).toString('latin1'));
-      for (const [viewer, peer] of [[ben, anna], [anna, ben]] as const) {
-        await reopenChat(viewer.page, peer.user.username);
-        const message = viewer.page.locator(`[data-message-id="${voice.id}"]`);
-        await expect(message.getByTestId('encrypted-audio')).toBeVisible({ timeout: 60_000 });
-        await expect(message).not.toContainText(notDecrypted);
-        await message.getByRole('button', { name: /^Play / }).click();
-        await expect(message.getByRole('button', { name: /^Pause / }), 'decrypted voice message plays').toBeVisible({ timeout: 30_000 });
-      }
-    } finally {
-      await deleteAccounts([anna, ben]);
-      await anna.context.close();
-      await ben.context.close();
+    const [anna, ben] = [await throwaways.signedUp('e2ee_anna'), await throwaways.signedUpWithoutProtection('e2ee_ben')];
+    const chatId = await switchedChat(anna, ben, `hello before the switch ${Date.now().toString(36)}`);
+    await anna.context.grantPermissions(['microphone']);
+    await anna.page.getByRole('button', { name: 'Hold to record a voice message' }).hover();
+    await anna.page.mouse.down();
+    await expect(anna.page.getByTestId('recording-bar')).toBeVisible({ timeout: 15_000 });
+    await anna.page.waitForTimeout(2_500);
+    await anna.page.mouse.up();
+    const voices = async () => (await callApi<{ items: MediaItem[] }>(ben.page, `/chats/${chatId}/messages`)).items.filter((item) => item.type === 'voice' && !item.is_deleted);
+    await expect.poll(async () => (await voices()).length, { timeout: 60_000, message: 'one voice message on the server' }).toBe(1);
+    const [voice] = await voices();
+    expect(voice.content === null && !!voice.encrypted?.ciphertext, 'envelope instead of content').toBe(true);
+    const attachment = voice.attachment ?? voice.attachments?.[0];
+    expect(attachment).toMatchObject({ encrypted: true, kind: 'voice', filename: '', content_type: 'application/octet-stream' });
+    const stored = await storedBytes(ben.page, attachment!.url);
+    expect(['\x1aE\xdf\xa3', 'OggS', 'RIFF'], 'stored voice starts like audio').not.toContain(stored.body.subarray(0, 4).toString('latin1'));
+    for (const [viewer, peer] of [[ben, anna], [anna, ben]] as const) {
+      await reopenChat(viewer.page, peer.user.username);
+      const message = viewer.page.locator(`[data-message-id="${voice.id}"]`);
+      await expect(message.getByTestId('encrypted-audio')).toBeVisible({ timeout: 60_000 });
+      await expect(message).not.toContainText(notDecrypted);
+      await message.getByRole('button', { name: /^Play / }).click();
+      await expect(message.getByRole('button', { name: /^Pause / }), 'decrypted voice message plays').toBeVisible({ timeout: 30_000 });
     }
   });
 

@@ -12,6 +12,9 @@ on:
   pull_request:
     paths:
       - .github/workflows/e2ee-smoke.yml
+      - 'e2e/smoke/go-e2ee*.spec.ts'
+      - e2e/smoke/e2ee.ts
+      - e2e/smoke/throwaways.ts
       - scripts/backend-go-env.mjs
       - scripts/backend-go-up.sh
       - scripts/backend-up.sh
