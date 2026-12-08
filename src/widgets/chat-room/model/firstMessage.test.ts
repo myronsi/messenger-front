@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CreateChatResponse } from '@/entities/chat';
 import { EncryptionUnavailable } from '@/shared/lib/encryptedText';
 import { sendFirstMessage } from './firstMessage';
@@ -14,6 +14,7 @@ vi.mock('@/shared/lib/encryptedText', () => ({
 const envelope = { algorithm: 'm.megolm.v1.aes-sha2', ciphertext: 'CIPHER', session_id: 'S', sender_key: 'K', device_id: 'D' };
 const ok = (data: unknown = {}) => ({ data, response: new Response('{}', { status: 201 }) });
 const conflict = (code: string) => ({ error: { status: 409, code }, response: new Response('{}', { status: 409 }) });
+const failed = (status: number) => ({ error: { status }, response: new Response('{}', { status }) });
 const message = { content: 'hello', clientTempId: 'tmp-1' };
 
 const chat = (fields: Partial<CreateChatResponse> = {}): Promise<CreateChatResponse> => Promise.resolve({ message: '', chat_id: '42', user_id: '2', ...fields });
@@ -62,6 +63,21 @@ describe('the first message of a new direct chat', () => {
     expect(bodies()[1]).toEqual({ client_temp_id: 'tmp-1', type: 'text', ...form });
   });
 
+  it('reports the fallback to plain text only when the server says an encrypted chat is not encrypted', async () => {
+    const onPlainFallback = vi.fn();
+    mocks.post.mockResolvedValueOnce(conflict('chat_not_encrypted')).mockResolvedValueOnce(ok());
+    mocks.get.mockResolvedValue(ok({ id: '42', encrypted_since: null }));
+    await sendFirstMessage(chat({ encrypted: true }), true, message, { ownId: '1', createWith: vi.fn(), onPlainFallback });
+    expect(onPlainFallback).toHaveBeenCalledOnce();
+    expect(bodies()[1]).toEqual({ client_temp_id: 'tmp-1', type: 'text', content: 'hello' });
+
+    onPlainFallback.mockClear();
+    mocks.post.mockResolvedValueOnce(conflict('chat_encrypted')).mockResolvedValueOnce(ok());
+    mocks.get.mockResolvedValue(ok({ id: '42', encrypted_since: '2026-12-07T10:00:00Z' }));
+    await sendFirstMessage(chat(), true, message, { ownId: '1', createWith: vi.fn(), onPlainFallback });
+    expect(onPlainFallback).not.toHaveBeenCalled();
+  });
+
   it('gives up after one resend instead of looping, so the message shows as failed', async () => {
     mocks.post.mockResolvedValue(conflict('chat_encrypted'));
     mocks.get.mockResolvedValue(ok({ id: '42', encrypted_since: null }));
@@ -105,6 +121,18 @@ describe('the first message of a request', () => {
     ]);
   });
 
+  it('reports the fallback when a request meant to be encrypted can only take a plain first message', async () => {
+    const onPlainFallback = vi.fn();
+    const createWith = vi.fn()
+      .mockRejectedValueOnce(rtkConflict('chat_not_encrypted'))
+      .mockResolvedValueOnce(request())
+      .mockResolvedValueOnce(request());
+    await expect(sendFirstMessage(Promise.resolve(request({ reserved_chat_id: '77' })), true, message, { ownId: '1', createWith, onPlainFallback }))
+      .resolves.toBe('request');
+    expect(createWith).toHaveBeenLastCalledWith({ initial_message: 'hello' });
+    expect(onPlainFallback).toHaveBeenCalledOnce();
+  });
+
   it('sends through the chat when the other person opened it meanwhile', async () => {
     const createWith = vi.fn().mockResolvedValue({ message: '', chat_id: '42', user_id: '2', encrypted: true });
     mocks.post.mockResolvedValue(ok());
@@ -117,5 +145,45 @@ describe('the first message of a request', () => {
     await expect(sendFirstMessage(Promise.resolve(request({ already_pending: true })), true, message, { ownId: '1', createWith })).resolves.toBe('already-pending');
     await expect(sendFirstMessage(Promise.resolve(request()), false, message, { ownId: '1', createWith })).resolves.toBe('waiting');
     expect(createWith).not.toHaveBeenCalled();
+  });
+});
+
+describe('a first message that hits a server or network error', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  const send = async (encrypted: boolean) => {
+    const sending = sendFirstMessage(chat({ encrypted }), true, message, { ownId: '1', createWith: vi.fn() });
+    const settled = sending.then(() => 'sent', (error: unknown) => error);
+    await vi.runAllTimersAsync();
+    return settled;
+  };
+
+  it('is sent again with the same id and the same envelope after a 5xx, so the server can finish the stored message', async () => {
+    mocks.post.mockResolvedValueOnce(failed(503)).mockResolvedValueOnce(ok());
+    await expect(send(true)).resolves.toBe('sent');
+    expect(mocks.encryptText).toHaveBeenCalledOnce();
+    expect(bodies()).toEqual([
+      { client_temp_id: 'tmp-1', type: 'text', encrypted: envelope, franking_commitment: 'COMMIT' },
+      { client_temp_id: 'tmp-1', type: 'text', encrypted: envelope, franking_commitment: 'COMMIT' },
+    ]);
+  });
+
+  it('is sent again after a network error', async () => {
+    mocks.post.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce(ok());
+    await expect(send(false)).resolves.toBe('sent');
+    expect(bodies()).toEqual([{ client_temp_id: 'tmp-1', type: 'text', content: 'hello' }, { client_temp_id: 'tmp-1', type: 'text', content: 'hello' }]);
+  });
+
+  it('is not sent again after a refusal', async () => {
+    mocks.post.mockResolvedValue(failed(403));
+    await expect(send(false)).resolves.toMatchObject({ status: 403 });
+    expect(mocks.post).toHaveBeenCalledOnce();
+  });
+
+  it('gives up after three tries and reports the last error', async () => {
+    mocks.post.mockResolvedValue(failed(502));
+    await expect(send(false)).resolves.toMatchObject({ status: 502 });
+    expect(mocks.post).toHaveBeenCalledTimes(3);
   });
 });

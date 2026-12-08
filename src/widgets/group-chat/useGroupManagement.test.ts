@@ -15,14 +15,17 @@ vi.mock('@/features/chat-cleanup', () => ({ hideChatUntilUndo: vi.fn(), showChat
 const setup = (role: string) => {
   const setGroupConfirm = vi.fn();
   const onBack = vi.fn();
+  const setModal = vi.fn();
+  const applyGroupDetails = vi.fn();
+  const refreshGroupDetails = vi.fn();
   const { result } = renderHook(() => useGroupManagement({
-    chatId: '31', token: 't', groupForm: { name: 'Team', description: '' }, setModal: vi.fn(),
-    translations: en as unknown as GroupTranslations, setIsSavingGroup: vi.fn(), applyGroupDetails: vi.fn(),
-    participantInput: '', setParticipantInput: vi.fn(), refreshGroupDetails: vi.fn(), setGroupConfirm,
+    chatId: '31', token: 't', groupForm: { name: 'Team', description: '' }, setModal,
+    translations: en as unknown as GroupTranslations, setIsSavingGroup: vi.fn(), applyGroupDetails,
+    participantInput: '', setParticipantInput: vi.fn(), refreshGroupDetails, setGroupConfirm,
     groupDetails: { name: 'Team', current_user_role: role } as unknown as GroupDetails, onBack,
     undoText: { undo: 'Undo', countdown: 'Undo, {seconds} seconds left' },
   }));
-  return { result, setGroupConfirm, onBack };
+  return { result, setGroupConfirm, onBack, setModal, applyGroupDetails, refreshGroupDetails };
 };
 
 const lastConfirm = (setGroupConfirm: ReturnType<typeof vi.fn>) => setGroupConfirm.mock.lastCall?.[0] as GroupProfileConfirmState;
@@ -109,5 +112,24 @@ describe('useGroupManagement add participant', () => {
     await result.current.handleAddParticipant();
     expect(setModal).toHaveBeenCalledWith({ type: 'error', message });
     expect(applyGroupDetails).not.toHaveBeenCalled();
+  });
+});
+
+describe('useGroupManagement remove participant', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    authFetch.mockReset().mockResolvedValue(new Response(null, { status: 204 }));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('reloads the group after the empty 204 instead of reading it as group details', async () => {
+    const { result, setGroupConfirm, setModal, applyGroupDetails, refreshGroupDetails } = setup('owner');
+    void result.current.handleRemoveParticipant('ben');
+    vi.runAllTimers();
+    await lastConfirm(setGroupConfirm).onConfirm();
+    expect(authFetch).toHaveBeenCalledWith(expect.stringContaining('/groups/31/participants/ben'), expect.objectContaining({ method: 'DELETE' }));
+    expect(refreshGroupDetails).toHaveBeenCalledOnce();
+    expect(applyGroupDetails).not.toHaveBeenCalled();
+    expect(setModal).not.toHaveBeenCalled();
   });
 });

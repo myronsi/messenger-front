@@ -26,13 +26,14 @@ interface UseGroupChatSocketArgs {
   markLatestPendingMessageFailed: (message?: string) => boolean;
   onReconnected: () => void;
   onOpened: () => void;
+  onEncryptionConflict?: (messageId: EntityId, code?: string) => boolean;
 }
 
 // Group chats reuse the shared message socket and only add the group-membership events on top.
 export const useGroupChatSocket = ({
   token, chatId, username, translations, transport, currentUserIdRef, translationsRef, onBackRef,
   applyGroupDetails, refreshGroupDetails, setMessages, setModal, markMessageFailed, markLatestPendingMessageFailed,
-  onReconnected, onOpened,
+  onReconnected, onOpened, onEncryptionConflict,
 }: UseGroupChatSocketArgs) => {
   const handleGroupEvent = useCallback((event: ServerEvent, socket: SocketSender) => {
     if (event.type === 'group_updated' && event.group?.chat_id === chatId) {
@@ -50,7 +51,7 @@ export const useGroupChatSocket = ({
 
   const handleSocketEvent = useMessageEvents({
     chatId, username, transport, currentUserIdRef, translationsRef, onBackRef, setMessages, setModal,
-    markMessageFailed, markLatestPendingMessageFailed, chatDeletedKey: 'groupDeleted', onExtraEvent: handleGroupEvent,
+    markMessageFailed, markLatestPendingMessageFailed, chatDeletedKey: 'groupDeleted', onExtraEvent: handleGroupEvent, onEncryptionConflict,
   });
 
   useChatSocket({
