@@ -99,6 +99,7 @@ export interface ApprovalRequest {
   requester: User | null;
   group?: ApprovalRequestGroup | null;
   preview_encrypted?: components['schemas']['E2EEEnvelope'];
+  preview_franking?: components['schemas']['E2EERequestFranking'];
   chat_id?: EntityId;
 }
 

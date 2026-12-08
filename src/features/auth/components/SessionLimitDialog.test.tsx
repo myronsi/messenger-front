@@ -3,6 +3,7 @@ import { ApiProblem } from '@/shared/api/problem';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import LoginComponent from '../LoginComponent';
 import { samples } from '@/test/samples';
+import { holdSignInPrf, takeSignInPrf } from '@/shared/auth/historyUnlockPrf';
 import { SessionLimitDialog } from './SessionLimitDialog';
 
 const resolve = vi.fn();
@@ -69,11 +70,15 @@ describe('session limit at sign-in', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('goes back to the sign-in form without an error when cancelled', async () => {
+  it('goes back to the sign-in form without an error when cancelled, and wipes a held passkey result (L139)', async () => {
     const onLoginSuccess = vi.fn();
+    const prf = new Uint8Array(32).fill(9);
     render(<LoginComponent onLoginSuccess={onLoginSuccess} onRegisterClick={() => {}} onRecoverClick={() => {}} />);
     signIn();
+    holdSignInPrf('cred', prf);
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(prf.every((byte) => byte === 0)).toBe(true);
+    expect(takeSignInPrf()).toBeNull();
 
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Sign out one session to continue' })).not.toBeInTheDocument());
     expect(onLoginSuccess).not.toHaveBeenCalled();

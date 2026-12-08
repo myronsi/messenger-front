@@ -1,5 +1,6 @@
 import { problemCode, problemStatus } from '@/shared/api/problem';
 import { deriveSecretStorageKey } from '@/shared/auth/deviceRecoveryKey';
+import { dropSignInPrf } from '@/shared/auth/historyUnlockPrf';
 import { wipeDecryptedTexts } from '@/shared/lib/encryptedText';
 import { RuntimeNotReady, type CryptoRuntime } from './cryptoRuntime';
 import { sendKeyRequests } from './sendKeyRequests';
@@ -86,6 +87,7 @@ export const protectHistory = (
   const active = running.get(key);
   if (active) return active;
   void wipeDecryptedTexts();
+  dropSignInPrf();
   const run = runSetup(deps, recoveryKey, onStep, pendingKeyId).finally(() => {
     if (running.get(key) === run) running.delete(key);
   });

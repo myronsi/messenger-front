@@ -23,7 +23,7 @@ export const ReportRequestDialog = ({ request, onClose }: ReportRequestDialogPro
   const [refused, setRefused] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [report, { isLoading: busy }] = useReportRequestMutation();
-  const franking = useRequestFranking(request.read);
+  const franking = useRequestFranking(request.read, request.commitment);
   const checking = franking.state === 'checking';
   const franked = franking.state === 'verified' && !refused ? franking.franked : undefined;
   const withoutText = refused || franking.state === 'unverifiable';

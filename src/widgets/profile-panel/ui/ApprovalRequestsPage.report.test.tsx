@@ -17,6 +17,7 @@ const envelope = { algorithm: 'm.megolm.v1.aes-sha2' as const, ciphertext: 'CIPH
 const requester = { id: '2', username: 'bob', display_name: 'Bob' } as ApprovalRequest['requester'];
 const encrypted: ApprovalRequest = {
   id: '9', type: 'direct_message', status: 'pending', requester, chat_id: '77', preview_encrypted: envelope, created_at: '2026-12-06T10:00:00Z',
+  preview_franking: { commitment: 'COMMIT' },
 };
 const plain: ApprovalRequest = { id: '8', type: 'direct_message', status: 'pending', requester, message_text: 'hello', created_at: '2026-12-06T09:00:00Z' };
 const invite: ApprovalRequest = { id: '7', type: 'group_invite', status: 'pending', requester, group: { chat_id: '3', name: 'Club' } };
@@ -42,7 +43,7 @@ describe('reporting a message request', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Report' }));
     expect(mocks.report).toHaveBeenCalledWith({
       kind: 'request', requestId: '9', name: 'Bob',
-      read: { chatId: '77', senderId: '2', messageId: 'request-9', sentAt: '2026-12-06T10:00:00Z', envelope },
+      read: { chatId: '77', senderId: '2', messageId: 'request-9', sentAt: '2026-12-06T10:00:00Z', envelope }, commitment: 'COMMIT',
     });
   });
 
