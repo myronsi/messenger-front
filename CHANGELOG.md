@@ -1,5 +1,64 @@
 # Changelog
 
+## [0.6.45](https://github.com/myronsi/messenger-front/compare/v0.6.43...v0.6.45) (2026-12-08)
+
+
+### Features
+
+* **e2ee:** ask accounts from before E2EE to turn on history protection (U1) ([#365](https://github.com/myronsi/messenger-front/issues/365)) ([7444089](https://github.com/myronsi/messenger-front/commit/74440892200d9359c743d81d88c3fe1c2a64ab8e))
+* **e2ee:** delete older plain history, setup stop switch and plain-store check (F17, milestone 6) ([#348](https://github.com/myronsi/messenger-front/issues/348)) ([c93c2d7](https://github.com/myronsi/messenger-front/commit/c93c2d72fb1075c18a255e0acc2f22f03e884ce6))
+* **e2ee:** encrypted groups on the web app (F9) ([#333](https://github.com/myronsi/messenger-front/issues/333)) ([3939b06](https://github.com/myronsi/messenger-front/commit/3939b06712d4c33315c57b5cfc13ae16caf08f12))
+* **e2ee:** encrypted photos, albums and drawings in direct chats, franked media reports (F6b) ([#331](https://github.com/myronsi/messenger-front/issues/331)) ([ca3042c](https://github.com/myronsi/messenger-front/commit/ca3042ca09768f5f7a748e79c9c0340c0eaebddd))
+* **e2ee:** encryption notice at the start of every encrypted chat (U2) ([#364](https://github.com/myronsi/messenger-front/issues/364)) ([6f75df9](https://github.com/myronsi/messenger-front/commit/6f75df952788fa8b1505063af52ff1996a541fd3))
+* **e2ee:** forward messages in and out of encrypted chats (F13) ([#339](https://github.com/myronsi/messenger-front/issues/339)) ([0fe3945](https://github.com/myronsi/messenger-front/commit/0fe3945d13ca6fe12a1fedec91c8de571dd78942))
+* **e2ee:** history bundles for new group members (F10, milestone 4) ([#346](https://github.com/myronsi/messenger-front/issues/346)) ([de18521](https://github.com/myronsi/messenger-front/commit/de185210ef9c1b72e930b36e862a82d31b11ebd8))
+* **e2ee:** history protection at sign-up with one device-made recovery key (S1) ([#356](https://github.com/myronsi/messenger-front/issues/356)) ([ae33200](https://github.com/myronsi/messenger-front/commit/ae3320066d6c55fbe14645e795e5c77dbd19e576))
+* **e2ee:** import history into encrypted chats with sealed messages, random sender keys and one room key (F16b) ([#342](https://github.com/myronsi/messenger-front/issues/342)) ([c52ec18](https://github.com/myronsi/messenger-front/commit/c52ec182922a4616dfc40591eced6e9f7ae707f2))
+* **e2ee:** low-data mode and smaller video copies in encrypted chats (F8) ([#336](https://github.com/myronsi/messenger-front/issues/336)) ([49e3983](https://github.com/myronsi/messenger-front/commit/49e3983624a19e2faa2a4a96169b0635eec22a00))
+* **e2ee:** new direct chats and requests start encrypted, first message through the normal send path (F16a) ([#338](https://github.com/myronsi/messenger-front/issues/338)) ([821a20e](https://github.com/myronsi/messenger-front/commit/821a20e54c2f076a223faa6f1b9114dfa23ef430))
+* **e2ee:** passkey sign-in unlocks history in the same tap (S2) ([#357](https://github.com/myronsi/messenger-front/issues/357)) ([8694752](https://github.com/myronsi/messenger-front/commit/86947520317000a4981575d8f74d40bff05ff021))
+* **e2ee:** password sign-in asks the other devices on its own (S3) ([#358](https://github.com/myronsi/messenger-front/issues/358)) ([ab99b12](https://github.com/myronsi/messenger-front/commit/ab99b12f60eb1b8e3f03fdb8d0e69d0e62d36af2))
+* **e2ee:** phones scan first and desktops show their code first in device verification ([#385](https://github.com/myronsi/messenger-front/issues/385)) ([9f7f1be](https://github.com/myronsi/messenger-front/commit/9f7f1becbc1527c45cee88a63fcaf294f55aa080))
+* **e2ee:** reactions, stickers, locations, contacts, pins and previews in encrypted chats (F12) ([#340](https://github.com/myronsi/messenger-front/issues/340)) ([f942bd1](https://github.com/myronsi/messenger-front/commit/f942bd1b87dba7a45ca4231ecdb1ff5d2635e5af))
+* **e2ee:** read encrypted import names on a new device, import id on upload sessions (L124, L125) ([#355](https://github.com/myronsi/messenger-front/issues/355)) ([3781e1b](https://github.com/myronsi/messenger-front/commit/3781e1b79f4f8ef5d4976aecac3bb16ecca0ebfd))
+* **e2ee:** sealed polls in encrypted chats (F14) ([#332](https://github.com/myronsi/messenger-front/issues/332)) ([7533f97](https://github.com/myronsi/messenger-front/commit/7533f97bc411c3fac120c55e13326667a3d392c6))
+* **e2ee:** show decrypted messages at once after a refresh (U3) ([#366](https://github.com/myronsi/messenger-front/issues/366)) ([121954a](https://github.com/myronsi/messenger-front/commit/121954a08f46204f1ba39fbb9754e3622c585b2f))
+* **e2ee:** stickers in encrypted chats only from the sealed content, packs loaded whole (U5) ([#368](https://github.com/myronsi/messenger-front/issues/368)) ([f666669](https://github.com/myronsi/messenger-front/commit/f66666996246a5c2b4c2f64d9f2c83261e3edcc4))
+* **e2ee:** switch existing groups to encryption, setup path and limits (F11) ([#341](https://github.com/myronsi/messenger-front/issues/341)) ([b24ea4e](https://github.com/myronsi/messenger-front/commit/b24ea4e1835dea32e548abfd3eb2d2faa38541e9))
+* **e2ee:** unconfirmed sender as a small icon next to the time, explanation on tap, hover or focus (U4) ([#369](https://github.com/myronsi/messenger-front/issues/369)) ([3e98e6d](https://github.com/myronsi/messenger-front/commit/3e98e6d01cd09fb63ae0dae8efaaae3daf99dcad))
+* **e2ee:** unlock protected history with a passkey on the web (F19) ([#335](https://github.com/myronsi/messenger-front/issues/335)) ([59acad9](https://github.com/myronsi/messenger-front/commit/59acad92f0ea209e2e3431700588cd6bfdda56eb))
+* **moderation:** report a pending message request from the Requests page, franked when encrypted (L114, L129) ([#350](https://github.com/myronsi/messenger-front/issues/350)) ([2823ddc](https://github.com/myronsi/messenger-front/commit/2823ddc1370775da86dbc086d928c671ca81bb4f))
+
+
+### Bug Fixes
+
+* **api:** keep a 204 as an empty 204 and read it to the end (L5, L79) ([#377](https://github.com/myronsi/messenger-front/issues/377)) ([60530b8](https://github.com/myronsi/messenger-front/commit/60530b8697ec9ee3369cf9919a006224ce99378c))
+* **api:** send binary request bodies byte for byte through the v2 transport ([3602f25](https://github.com/myronsi/messenger-front/commit/3602f2507d62861f8534531749af60a29a218be4))
+* **api:** send the build commit with the client version so logs tell builds apart (L20) ([#387](https://github.com/myronsi/messenger-front/issues/387)) ([d09d5f4](https://github.com/myronsi/messenger-front/commit/d09d5f41b1417d4ee88bc1de891ebfd299dc1f08))
+* **chat-start:** resend after a mid-send encryption switch, retry the first message, show a plain fallback (L34, L113, L159) ([#379](https://github.com/myronsi/messenger-front/issues/379)) ([3783012](https://github.com/myronsi/messenger-front/commit/3783012cc8380ae82f17c84b5966a2f0c8472c6b))
+* **e2ee-push:** wait for the crypto lock in a burst, poll questions, pinned push bundle, faster WASM load (L87, L89, L90, L96, L160) ([#382](https://github.com/myronsi/messenger-front/issues/382)) ([9ce5f28](https://github.com/myronsi/messenger-front/commit/9ce5f2804bc5b6509daca8fe56b922d82f927b01))
+* **e2ee:** bind a sealed reaction to its message (L118) ([#343](https://github.com/myronsi/messenger-front/issues/343)) ([3286212](https://github.com/myronsi/messenger-front/commit/328621277b85f5b84bcccd0ff902ac7aed2ea230))
+* **e2ee:** forward ids per send, shared downloads, reaction refusals, invitation hint only when needed, no forward while sending (L101, L110, L122, L157) ([#386](https://github.com/myronsi/messenger-front/issues/386)) ([b0ec1b5](https://github.com/myronsi/messenger-front/commit/b0ec1b5a31eb7f43409b5e0cb84f0ddfdf8c7638))
+* **e2ee:** keep the sealed poll of a poll that arrives live (G14) ([#363](https://github.com/myronsi/messenger-front/issues/363)) ([4affec8](https://github.com/myronsi/messenger-front/commit/4affec8cf557a9bf035ccd0b95324909c9d0e514))
+* **e2ee:** later-list batch 1 for the decrypted cache and history sharing (L85, L86, L149, L161, L163) ([#370](https://github.com/myronsi/messenger-front/issues/370)) ([fe26d81](https://github.com/myronsi/messenger-front/commit/fe26d81bbb479a01b62f2efdf90569b105906ade))
+* **e2ee:** later-list batch 2 for the runtime, switch and key calls (L11, L98, L99, L100) ([#372](https://github.com/myronsi/messenger-front/issues/372)) ([b9d8d15](https://github.com/myronsi/messenger-front/commit/b9d8d1530b3ba30b0d45b71bcaa705ac9452d24d))
+* **e2ee:** later-list batch 3 for setup again, recovery key check and canonical JSON (L138, L141, L146) ([#374](https://github.com/myronsi/messenger-front/issues/374)) ([524a14f](https://github.com/myronsi/messenger-front/commit/524a14fd645648f3697db62046de7b86765f80ba))
+* **e2ee:** later-list batch 4 for import rotation, read load, offline join catch-up and replays after a reload (L57, L84, L130, L148) ([#376](https://github.com/myronsi/messenger-front/issues/376)) ([84cbe0d](https://github.com/myronsi/messenger-front/commit/84cbe0d911d3d43ee5e6aa8d45e7d52ee2d2a299))
+* **e2ee:** pre-check request reports against the stored franking commitment and drop the sign-in passkey result on sign-out, cancel and setup again (L131, L139) ([#388](https://github.com/myronsi/messenger-front/issues/388)) ([8543a3f](https://github.com/myronsi/messenger-front/commit/8543a3fc0fe7c182a8023cc2073c5207cbc0385d))
+* **e2ee:** report a message that cannot be verified, without its text (D14) ([#362](https://github.com/myronsi/messenger-front/issues/362)) ([07dcb77](https://github.com/myronsi/messenger-front/commit/07dcb7706ef180b29365f672b5ed38e6b421faab))
+* **e2ee:** show "this device is verified" right after Yes and finish the key transfer in the background ([#381](https://github.com/myronsi/messenger-front/issues/381)) ([c7fc303](https://github.com/myronsi/messenger-front/commit/c7fc303389f2c3d7badaffaf51bca08fb455c81b))
+* **e2ee:** sign-up recovery key must be saved before history setup starts (G4) ([#360](https://github.com/myronsi/messenger-front/issues/360)) ([9720c4e](https://github.com/myronsi/messenger-front/commit/9720c4ee7628c0ea781b92c913545ce86d5d1cfb))
+* **e2ee:** split one-time key claims into chunks of 1,000 devices ([#347](https://github.com/myronsi/messenger-front/issues/347)) ([5cdd3cc](https://github.com/myronsi/messenger-front/commit/5cdd3ccfa5a0417ccc9009d119a9ecb1cdb6b41e))
+* **e2ee:** verification later-list batch (L46, L47, L49, L50, L66, L67) ([#375](https://github.com/myronsi/messenger-front/issues/375)) ([45940c9](https://github.com/myronsi/messenger-front/commit/45940c9e902440af81e34cca8933c7e95f98ed5b))
+* **e2ee:** wipe the decrypted cache when the offline sync starts over ([#367](https://github.com/myronsi/messenger-front/issues/367)) ([c4c9dd7](https://github.com/myronsi/messenger-front/commit/c4c9dd7ae748947345af10372834020d3c2147f2))
+* **groups:** show who read or reacted by group member, not blank rows ([#373](https://github.com/myronsi/messenger-front/issues/373)) ([574d3f3](https://github.com/myronsi/messenger-front/commit/574d3f3ef58776d0696b777f2af320a3bde95663))
+
+
+### Performance Improvements
+
+* **e2ee:** gzip to-device bodies (−31 % bytes per share) ([#354](https://github.com/myronsi/messenger-front/issues/354)) ([a874059](https://github.com/myronsi/messenger-front/commit/a874059cbe50300f88956ac725696349356bfece))
+* **e2ee:** send room key shares six at a time ([#351](https://github.com/myronsi/messenger-front/issues/351)) ([5ff5f26](https://github.com/myronsi/messenger-front/commit/5ff5f263a54d6b04d4d5b872641b9d86ad883a0d))
+
 ## [0.6.43](https://github.com/myronsi/messenger-front/compare/v0.6.42...v0.6.43) (2026-12-06)
 
 
