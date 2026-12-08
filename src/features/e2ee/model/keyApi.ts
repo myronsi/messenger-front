@@ -9,6 +9,7 @@ import type { E2eeSync } from './syncTypes';
 type Schemas = components['schemas'];
 export type E2eeObject = Schemas['E2EEObject'];
 export type BackupVersion = Schemas['E2EEBackupVersion'];
+export type ReauthGrant = Schemas['E2EEReauthGrant'] & { strong?: boolean };
 export type ReauthProof = { password: string; code?: string } | { recovery_verifier: string; code?: string };
 
 const parsed = <T,>(body: string) => JSON.parse(body) as T;
@@ -86,7 +87,7 @@ export const keyApi = {
   sync: async (since: string | null): Promise<E2eeSync> => contractData(
     await apiClient.GET('/e2ee/sync', { params: { query: since ? { since } : {} } }),
   ),
-  reauth: async (proof: ReauthProof) => contractData(await apiClient.POST('/e2ee/reauth', { body: proof })),
+  reauth: async (proof: ReauthProof): Promise<ReauthGrant> => contractData(await apiClient.POST('/e2ee/reauth', { body: proof })),
   getAccountData: async (type: string): Promise<E2eeObject | null> => {
     const result = await apiClient.GET('/e2ee/account-data/{type}', { params: { path: { type } } });
     if (result.response.status === 404) return null;

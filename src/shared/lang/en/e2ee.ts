@@ -28,6 +28,7 @@ export const e2ee = {
     done: "History protection is on.",
     failed: "History protection could not be turned on. Try again.",
     afterRecovery: "History protection can be set up 24 hours after an account recovery. Try again later.",
+    strongFactorTooNew: "Resetting history protection needs your two-factor code or your recovery key, not only the password. Each one counts only 24 hours after it was set up, so someone who learned your password can't add one and reset right away. If two-factor is off, turn it on in Security & devices now. After 24 hours, come back and finish the setup with the recovery key you saved.",
     tryAgain: "Try again",
     paused: "Encryption setup is paused. Try again later.",
     notAudited: "This encryption has not been independently audited yet. {link}",

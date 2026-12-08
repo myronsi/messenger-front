@@ -5,7 +5,9 @@ import { FakeKeyServer, problem } from '../test/fakeKeyServer';
 import { device, otherSession, readSeeds, runtimes, sessionId, userId } from '../test/setupDevice';
 import { checkSecretStorageKey, decryptSecret, type EncryptedSecret } from './secretStorage';
 import { markSetupStarted, readInterruptedSetup } from './interruptedSetup';
-import { DEFAULT_KEY_TYPE, isSetupRunning, protectHistory, ReauthAfterRecovery, readProtection, SECRET_NAMES, type SetupStep } from './setup';
+import {
+  DEFAULT_KEY_TYPE, isSetupRunning, protectHistory, ReauthAfterRecovery, readProtection, SECRET_NAMES, StrongFactorTooNew, type SetupStep,
+} from './setup';
 
 describe('history protection setup', () => {
   beforeAll(async () => {
@@ -61,6 +63,40 @@ describe('history protection setup', () => {
     expect(server.backups.get(userId)!.version).toBe('2');
     await expect(readProtection(second)).resolves.toBe('on');
     await expect(readProtection(first)).resolves.toBe('other-device');
+  });
+
+  it('re-authenticates when a weak grant cannot replace the keys, and finishes with the strong grant (L136)', async () => {
+    const server = new FakeKeyServer();
+    const first = await device(server, otherSession);
+    await protectHistory({ runtime: first.runtime, api: first.api, reauth: async () => undefined }, createRecoveryKey());
+    const second = await device(server);
+    server.reauth(sessionId, false);
+    const reauth = vi.fn(async () => { server.reauth(sessionId); return { expires_in: 300, strong: true }; });
+
+    await protectHistory({ runtime: second.runtime, api: second.api, reauth }, createRecoveryKey());
+
+    expect(reauth).toHaveBeenCalledTimes(1);
+    expect(server.backups.get(userId)!.version).toBe('2');
+    await expect(readProtection(second)).resolves.toBe('on');
+  });
+
+  it('stops with an explanation when no factor is old enough, and leaves the old protection in place (L136)', async () => {
+    const server = new FakeKeyServer();
+    const first = await device(server, otherSession);
+    await protectHistory({ runtime: first.runtime, api: first.api, reauth: async () => undefined }, createRecoveryKey());
+    const keyId = server.getAccountData(userId, DEFAULT_KEY_TYPE);
+    const second = await device(server);
+    const weak = vi.fn(async () => { server.reauth(sessionId, false); return { expires_in: 300, strong: false }; });
+    const withoutStrongField = vi.fn(async () => { server.reauth(sessionId, false); });
+
+    await expect(protectHistory({ runtime: second.runtime, api: second.api, reauth: weak }, createRecoveryKey())).rejects.toBeInstanceOf(StrongFactorTooNew);
+    await expect(protectHistory({ runtime: second.runtime, api: second.api, reauth: withoutStrongField }, createRecoveryKey()))
+      .rejects.toBeInstanceOf(StrongFactorTooNew);
+
+    expect(weak).toHaveBeenCalledTimes(1);
+    expect(withoutStrongField).toHaveBeenCalledTimes(1);
+    expect(server.getAccountData(userId, DEFAULT_KEY_TYPE)).toEqual(keyId);
+    expect(server.backups.get(userId)!.version).toBe('1');
   });
 
   it('stops when re-auth is refused and leaves the old secret storage in place', async () => {

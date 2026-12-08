@@ -108,7 +108,8 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
   };
 
   const failureText = (failure: SetupFailure) => (
-    failure === 'wrong-password' ? t.wrongPassword : failure === 'after-recovery' ? t.afterRecovery : failure === 'paused' ? t.paused : t.failed
+    failure === 'wrong-password' ? t.wrongPassword : failure === 'after-recovery' ? t.afterRecovery
+      : failure === 'strong-factor-too-new' ? t.strongFactorTooNew : failure === 'paused' ? t.paused : t.failed
   );
 
   const runOnce = async (key: Key, registered: boolean) => {

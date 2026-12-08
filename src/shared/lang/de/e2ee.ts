@@ -30,6 +30,7 @@ export const e2ee: typeof en = {
     done: "Der Verlaufsschutz ist an.",
     failed: "Der Verlaufsschutz konnte nicht eingeschaltet werden. Versuche es erneut.",
     afterRecovery: "Der Verlaufsschutz lässt sich erst 24 Stunden nach einer Kontowiederherstellung einrichten. Versuche es später erneut.",
+    strongFactorTooNew: "Zum Zurücksetzen des Verlaufsschutzes brauchst du deinen Zwei-Faktor-Code oder deinen Wiederherstellungsschlüssel, nicht nur das Passwort. Beide zählen erst 24 Stunden nach der Einrichtung, damit jemand, der dein Passwort kennt, nicht schnell einen hinzufügen und zurücksetzen kann. Wenn die Zwei-Faktor-Authentifizierung aus ist, schalte sie jetzt unter Sicherheit und Geräte ein. Komm nach 24 Stunden zurück und schließe die Einrichtung mit dem gespeicherten Wiederherstellungsschlüssel ab.",
     tryAgain: "Erneut versuchen",
     paused: "Die Einrichtung der Verschlüsselung ist pausiert. Versuch es später noch einmal.",
     notAudited: "Diese Verschlüsselung wurde noch nicht unabhängig geprüft. {link}",
