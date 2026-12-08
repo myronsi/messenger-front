@@ -116,7 +116,7 @@ export const e2ee = {
     acceptChange: "OK",
     verifyAgain: "Verify again",
     qrShowHint: "Scan this code with your new device.",
-    qrShowNewHint: "On your other device, choose “Scan a code instead” and scan this code.",
+    qrShowNewHint: "Scan this code with your other device. If it shows a code too, choose “Scan a code instead” there.",
     qrAlt: "Verification code. Scan it with your new device",
     qrAltOther: "Verification code. Scan it with your other device",
     scanHint: "Point the camera at the code on your other device.",
