@@ -66,7 +66,7 @@ export const appShell = {
       },
       integrity: {
         title: "Проверка сборки",
-        entryScript: "Стартовый скрипт (SHA-256)",
+        entryScript: "Стартовый скрипт, который загружает эта страница (SHA-256)",
         release: "Релиз и хеши",
       },
       serverRows: {

@@ -24,6 +24,7 @@ deploy only through the release workflow below.
 3. Open the release PR created by release-please in this repository, check the changelog and version, and merge it. This creates the tag `vX.Y.Z`, the GitHub Release and attaches `messenger-front-vX.Y.Z-dist.tar.gz` and `messenger-front-vX.Y.Z-hashes.txt` ([build integrity](build-integrity.md)).
 4. Deploy: happens automatically after the release: the release workflow moves the `edge` branch to the release commit and dispatches `deploy.yml` on it (environment `production` only accepts deployments from `edge`). It uploads the archive to `/var/www/messenger/releases/vX.Y.Z` and atomically switches the `current` symlink, which nginx serves. The last 5 releases are kept.
 5. Open Profile → About and check that the app, server and API versions are what you expect.
+6. Run `npm run verify-build -- vX.Y.Z --live https://messenger.viserix.com` and paste its output into the notes of the GitHub release ([after every release](build-integrity.md#after-every-release-l73)).
 
 ## Starting a new release train
 
