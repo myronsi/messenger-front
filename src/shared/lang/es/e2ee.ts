@@ -114,7 +114,7 @@ export const e2ee: typeof en = {
     acceptChange: "Aceptar",
     verifyAgain: "Verificar de nuevo",
     qrShowHint: "Escanea este código con tu nuevo dispositivo.",
-    qrShowNewHint: "En tu otro dispositivo, elige «Escanear un código» y escanea este código.",
+    qrShowNewHint: "Escanea este código con tu otro dispositivo. Si también muestra un código, elige allí «Escanear un código».",
     qrAlt: "Código de verificación. Escanéalo con tu nuevo dispositivo",
     qrAltOther: "Código de verificación. Escanéalo con tu otro dispositivo",
     scanHint: "Apunta la cámara al código de tu otro dispositivo.",
