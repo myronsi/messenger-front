@@ -5,7 +5,7 @@ import ConfirmModal from '@/shared/ui/ConfirmModal';
 import { toast } from '@/shared/ui/sonner';
 import { useGetCurrentUserQuery } from '@/features/profile';
 import { GroupCreateModal, useCreateGroup } from '@/features/groups';
-import { isE2eeEnabled, ProtectMessagesBanner, useCanEncrypt } from '@/features/e2ee';
+import { isE2eeEnabled, ProtectMessagesBanner, useCanEncrypt, usePeopleSetupCheck } from '@/features/e2ee';
 import type { GroupMode } from '@/entities/chat';
 import { QrScannerDialog } from '@/features/auth';
 import { useAppWorkerRegistration } from '@/shared/lib/useAppWorkerRegistration';
@@ -44,6 +44,7 @@ const ChatsListComponent: React.FC<ChatsListComponentProps> = (props) => {
   const groupModal = useDelayedUnmount(creatingGroup, GROUP_EXIT_MS);
   const [modalMode, setModalMode] = useState<GroupMode>('group');
   const canEncrypt = useCanEncrypt(groupModal.mounted && modalMode === 'group');
+  const checkSetup = usePeopleSetupCheck();
   const openCreate = (mode: GroupMode) => { setModalMode(mode); setCreatingGroup(true); };
   const createGroup = useCreateGroup((message, groupName, chatId) => {
     setCreatingGroup(false);
@@ -184,7 +185,7 @@ const ChatsListComponent: React.FC<ChatsListComponentProps> = (props) => {
       {groupModal.mounted && (
         <GroupCreateModal key={modalMode} mode={modalMode} currentUsername={model.username} closing={groupModal.closing}
           canEncrypt={isE2eeEnabled() && modalMode === 'group' ? canEncrypt : undefined}
-          onClose={() => setCreatingGroup(false)} onCreate={createGroup} />
+          checkSetup={checkSetup} onClose={() => setCreatingGroup(false)} onCreate={createGroup} />
       )}
       <QrScannerDialog open={scanning} onClose={() => setScanning(false)} />
       {importMe && <ImportChatDialog open={importing} onOpenChange={setImporting} me={importMe} />}

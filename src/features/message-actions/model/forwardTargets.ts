@@ -1,7 +1,7 @@
 import type { EntityId } from '@/shared/api/entityId';
 import {
-  ForwardCancelled, ForwardNotPossible, forwardByApp, forwardPayload, needsApp,
-  type AppForwardDeps, type ForwardChat, type ForwardPayload, type ForwardSource,
+  ForwardCancelled, ForwardNotPossible, forwardByApp, forwardPayload, needsApp, withSharedDownloads,
+  type AppForwardDeps, type ForwardChat, type ForwardPayload, type ForwardRequestIds, type ForwardSource,
 } from './appForward';
 
 export type FailureReason = 'refused' | 'limited' | 'unreadable' | 'unsupported' | 'cancelled' | 'failed';
@@ -19,6 +19,7 @@ export interface ForwardRun {
   source: ForwardSource;
   targets: ForwardChat[];
   deps: AppForwardDeps;
+  requestIds: ForwardRequestIds;
   serverForward: (sourceMessageId: EntityId, targetChatIds: EntityId[]) => Promise<ServerForwardResult>;
   signalOf: (targetId: EntityId) => AbortSignal | undefined;
   onState: (targetId: EntityId, state: TargetState) => void;
@@ -53,7 +54,8 @@ const viaServer = async ({ source, serverForward, onState }: ForwardRun, targets
 
 const viaApp = async (run: ForwardRun, targets: ForwardChat[]) => {
   if (!targets.length) return;
-  const { source, deps, signalOf, onState } = run;
+  const { source, requestIds, signalOf, onState } = run;
+  const deps = withSharedDownloads(run.deps);
   targets.forEach((target) => onState(target.id, { status: 'sending', progress: 0 }));
   let payload: ForwardPayload;
   try {
@@ -65,8 +67,10 @@ const viaApp = async (run: ForwardRun, targets: ForwardChat[]) => {
   for (const target of targets) {
     try {
       await forwardByApp(deps, source, target, payload, {
+        requestId: requestIds.of(source.message.id, target.id),
         signal: signalOf(target.id), onProgress: (progress) => onState(target.id, { status: 'sending', progress: Math.min(99, Math.round(progress)) }),
       });
+      requestIds.sent(source.message.id, target.id);
       onState(target.id, { status: 'done' });
     } catch (caught) {
       onState(target.id, { status: 'failed', reason: failureOf(caught) });

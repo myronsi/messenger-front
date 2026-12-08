@@ -21,13 +21,16 @@ describe('client version headers', () => {
   beforeEach(() => { baseFetch.mockReset(); baseFetch.mockResolvedValue(new Response('{}')); });
   afterEach(() => { vi.unstubAllEnvs(); });
 
+  const BACKEND_SEMVER = /^\d{1,6}\.\d{1,6}\.\d{1,6}(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+
   it('adds both version headers to backend requests', async () => {
     const { withClientVersion } = await load();
     await withClientVersion(baseFetch)(`${API}/auth/ws-ticket`, { method: 'POST', headers: { Authorization: 'Bearer t' } });
 
     const headers = new Headers(baseFetch.mock.calls[0][1]?.headers);
     expect(headers.get('X-Client-Api-Version')).toBe('2.2.0');
-    expect(headers.get('X-Client-Version')).toBeTruthy();
+    expect(headers.get('X-Client-Version')).toBe(`${__APP_VERSION__}+${__APP_COMMIT__}`);
+    expect(headers.get('X-Client-Version')).toMatch(BACKEND_SEMVER);
     expect(headers.get('Authorization')).toBe('Bearer t');
   });
 

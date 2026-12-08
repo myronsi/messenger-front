@@ -42,7 +42,7 @@ Every request to the backend, including the WebSocket ticket request and uploads
 
 | Header | Value |
 | --- | --- |
-| `X-Client-Version` | the app version (`package.json`) |
+| `X-Client-Version` | the app version (`package.json`) and the build commit, for example `0.6.45+9982df2` (`+dev` in a local build), so the API log can tell two builds of one release apart |
 | `X-Client-Api-Version` | the contract version the client was generated from |
 
 By default the contract version is `API_VERSION` from the package. `VITE_CLIENT_API_VERSION`

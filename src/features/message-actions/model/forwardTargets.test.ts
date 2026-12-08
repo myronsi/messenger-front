@@ -3,7 +3,7 @@ import type { Message } from '@/entities/message';
 import type { MediaContent } from '@/shared/e2eeMedia/content';
 import type { EncryptedFile } from '@/shared/e2eeMedia/encryptedFile';
 import { POLL_MSGTYPE } from '@/shared/e2eePolls';
-import type { AppForwardDeps, ForwardChat, ForwardSource } from './appForward';
+import { forwardRequestIds, type AppForwardDeps, type ForwardChat, type ForwardRequestIds, type ForwardSource } from './appForward';
 import { forwardToTargets, type TargetState } from './forwardTargets';
 
 const SENDER_ID = 'sender-77';
@@ -47,10 +47,11 @@ const makeDeps = (read: Awaited<ReturnType<AppForwardDeps['read']>> = null) => {
 const runWith = async (
   message: Message, targets: ForwardChat[], deps: ReturnType<typeof makeDeps>,
   serverForward = vi.fn(async () => ({ failed: [] as { chat_id: string }[] })), signalOf: (id: unknown) => AbortSignal | undefined = () => undefined,
+  requestIds: ForwardRequestIds = forwardRequestIds(() => 'n0'),
 ) => {
   const states = new Map<string, TargetState>();
   await forwardToTargets({
-    source: { chatId: '10', message }, targets, deps: deps as unknown as AppForwardDeps, serverForward, signalOf,
+    source: { chatId: '10', message }, targets, deps: deps as unknown as AppForwardDeps, requestIds, serverForward, signalOf,
     onState: (id, state) => states.set(String(id), state),
   });
   return { states, serverForward };
@@ -89,7 +90,7 @@ describe('forward directions', () => {
     expect(deps.encrypt).toHaveBeenCalledWith('30', ['300'], 'hi', undefined);
     const [request] = sentTo(deps, '30');
     expect(request).toMatchObject({
-      type: 'text', franking_commitment: 'commit', client_temp_id: 'fwd-42-30', forwarded_from: { chat_id: '10', message_id: '42' },
+      type: 'text', franking_commitment: 'commit', client_temp_id: 'fwd-42-30-n0', forwarded_from: { chat_id: '10', message_id: '42' },
     });
     expect(request.content).toBeUndefined();
     expect(states.get('30')).toEqual({ status: 'done' });
@@ -106,11 +107,29 @@ describe('forward directions', () => {
     });
   });
 
+  it('downloads a plain file once for several encrypted chats and uploads it for each, since an encrypted upload belongs to one chat', async () => {
+    const file = { attachment_id: 'p1', file_url: '/f/p1', file_name: 'a.jpg', file_type: 'image/jpeg', file_size: 5, caption: 'see' };
+    await runWith(plainMessage(file as never), [sealedTarget, { id: '31', encrypted: true, memberIds: ['301'] }], deps);
+    expect(deps.plainBlob).toHaveBeenCalledTimes(1);
+    expect(deps.uploadEncrypted).toHaveBeenCalledTimes(2);
+    expect(sentTo(deps, '30')).toHaveLength(1);
+    expect(sentTo(deps, '31')).toHaveLength(1);
+  });
+
+  it('downloads again for the next chat when the first download failed', async () => {
+    const file = { attachment_id: 'p1', file_url: '/f/p1', file_name: 'a.jpg', file_type: 'image/jpeg', file_size: 5, caption: 'see' };
+    deps.plainBlob.mockRejectedValueOnce(new TypeError('offline'));
+    const { states } = await runWith(plainMessage(file as never), [sealedTarget, { id: '31', encrypted: true, memberIds: ['301'] }], deps);
+    expect(states.get('30')).toEqual({ status: 'failed', reason: 'failed' });
+    expect(states.get('31')).toEqual({ status: 'done' });
+    expect(deps.plainBlob).toHaveBeenCalledTimes(2);
+  });
+
   it('decrypts encrypted text and sends it plain, without forwarded_from', async () => {
     deps = makeDeps({ body: 'secret' });
     await runWith(encryptedMessage(), [plainTarget], deps);
     const [request] = sentTo(deps, '20');
-    expect(request).toEqual({ client_temp_id: 'fwd-42-20', type: 'text', content: 'secret' });
+    expect(request).toEqual({ client_temp_id: 'fwd-42-20-n0', type: 'text', content: 'secret' });
   });
 
   it('decrypts an encrypted file and uploads it plain', async () => {
@@ -159,7 +178,7 @@ describe('forward directions', () => {
     });
     await runWith(encryptedMessage(), [plainTarget], deps);
     expect(sentTo(deps, '20')[0]).toEqual({
-      client_temp_id: 'fwd-42-20', type: 'poll', poll: { question: 'Lunch?', options: ['Pizza', 'Soup'], multiple_answers: false, anonymous: true },
+      client_temp_id: 'fwd-42-20-n0', type: 'poll', poll: { question: 'Lunch?', options: ['Pizza', 'Soup'], multiple_answers: false, anonymous: true },
     });
   });
 
@@ -187,18 +206,36 @@ describe('failures per target', () => {
 
   it('keeps sending to the others when one target fails, and the retry sends only that one with the same request id', async () => {
     const deps = makeDeps();
+    let next = 0;
+    const requestIds = forwardRequestIds(() => `n${next += 1}`);
     deps.send.mockImplementation(async (chatId: string) => {
       if (chatId === '32') throw { status: 429 };
     });
-    const first = await runWith(plainMessage('hi'), targets, deps);
+    const first = await runWith(plainMessage('hi'), targets, deps, undefined, undefined, requestIds);
+    expect(sentTo(deps, '32')[0].client_temp_id).toBe('fwd-42-32-n2');
     expect(first.states.get('31')).toEqual({ status: 'done' });
     expect(first.states.get('32')).toEqual({ status: 'failed', reason: 'limited' });
     expect(first.states.get('33')).toEqual({ status: 'done' });
 
     deps.send.mockReset().mockResolvedValue(undefined);
-    await runWith(plainMessage('hi'), [targets[1]], deps);
+    await runWith(plainMessage('hi'), [targets[1]], deps, undefined, undefined, requestIds);
     expect(deps.send).toHaveBeenCalledTimes(1);
-    expect(sentTo(deps, '32')[0].client_temp_id).toBe('fwd-42-32');
+    expect(sentTo(deps, '32')[0].client_temp_id).toBe('fwd-42-32-n2');
+  });
+
+  it('gives a deliberate second forward to the same chat a new request id, so the server does not drop it as a repeat', async () => {
+    const deps = makeDeps();
+    let next = 0;
+    const requestIds = forwardRequestIds(() => `n${next += 1}`);
+    await runWith(plainMessage('hi'), [targets[0]], deps, undefined, undefined, requestIds);
+    await runWith(plainMessage('hi'), [targets[0]], deps, undefined, undefined, requestIds);
+    expect(sentTo(deps, '31').map((request) => request.client_temp_id)).toEqual(['fwd-42-31-n1', 'fwd-42-31-n2']);
+  });
+
+  it('draws a random request id that fits the 64 characters the server takes', () => {
+    const id = forwardRequestIds().of('7217400317439950848', '7217400317439950849');
+    expect(id).toMatch(/^fwd-7217400317439950848-7217400317439950849-[0-9a-f]{8}$/);
+    expect(id.length).toBeLessThanOrEqual(64);
   });
 
   it('names refused targets from the server copy', async () => {
