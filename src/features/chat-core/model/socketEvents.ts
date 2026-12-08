@@ -105,6 +105,7 @@ export interface ErrorEvent {
   message?: string;
   message_id?: EntityId;
   operation_error?: boolean;
+  operation?: string;
   code?: string;
   field?: string;
 }

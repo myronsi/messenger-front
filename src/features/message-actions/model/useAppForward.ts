@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import type { EntityId } from '@/shared/api/entityId';
-import { needsApp, type ForwardChat, type ForwardSource } from './appForward';
+import { forwardRequestIds, needsApp, type ForwardChat, type ForwardSource } from './appForward';
 import { appForwardDeps } from './appForwardDeps';
 import { forwardToTargets, type FailureReason, type ForwardRun, type TargetState } from './forwardTargets';
 
@@ -14,6 +14,7 @@ export const useAppForward = (source: ForwardSource | null | undefined, serverFo
   const [running, setRunning] = useState(false);
   const [appIds, setAppIds] = useState<ReadonlySet<string>>(new Set());
   const controllers = useRef(new Map<string, AbortController>());
+  const requestIds = useRef(forwardRequestIds());
 
   const run = useCallback(async (targets: ForwardChat[]): Promise<FailedTarget[]> => {
     if (!source) return [];
@@ -25,7 +26,7 @@ export const useAppForward = (source: ForwardSource | null | undefined, serverFo
     setRunning(true);
     try {
       await forwardToTargets({
-        source, targets, deps: appForwardDeps(), serverForward,
+        source, targets, deps: appForwardDeps(), requestIds: requestIds.current, serverForward,
         signalOf: (id) => controllers.current.get(String(id))?.signal,
         onState: (id, state) => {
           final.set(String(id), state);

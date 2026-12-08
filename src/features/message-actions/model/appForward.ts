@@ -33,6 +33,10 @@ export interface TransferOptions {
   onProgress?: (percent: number) => void;
 }
 
+export interface ForwardOptions extends TransferOptions {
+  requestId: string;
+}
+
 export interface AppForwardDeps {
   read(source: ForwardSource): Promise<{ body: string; content?: Record<string, unknown> } | null>;
   encrypt(chatId: string, memberIds: string[], body: string, content?: Record<string, unknown>): Promise<{ envelope: Envelope; frankingCommitment: string }>;
@@ -63,7 +67,48 @@ export class ForwardCancelled extends Error {
 
 export const needsApp = (source: ForwardSource, target: Pick<ForwardChat, 'encrypted'>) => !!source.message.encrypted || target.encrypted;
 
-export const forwardRequestId = (sourceId: EntityId, targetId: EntityId) => `fwd-${sourceId}-${targetId}`;
+export const forwardRequestId = (sourceId: EntityId, targetId: EntityId, nonce: string) => `fwd-${sourceId}-${targetId}-${nonce}`;
+
+const newNonce = () => Array.from(crypto.getRandomValues(new Uint8Array(4)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+
+export const forwardRequestIds = (nonce: () => string = newNonce) => {
+  const nonces = new Map<string, string>();
+  const keyOf = (sourceId: EntityId, targetId: EntityId) => `${sourceId}:${targetId}`;
+  return {
+    of(sourceId: EntityId, targetId: EntityId) {
+      const key = keyOf(sourceId, targetId);
+      const known = nonces.get(key) ?? nonce();
+      nonces.set(key, known);
+      return forwardRequestId(sourceId, targetId, known);
+    },
+    sent(sourceId: EntityId, targetId: EntityId) {
+      nonces.delete(keyOf(sourceId, targetId));
+    },
+  };
+};
+
+export type ForwardRequestIds = ReturnType<typeof forwardRequestIds>;
+
+const sharedResult = <T,>(cache: Map<string, Promise<T>>, key: string, load: () => Promise<T>) => {
+  const known = cache.get(key);
+  if (known) return known;
+  const started = load();
+  cache.set(key, started);
+  started.catch(() => {
+    if (cache.get(key) === started) cache.delete(key);
+  });
+  return started;
+};
+
+export const withSharedDownloads = (deps: AppForwardDeps): AppForwardDeps => {
+  const plain = new Map<string, Promise<Blob>>();
+  const decrypted = new Map<string, Promise<Blob>>();
+  return {
+    ...deps,
+    plainBlob: (url, signal) => sharedResult(plain, url, () => deps.plainBlob(url, signal)),
+    decryptedBlob: (url, file, mimetype) => sharedResult(decrypted, url, () => deps.decryptedBlob(url, file, mimetype)),
+  };
+};
 
 const MEDIA_MSGTYPES = new Set(['m.image', 'm.video', 'm.audio', 'm.file', 'io.messenger.album']);
 const isMediaContent = (content: Record<string, unknown> | undefined): content is Record<string, unknown> & EncryptedMediaContent => (
@@ -138,9 +183,9 @@ const sealedSend = async (
 };
 
 const toEncrypted = async (
-  deps: AppForwardDeps, source: ForwardSource, target: ForwardChat, payload: ForwardPayload, options: TransferOptions,
+  deps: AppForwardDeps, source: ForwardSource, target: ForwardChat, payload: ForwardPayload, options: ForwardOptions,
 ): Promise<SendRequest> => {
-  const base = { client_temp_id: forwardRequestId(source.message.id, target.id) };
+  const base = { client_temp_id: options.requestId };
   if (payload.kind === 'text') return sealedSend(deps, source, target, base, payload.body, undefined, {});
   if (payload.kind === 'poll') {
     const { content, sealedPoll } = await deps.sealPoll(payload.create);
@@ -174,9 +219,9 @@ const toEncrypted = async (
 };
 
 const toPlain = async (
-  deps: AppForwardDeps, source: ForwardSource, target: ForwardChat, payload: ForwardPayload, options: TransferOptions,
+  deps: AppForwardDeps, source: ForwardSource, target: ForwardChat, payload: ForwardPayload, options: ForwardOptions,
 ): Promise<SendRequest> => {
-  const base = { client_temp_id: forwardRequestId(source.message.id, target.id) };
+  const base = { client_temp_id: options.requestId };
   if (payload.kind === 'text') return { ...base, type: 'text', content: payload.body };
   if (payload.kind === 'poll') return { ...base, type: 'poll', poll: payload.create };
   if (payload.kind !== 'sealed-media') throw new ForwardNotPossible('unsupported');
@@ -205,7 +250,7 @@ const withMembers = async (deps: AppForwardDeps, target: ForwardChat): Promise<F
 };
 
 export const forwardByApp = async (
-  deps: AppForwardDeps, source: ForwardSource, target: ForwardChat, payload: ForwardPayload, options: TransferOptions = {},
+  deps: AppForwardDeps, source: ForwardSource, target: ForwardChat, payload: ForwardPayload, options: ForwardOptions,
 ) => {
   if (payload.kind === 'unsupported') throw new ForwardNotPossible('unsupported');
   checkAborted(options.signal);

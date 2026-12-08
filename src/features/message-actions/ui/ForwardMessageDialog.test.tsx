@@ -171,5 +171,7 @@ it('names the chat that failed, keeps the others sent and retries only the faile
   await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   expect(api.forwardOne).toHaveBeenCalledTimes(1);
   expect(api.appSend).toHaveBeenCalledTimes(2);
-  expect(api.appSend.mock.calls.map(([chatId, request]) => [chatId, request.client_temp_id])).toEqual([['4', 'fwd-42-4'], ['4', 'fwd-42-4']]);
+  const [first, retry] = api.appSend.mock.calls.map(([chatId, request]) => [chatId, request.client_temp_id]);
+  expect(first).toEqual(['4', expect.stringMatching(/^fwd-42-4-[0-9a-f]{8}$/)]);
+  expect(retry).toEqual(first);
 });

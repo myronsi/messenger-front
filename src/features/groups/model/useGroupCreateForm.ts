@@ -5,6 +5,7 @@ import type { User } from '@/entities/user';
 import { DEFAULT_AVATAR } from '@/shared/base/ui';
 import { resolveMediaUrl } from '@/shared/lib/resolveMediaUrl';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
+import { useInvitationHint, type SetupCheck } from './useInvitationHint';
 
 export interface GroupCreatePayload {
   groupName: string;
@@ -20,12 +21,13 @@ interface UseGroupCreateFormOptions {
   currentUsername: string;
   mode?: GroupMode;
   canEncrypt?: boolean | null;
+  checkSetup?: SetupCheck;
   onCreate: (payload: GroupCreatePayload) => Promise<void> | void;
 }
 
 export const getAvatarSrc = (avatarUrl?: string | null, fallback = DEFAULT_AVATAR) => resolveMediaUrl(avatarUrl, fallback);
 
-export const useGroupCreateForm = ({ currentUsername, onCreate, mode = 'group', canEncrypt }: UseGroupCreateFormOptions) => {
+export const useGroupCreateForm = ({ currentUsername, onCreate, mode = 'group', canEncrypt, checkSetup }: UseGroupCreateFormOptions) => {
   const { translations } = useLanguage();
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const [groupName, setGroupName] = useState('');
@@ -41,6 +43,7 @@ export const useGroupCreateForm = ({ currentUsername, onCreate, mode = 'group', 
   const [encryptedChoice, setEncrypted] = useState<boolean | null>(null);
   const encryptionChoice = mode === 'group' && canEncrypt !== undefined;
   const encrypted = encryptionChoice && canEncrypt === true && (encryptedChoice ?? true);
+  const invitationHint = useInvitationHint(encrypted, selectedUsers, checkSetup);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(searchTerm.trim()), 250);
@@ -68,7 +71,7 @@ export const useGroupCreateForm = ({ currentUsername, onCreate, mode = 'group', 
     return (dmChatsData?.chats || [])
       .filter((chat) => !chat.interlocutor_deleted && !!chat.interlocutor_name)
       .map((chat) => ({
-        id: `-${chat.id}`,
+        id: chat.interlocutor_id === undefined ? `-${chat.id}` : String(chat.interlocutor_id),
         username: chat.interlocutor_name,
         display_name: chat.interlocutor_display_name || chat.interlocutor_name,
         avatar_url: chat.avatar_url,
@@ -165,7 +168,7 @@ export const useGroupCreateForm = ({ currentUsername, onCreate, mode = 'group', 
   return {
     avatarFile, avatarInputRef, avatarPreview, createError, debouncedSearch, description, encrypted, encryptionChoice, setEncrypted,
     groupName, handleAvatarChange, handleCreate, handleRemoveAvatar, handleRemoveUser,
-    handleSelectUser, isCreating, isSearching, recentContacts, rejectedParticipants, searchResults,
+    handleSelectUser, invitationHint, isCreating, isSearching, recentContacts, rejectedParticipants, searchResults,
     searchTerm, selectedUsers, selectedUsernames, setDescription, setGroupName,
     setRejectedParticipants, setSearchTerm, toggleUser, translations,
   };
