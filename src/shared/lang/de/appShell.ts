@@ -66,7 +66,7 @@ export const appShell = {
       },
       integrity: {
         title: "Build-Prüfung",
-        entryScript: "Start-Skript (SHA-256)",
+        entryScript: "Start-Skript, das diese Seite lädt (SHA-256)",
         release: "Release und Hashes",
       },
       serverRows: {
