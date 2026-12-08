@@ -57,6 +57,13 @@ export const flushKeys = async (engine: CryptoEngine, send: Send) => {
   }
 };
 
+const rotations = new Map<string, number>();
+
+export const setChatRotation = (chatId: string, messages: number | null) => {
+  if (messages && messages > 0) rotations.set(chatId, Math.ceil(messages));
+  else rotations.delete(chatId);
+};
+
 const isEnvelope = (value: Record<string, unknown>): value is Envelope => value.algorithm === MEGOLM
   && typeof value.ciphertext === 'string' && typeof value.session_id === 'string'
   && typeof value.sender_key === 'string' && typeof value.device_id === 'string';
@@ -70,7 +77,7 @@ export const encryptText = (runtime: Runtime, send: Send, chatId: string, member
     await flushKeys(engine, send);
     const claim = await engine.missingSessions(users);
     if (claim) await sendKeyRequests(engine, send, [claim]);
-    await sendRoomKeyShares(engine, send, await engine.shareRoomKey(roomId, users));
+    await sendRoomKeyShares(engine, send, await engine.shareRoomKey(roomId, users, rotations.get(chatId)));
     const frankingKey = createFrankingKey();
     const content = { ...(text.content ?? { msgtype: 'm.text', body: text.body }), [FRANKING_FIELD]: frankingKey };
     const encrypted = JSON.parse(await engine.encrypt(roomId, JSON.stringify(content))) as Record<string, unknown>;

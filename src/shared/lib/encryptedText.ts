@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import type { components } from '@/shared/api/generated/schema';
 import { onAccountCleared } from '@/shared/auth/accountStorage';
-import { forgetPlaces, forgetStaleText, keepText, keptText, onKeptTexts, wipeDecryptedCache } from './decryptedCache';
+import { forgetPlaces, forgetStaleText, keepText, keptPlaceOf, keptText, onKeptTexts, wipeDecryptedCache } from './decryptedCache';
 
 export type Envelope = components['schemas']['E2EEEnvelope'];
 
@@ -79,7 +79,8 @@ const keyOf = (read: EnvelopeToRead) => {
 const ownKeyOf = (read: Pick<EnvelopeToRead, 'chatId' | 'senderId' | 'envelope'>) => `${read.chatId}|${envelopeKeyOf(read.senderId, read.envelope)}`;
 
 const replayed = (read: EnvelopeToRead) => {
-  const bound = bindings.get(envelopeKeyOf(read.senderId, read.envelope));
+  const envelopeKey = envelopeKeyOf(read.senderId, read.envelope);
+  const bound = keptPlaceOf(envelopeKey) ?? bindings.get(envelopeKey);
   return bound !== undefined && bound !== placeOf(read);
 };
 

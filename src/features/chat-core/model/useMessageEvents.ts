@@ -36,6 +36,7 @@ interface MessageEventsOptions {
   markLatestPendingMessageFailed: (message?: string) => boolean;
   // Translation key shown when the whole chat is deleted (differs for one-to-one and group chats).
   chatDeletedKey: 'chatDeleted' | 'groupDeleted';
+  onEncryptionConflict?: (messageId: EntityId, code?: string) => boolean;
   // Events that only one chat kind cares about (presence, group updates, ...).
   onExtraEvent?: (event: ServerEvent, socket: SocketSender) => void;
 }
@@ -49,7 +50,7 @@ const readerFrom = (event: ReadEvent | ReadBatchEvent) => ({
 // Applies the socket events that are identical for every chat kind and returns the handler for useChatSocket.
 export const useMessageEvents = ({
   chatId, username, transport, currentUserIdRef, translationsRef, onBackRef, setMessages, setModal,
-  markMessageFailed, markLatestPendingMessageFailed, chatDeletedKey, onExtraEvent,
+  markMessageFailed, markLatestPendingMessageFailed, chatDeletedKey, onExtraEvent, onEncryptionConflict,
 }: MessageEventsOptions) => {
   useLocalMessageDeletion(chatId, setMessages);
   useOfflineChanges(chatId, setMessages);
@@ -151,6 +152,7 @@ export const useMessageEvents = ({
       case 'error':
         if (event.operation_error) { if (event.code !== 'account_restricted') setModal({ type: 'error', message: errorText(event, translationsRef.current) ?? '' }); }
         else if (event.message_id) {
+          if (onEncryptionConflict?.(event.message_id, event.code)) return;
           markMessageFailed(event.message_id, errorText(event, translationsRef.current));
           if (event.code && SERVER_KEPT_ERRORS.has(event.code)) setMessages(previous => markServerKept(previous, event.message_id!));
         }
@@ -167,6 +169,6 @@ export const useMessageEvents = ({
     }
   }, [
     chatDeletedKey, chatId, currentUserIdRef, markLatestPendingMessageFailed, markMessageFailed, onBackRef,
-    onExtraEvent, pendingMessageIdsRef, setMessages, setModal, translationsRef, username,
+    onEncryptionConflict, onExtraEvent, pendingMessageIdsRef, setMessages, setModal, translationsRef, username,
   ]);
 };

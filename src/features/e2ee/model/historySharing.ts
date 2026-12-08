@@ -27,7 +27,7 @@ export interface GroupFacts {
 
 export interface HistorySharingApi {
   encryptedGroups(): Promise<string[]>;
-  joinLines(chatId: string): Promise<JoinLine[]>;
+  joinLines(chatId: string, since: number): Promise<JoinLine[]>;
   group(chatId: string): Promise<GroupFacts | null>;
   historyRequests(chatId: string): Promise<string[]>;
   requestDone(chatId: string, userId: string): Promise<void>;
@@ -170,7 +170,7 @@ export const createHistorySharing = ({ runtime, send, api, marks, ownId, now, on
     if (members.length) await trackGroupMembers(runtime, send, members).catch(() => undefined);
     for (const [chatId, group] of groups) {
       if (group.myHistoryPending) noteHistoryPending(chatId, true);
-      for (const line of await api.joinLines(chatId)) {
+      for (const line of await api.joinLines(chatId, now() - PENDING_MS)) {
         await shareForJoin(line, me);
         await awaitForJoin(line, me);
       }
