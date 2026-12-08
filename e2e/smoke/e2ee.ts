@@ -100,6 +100,13 @@ export const registerByApi = async (user: SmokeUser) => {
   }
 };
 
+const putOffProtection = async (page: Page) => {
+  const prompt = page.getByTestId('protect-messages-dialog');
+  await expect(prompt, 'the "Protect your messages" prompt of an account without history protection').toBeVisible({ timeout: 30_000 });
+  await prompt.getByRole('button', { name: 'Later', exact: true }).click();
+  await expect(prompt).toHaveCount(0);
+};
+
 export const signedUpWithoutProtection = async (browser: Browser, user: SmokeUser) => {
   const api = await request.newContext();
   try {
@@ -112,6 +119,7 @@ export const signedUpWithoutProtection = async (browser: Browser, user: SmokeUse
   const context = await createEnglishContext(browser);
   const page = await context.newPage();
   await loginUser(page, user);
+  await putOffProtection(page);
   return { context, page, user };
 };
 
