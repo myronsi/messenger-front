@@ -4,7 +4,7 @@ import { wipeDecryptedTexts } from '@/shared/lib/encryptedText';
 import { RuntimeNotReady, type CryptoRuntime } from './cryptoRuntime';
 import { sendKeyRequests } from './sendKeyRequests';
 import type { ServerBackup } from './engine';
-import { isReauthRequired, type E2eeObject, type KeyApi } from './keyApi';
+import { isReauthRequired, type E2eeObject, type KeyApi, type ReauthGrant } from './keyApi';
 import { createKeyDescription, encryptSecret, randomKeyId } from './secretStorage';
 
 export const SECRET_NAMES = {
@@ -22,22 +22,34 @@ export type ProtectionStatus = 'off' | 'on' | 'finishing' | 'other-device';
 export interface SetupDeps {
   runtime: Pick<CryptoRuntime, 'use' | 'sessionKey'>;
   api: Pick<KeyApi, 'send' | 'putAccountData' | 'createBackup' | 'getAccountData' | 'getBackup'>;
-  reauth: () => Promise<void>;
+  reauth: () => Promise<ReauthGrant | void>;
 }
 
 export class ReauthAfterRecovery extends Error {
   constructor() { super('History protection can only be set up 24 hours after an account recovery.'); }
 }
 
-const withGrant = (reauth: () => Promise<void>) => async <T,>(write: () => Promise<T>): Promise<T> => {
+export class StrongFactorTooNew extends Error {
+  constructor() { super('Resetting history protection needs a two-factor code or a recovery key that is at least 24 hours old.'); }
+}
+
+const isStrongReauthRequired = (error: unknown) => problemStatus(error) === 403 && problemCode(error) === 'strong_reauth_required';
+
+export const isStrongFactorTooNew = (error: unknown) => error instanceof StrongFactorTooNew || isStrongReauthRequired(error);
+
+const withGrant = (reauth: SetupDeps['reauth']) => async <T,>(write: () => Promise<T>): Promise<T> => {
   try {
     return await write();
   } catch (error) {
-    if (!isReauthRequired(error)) throw error;
-    await reauth().catch((failure: unknown) => {
+    const strongNeeded = isStrongReauthRequired(error);
+    if (!strongNeeded && !isReauthRequired(error)) throw error;
+    const grant = await reauth().catch((failure: unknown) => {
       throw problemStatus(failure) === 409 && problemCode(failure) === 'conflict' ? new ReauthAfterRecovery() : failure;
     });
-    return write();
+    if (strongNeeded && grant?.strong === false) throw new StrongFactorTooNew();
+    return write().catch((failure: unknown) => {
+      throw isStrongReauthRequired(failure) ? new StrongFactorTooNew() : failure;
+    });
   }
 };
 

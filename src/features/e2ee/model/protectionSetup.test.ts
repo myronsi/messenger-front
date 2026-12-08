@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRecoveryKey, deriveRecoveryVerifier } from '@/shared/auth/deviceRecoveryKey';
 import { TwoFactorCancelled } from '@/shared/ui/useTwoFactorConfirm';
 import { runProtectionSetup } from './protectionSetup';
+import { StrongFactorTooNew } from './setup';
 
 const [replaceKey, reauth, protectHistory, markStarted, clearMarker] = [vi.fn(), vi.fn(), vi.fn(), vi.fn(), vi.fn()];
 
@@ -64,6 +65,13 @@ describe('runProtectionSetup', () => {
     await expect(runProtectionSetup(setup(confirm), createRecoveryKey(), false))
       .resolves.toEqual({ ok: false, failure: 'cancelled', registered: false });
     expect(protectHistory).not.toHaveBeenCalled();
+  });
+
+  it('keeps the setup mark when the reset waits for a 24-hour-old factor, so it can be finished later (L136)', async () => {
+    protectHistory.mockRejectedValueOnce(new StrongFactorTooNew());
+    await expect(runProtectionSetup(setup(), createRecoveryKey(), false))
+      .resolves.toEqual({ ok: false, failure: 'strong-factor-too-new', registered: true });
+    expect(clearMarker).not.toHaveBeenCalled();
   });
 
   it('keeps the replaced key when a later step fails, so a retry skips the replacement', async () => {

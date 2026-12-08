@@ -24,6 +24,7 @@ export class FakeKeyServer {
   readonly accountData = new Map<string, Map<string, Json>>();
   readonly backups = new Map<string, { version: string; algorithm: string; auth_data: Json }>();
   readonly grants = new Set<string>();
+  readonly weakGrants = new Set<string>();
   syncPageSize = SYNC_PAGE;
   private readonly devices = new Map<string, Map<string, SignedObject>>();
   private readonly oneTimeKeys = new Map<string, Map<string, Json>>();
@@ -81,8 +82,15 @@ export class FakeKeyServer {
     this.inbox.set(key, [...(this.inbox.get(key) ?? []), { sender: senderId, type, content }]);
   }
 
-  reauth(deviceId: string) {
+  reauth(deviceId: string, strong = true) {
     this.grants.add(deviceId);
+    if (strong) this.weakGrants.delete(deviceId);
+    else this.weakGrants.add(deviceId);
+  }
+
+  private needStrongGrant(deviceId: string) {
+    if (!this.grants.has(deviceId)) throw problem(403, 'reauth_required');
+    if (this.weakGrants.has(deviceId)) throw problem(403, 'strong_reauth_required');
   }
 
   putAccountData(userId: string, deviceId: string, type: string, content: Json) {
@@ -97,7 +105,7 @@ export class FakeKeyServer {
   }
 
   createBackup(userId: string, deviceId: string, algorithm: string, authData: Json) {
-    if (this.backups.has(userId) && !this.grants.has(deviceId)) throw problem(403, 'reauth_required');
+    if (this.backups.has(userId)) this.needStrongGrant(deviceId);
     const version = String(this.nextVersion++);
     this.backups.set(userId, { version, algorithm, auth_data: authData });
     return version;
@@ -217,7 +225,7 @@ export class FakeKeyServer {
 
   private uploadSigningKeys(userId: string, deviceId: string, body: Json): Json {
     const current = this.crossSigning.get(userId) ?? {};
-    if (current.master && !this.grants.has(deviceId)) throw problem(403, 'reauth_required');
+    if (current.master) this.needStrongGrant(deviceId);
     for (const [field, usage] of [['master_key', 'master'], ['self_signing_key', 'self_signing'], ['user_signing_key', 'user_signing']] as const) {
       const value = body[field] as SignedObject | undefined;
       if (!value) continue;

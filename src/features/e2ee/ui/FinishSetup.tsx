@@ -12,7 +12,7 @@ import { reauthWithRecoveryKey } from '../model/accountApi';
 import type { CryptoRuntime } from '../model/cryptoRuntime';
 import { SetupLeft, untilLeft } from '../model/interruptedSetup';
 import { keyApi } from '../model/keyApi';
-import { protectHistory, ReauthAfterRecovery, wouldReplaceBackup, type SetupStep } from '../model/setup';
+import { isStrongFactorTooNew, protectHistory, ReauthAfterRecovery, wouldReplaceBackup, type SetupStep } from '../model/setup';
 import { clearSetupMarker, type SetupMarker } from '../model/setupMarker';
 import { PreviousKeyMismatch, restoreStoredSecrets } from '../model/storedSecrets';
 
@@ -44,6 +44,7 @@ export const FinishSetup = ({ runtime, marker, onDone, onCancel, onStartOver }: 
   const failure = (caught: unknown) => {
     if (isOnboardingClosed(caught)) return t.paused;
     if (caught instanceof PreviousKeyMismatch) return t.previousKeyWrong;
+    if (isStrongFactorTooNew(caught)) return t.strongFactorTooNew;
     if (caught instanceof ReauthAfterRecovery || (problemStatus(caught) === 409 && problemCode(caught) === 'conflict')) return t.afterRecovery;
     return [400, 403].includes(problemStatus(caught) ?? 0) ? t.finishWrongKey : t.failed;
   };

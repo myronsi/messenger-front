@@ -5,13 +5,13 @@ import { isTwoFactorCancelled } from '@/shared/ui/useTwoFactorConfirm';
 import { reauthWithRecoveryKey, replaceWithDeviceRecoveryKey } from './accountApi';
 import { markSetupStarted, untilLeft } from './interruptedSetup';
 import { keyApi } from './keyApi';
-import { isSetupRunning, protectHistory, ReauthAfterRecovery, type SetupDeps, type SetupStep } from './setup';
+import { isSetupRunning, isStrongFactorTooNew, protectHistory, ReauthAfterRecovery, type SetupDeps, type SetupStep } from './setup';
 import { clearSetupMarker } from './setupMarker';
 
 type Key = Uint8Array<ArrayBuffer>;
 type Confirm = <T>(run: (code?: string) => Promise<T>) => Promise<T>;
 
-export type SetupFailure = 'cancelled' | 'password-needed' | 'wrong-password' | 'after-recovery' | 'paused' | 'failed';
+export type SetupFailure = 'cancelled' | 'password-needed' | 'wrong-password' | 'after-recovery' | 'strong-factor-too-new' | 'paused' | 'failed';
 export type SetupResult = { ok: true } | { ok: false; failure: SetupFailure; registered: boolean };
 
 export interface ProtectionSetup {
@@ -37,6 +37,7 @@ const replaceFailure = (error: unknown, password: string | undefined): SetupFail
 
 const protectFailure = (error: unknown): SetupFailure => {
   if (isOnboardingClosed(error)) return 'paused';
+  if (isStrongFactorTooNew(error)) return 'strong-factor-too-new';
   return error instanceof ReauthAfterRecovery ? 'after-recovery' : 'failed';
 };
 

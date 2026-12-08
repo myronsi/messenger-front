@@ -16,6 +16,4 @@ export const replaceWithDeviceRecoveryKey = async ({ password, code }: PasswordP
   if (!result.response.ok) throw failed(result);
 };
 
-export const reauthWithRecoveryKey = async (verifier: string, code?: string) => {
-  await keyApi.reauth({ recovery_verifier: verifier, ...(code ? { code } : {}) });
-};
+export const reauthWithRecoveryKey = (verifier: string, code?: string) => keyApi.reauth({ recovery_verifier: verifier, ...(code ? { code } : {}) });

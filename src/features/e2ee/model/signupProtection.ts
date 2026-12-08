@@ -7,7 +7,7 @@ import { requestE2eeSetupRefresh } from '@/shared/lib/e2eeSetupState';
 import { reauthWithRecoveryKey } from './accountApi';
 import { RuntimeNotReady, type CryptoRuntime, type RuntimeStatus } from './cryptoRuntime';
 import { markSetupStarted } from './interruptedSetup';
-import { keyApi, type KeyApi } from './keyApi';
+import { keyApi, type KeyApi, type ReauthGrant } from './keyApi';
 import { createPrfSalt, enrollCreatedPasskey, enrollPasskeyUnlock, type PasskeyCredentials } from './passkeyUnlock';
 import { loadE2eeSession } from './runtimeLoader';
 import { randomKeyId } from './secretStorage';
@@ -22,7 +22,7 @@ type SignupRuntime = Pick<CryptoRuntime, 'start' | 'getState' | 'subscribe' | 'u
 export interface SignupProtectionDeps {
   loadRuntime: () => Promise<SignupRuntime>;
   api: Pick<KeyApi, 'send' | 'putAccountData' | 'createBackup' | 'getAccountData' | 'getBackup'>;
-  reauth: (verifier: string) => Promise<void>;
+  reauth: (verifier: string) => Promise<ReauthGrant | void>;
   accessToken: () => string | null;
   credentials?: PasskeyCredentials;
   readyTimeoutMs?: number;

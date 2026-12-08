@@ -81,7 +81,8 @@ const ProtectMessagesFlow = ({ runtime, firstPromptedAt }: { runtime: CryptoRunt
   };
 
   const failureText = (failure: SetupFailure) => (failure === 'password-needed' ? undefined
-    : failure === 'wrong-password' ? th.wrongPassword : failure === 'after-recovery' ? th.afterRecovery : failure === 'paused' ? th.paused : th.failed);
+    : failure === 'wrong-password' ? th.wrongPassword : failure === 'after-recovery' ? th.afterRecovery
+      : failure === 'strong-factor-too-new' ? th.strongFactorTooNew : failure === 'paused' ? th.paused : th.failed);
 
   const run = async (key: Key, registered: boolean, proof?: string) => {
     if (running) return;

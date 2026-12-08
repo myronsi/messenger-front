@@ -30,6 +30,7 @@ export const e2ee: typeof en = {
     done: "La protección del historial está activada.",
     failed: "No se pudo activar la protección del historial. Inténtalo de nuevo.",
     afterRecovery: "La protección del historial se puede activar 24 horas después de recuperar la cuenta. Inténtalo más tarde.",
+    strongFactorTooNew: "Para restablecer la protección del historial necesitas tu código de dos factores o tu clave de recuperación, no solo la contraseña. Cada uno cuenta solo 24 horas después de configurarlo, para que alguien que conozca tu contraseña no pueda añadir uno y restablecerla enseguida. Si la verificación en dos pasos está desactivada, actívala ahora en Seguridad y dispositivos. Pasadas 24 horas, vuelve y termina la configuración con la clave de recuperación que guardaste.",
     tryAgain: "Intentar de nuevo",
     paused: "La configuración del cifrado está en pausa. Inténtalo más tarde.",
     notAudited: "Este cifrado aún no ha sido auditado de forma independiente. {link}",
