@@ -38,7 +38,7 @@ it('shows the SHA-256 of the entry script with a link to the release and its has
   render(<AboutPage onBack={vi.fn()} />);
   const build = screen.getByRole('heading', { name: 'Build check' }).closest('section') as HTMLElement;
   expect(await within(build).findByText('ab'.repeat(32))).toBeInTheDocument();
-  expect(within(build).getByText('Entry script (SHA-256)')).toBeInTheDocument();
+  expect(within(build).getByText('Entry script this page loads (SHA-256)')).toBeInTheDocument();
   expect(within(build).getByRole('link', { name: 'Release and hashes' })).toHaveAttribute('href', 'https://github.com/myronsi/messenger-front/releases/tag/v0.6.42');
   const client = screen.getByRole('heading', { name: 'Client' }).closest('section') as HTMLElement;
   expect(within(client).getByText('0.6.42')).toBeInTheDocument();
