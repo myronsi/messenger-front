@@ -22,7 +22,7 @@ const failure = (error: unknown) => ({ unwrap: () => Promise.reject(error) });
 const envelope = { algorithm: 'm.megolm.v1.aes-sha2' as const, ciphertext: 'c2VhbGVk', session_id: 's', sender_key: 'k', device_id: 'd' };
 const read = { chatId: '77', senderId: '2', messageId: 'request-5', sentAt: '2026-12-06T08:00:00Z', envelope };
 const plain = { kind: 'request' as const, requestId: '5', name: 'Eve' };
-const encrypted = { ...plain, read };
+const encrypted = { ...plain, read, commitment: 'c' };
 const refusal = { status: 422, data: { code: 'validation_failed', errors: [{ field: 'franked', message: 'does not check out' }] } };
 
 const open = (request: typeof plain | typeof encrypted, onClose = vi.fn()) => {
@@ -90,8 +90,17 @@ describe('ReportRequestDialog', () => {
     await waitFor(() => expect(mocks.report).toHaveBeenCalledWith({ requestId: '5', reason: 'spam', note: null, reject: true }));
   });
 
+  it('offers the text only when the decrypted message opens the commitment the server stored with the request (L131)', async () => {
+    mocks.peek.mockResolvedValue({ kind: 'text', text: 'cheap followers', confirmed: true, frankingKey: KEY, frankingCommitment: 'other' });
+    mocks.report.mockReturnValue(result(Promise.resolve()));
+    open(encrypted);
+    expect(await screen.findByText(/can't be verified, so it is reported without its text/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Report without text' }));
+    await waitFor(() => expect(mocks.report).toHaveBeenCalledWith({ requestId: '5', reason: 'spam', note: null, reject: true }));
+  });
+
   it('turns a refused franked text into a report without text instead of a dead end', async () => {
-    mocks.peek.mockResolvedValue({ kind: 'text', text: 'cheap followers', confirmed: true, frankingKey: KEY });
+    mocks.peek.mockResolvedValue({ kind: 'text', text: 'cheap followers', confirmed: true, frankingKey: KEY, frankingCommitment: 'c' });
     mocks.report.mockReturnValueOnce(failure(refusal)).mockReturnValueOnce(result(Promise.resolve()));
     const onClose = open(encrypted);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Send report' })).toBeEnabled());

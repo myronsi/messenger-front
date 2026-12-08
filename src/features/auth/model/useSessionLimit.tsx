@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import type { SessionLimit } from '@/shared/api/sessionLimit';
+import { dropSignInPrf } from '@/shared/auth/historyUnlockPrf';
 import { SessionLimitDialog, type SignedIn } from '../components/SessionLimitDialog';
 
 export class SessionLimitCancelled extends Error {
@@ -29,7 +30,10 @@ export const useSessionLimit = () => {
 
   const dialog = <SessionLimitDialog limit={limit}
     onResolved={(result) => settle((current) => current.resolve(result))}
-    onCancel={() => settle((current) => current.reject(new SessionLimitCancelled()))} />;
+    onCancel={() => {
+      dropSignInPrf();
+      settle((current) => current.reject(new SessionLimitCancelled()));
+    }} />;
 
   return { ask, dialog };
 };

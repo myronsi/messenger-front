@@ -1,6 +1,7 @@
 import { initAsync } from '@matrix-org/matrix-sdk-crypto-wasm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRecoveryKey, deriveSecretStorageKey } from '@/shared/auth/deviceRecoveryKey';
+import { holdSignInPrf, takeSignInPrf } from '@/shared/auth/historyUnlockPrf';
 import { FakeKeyServer, problem } from '../test/fakeKeyServer';
 import { device, otherSession, readSeeds, runtimes, sessionId, userId } from '../test/setupDevice';
 import { checkSecretStorageKey, decryptSecret, type EncryptedSecret } from './secretStorage';
@@ -45,6 +46,18 @@ describe('history protection setup', () => {
     expect(await read(SECRET_NAMES.userSigning)).toBe(seeds!.userSigning);
     expect(await read(SECRET_NAMES.backup)).toMatch(/^[A-Za-z0-9+/]{43}$/);
     await expect(readProtection({ runtime, api })).resolves.toBe('on');
+  });
+
+  it('drops a held sign-in passkey result when protection is set up again, since it belongs to the old keys (L139)', async () => {
+    const server = new FakeKeyServer();
+    const owner = await device(server);
+    const output = new Uint8Array(32).fill(9);
+    holdSignInPrf('cred', output);
+
+    await protectHistory({ runtime: owner.runtime, api: owner.api, reauth: async () => undefined }, createRecoveryKey());
+
+    expect(output.every((byte) => byte === 0)).toBe(true);
+    expect(takeSignInPrf()).toBeNull();
   });
 
   it('asks for re-auth once when it replaces keys that exist and then finishes', async () => {

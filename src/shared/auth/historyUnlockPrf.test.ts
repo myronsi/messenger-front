@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { clearAccountStorage } from './accountStorage';
 import { copyAndWipe, dropSignInPrf, holdSignInPrf, takeSignInPrf } from './historyUnlockPrf';
 
 const output = () => Uint8Array.from([1, 2, 3, 4]);
@@ -27,6 +28,14 @@ describe('held sign-in PRF result', () => {
     const bytes = output();
     holdSignInPrf('cred', bytes);
     dropSignInPrf();
+    expect(wiped(bytes)).toBe(true);
+    expect(takeSignInPrf()).toBeNull();
+  });
+
+  it('wipes the result when the account is cleared at sign-out or account deletion (L139)', () => {
+    const bytes = output();
+    holdSignInPrf('cred', bytes);
+    clearAccountStorage();
     expect(wiped(bytes)).toBe(true);
     expect(takeSignInPrf()).toBeNull();
   });

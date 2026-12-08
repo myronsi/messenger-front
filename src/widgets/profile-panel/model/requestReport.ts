@@ -7,5 +7,6 @@ export const requestReportOf = (request: ApprovalRequest, name: string): Content
     chatId: String(request.chat_id), senderId: String(request.requester.id), messageId: `request-${request.id}`,
     sentAt: request.created_at ?? undefined, envelope,
   } : undefined;
-  return { kind: 'request', requestId: request.id, name, ...(read ? { read } : {}) };
+  const commitment = read ? request.preview_franking?.commitment : undefined;
+  return { kind: 'request', requestId: request.id, name, ...(read ? { read } : {}), ...(commitment ? { commitment } : {}) };
 };

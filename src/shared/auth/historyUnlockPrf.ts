@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { onAccountCleared } from './accountStorage';
 
 export const HISTORY_UNLOCK_PRF_SALT: Uint8Array<ArrayBuffer> = new TextEncoder().encode('messenger/passkey/history-unlock/v1');
 
@@ -54,3 +55,5 @@ export const takeSignInPrf = (now = Date.now()): SignInPrf | null => {
 };
 
 export const useSignInPrfHeld = () => useSyncExternalStore(subscribe, () => held !== null, () => false);
+
+onAccountCleared(dropSignInPrf);
