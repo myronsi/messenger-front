@@ -68,6 +68,14 @@ describe('verifying a new own device with a QR code', () => {
     await protectedOnNewDevice(pair);
   }, 60_000);
 
+  it('lets a new device that showed its code first still compare emoji', async () => {
+    const pair = await ownDevices(flowOf);
+    const id = await requestedAndShown(pair);
+    await pair.newFlow.showQrCode(id);
+    await pair.newFlow.useEmoji(id);
+    await vi.waitFor(() => { pair.pump(); expect(stages(pair, id)).toEqual(['emoji', 'emoji']); }, WAIT);
+  }, 60_000);
+
   it('stops with nothing shared when the scan is not confirmed', async () => {
     const pair = await ownDevices(flowOf);
     const id = await requestedAndShown(pair);
