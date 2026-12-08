@@ -51,6 +51,14 @@ describe('history protection while setup is paused', () => {
     expect(screen.getByRole('link', { name: 'Learn more' })).toHaveAttribute('href', expect.stringMatching(/#encryption$/));
   });
 
+  it('shows a verified device that still waits for its keys as finishing, with the recovery key as a way out', async () => {
+    mocks.readProtection.mockResolvedValue('finishing');
+    render(<HistoryProtectionSettings username="anna" />);
+    await waitFor(() => expect(screen.getByTestId('e2ee-finishing').parentElement).toHaveTextContent(/This device is verified\. Finishing setup…/));
+    expect(screen.queryByRole('button', { name: 'Verify with another device' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Use recovery key' })).toBeInTheDocument();
+  });
+
   it('hides the setup offer while GET /me says e2ee_onboarding: stopped', async () => {
     setE2eeOnboarding('stopped');
     render(<HistoryProtectionSettings username="anna" />);
