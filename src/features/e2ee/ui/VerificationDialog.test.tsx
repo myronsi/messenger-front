@@ -18,7 +18,8 @@ vi.mock('@/shared/contexts/LanguageContext', async () => {
   const { en: translations } = await import('@/shared/lang/en');
   return { useLanguage: () => ({ language: 'en', translations, setLanguage: () => {} }) };
 });
-vi.mock('@/shared/hooks/useCanScanQr', () => ({ useCanScanQr: () => true }));
+const device = vi.hoisted(() => ({ phone: true, camera: true }));
+vi.mock('./useQrDevice', () => ({ useQrDevice: () => device }));
 vi.mock('@/shared/lib/useOpenEncryptionSetup', () => ({ useOpenEncryptionSetup: () => openSetup }));
 vi.mock('./QrCodeScanner', () => ({
   QrCodeScanner: ({ onCode, onProblem }: { onCode: (bytes: Uint8ClampedArray) => Promise<boolean>; onProblem: (problem: string) => void }) => <>
@@ -26,6 +27,8 @@ vi.mock('./QrCodeScanner', () => ({
     <button onClick={() => onProblem('denied')}>Fake deny</button>
   </>,
 }));
+const protection = vi.hoisted(() => ({ value: null as string | null }));
+vi.mock('../model/useProtection', () => ({ useProtection: (wanted: boolean) => (wanted ? protection.value : null) }));
 vi.mock('@/entities/user', () => ({ useGetUserByIdQuery: () => ({ data: { display_name: 'Ben', username: 'ben' } }) }));
 vi.mock('../model/useVerifications', async (importOriginal) => {
   const { useSyncExternalStore } = await import('react');
@@ -45,6 +48,8 @@ const view = (patch: Partial<VerificationView>): VerificationView => ({
 describe('VerificationDialog', () => {
   beforeEach(() => {
     views = [];
+    Object.assign(device, { phone: true, camera: true });
+    protection.value = null;
     openSetup.mockReset();
     Object.values(flow).forEach((mock) => mock.mockReset().mockResolvedValue(undefined));
   });
@@ -68,6 +73,21 @@ describe('VerificationDialog', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Your other device is verified and gets your keys.');
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByTestId('verification-dialog')).not.toBeInTheDocument();
+  });
+
+  it('says this device is verified at once and shows the key transfer finishing below it', () => {
+    setViews([view({ weStarted: true, stage: 'confirmed' })]);
+    protection.value = 'finishing';
+    const { rerender } = render(<VerificationDialog />);
+    act(() => setViews([view({ weStarted: true, stage: 'done' })]));
+
+    expect(screen.getAllByRole('status')[0]).toHaveTextContent('This device is verified.');
+    expect(screen.getByTestId('verification-finishing')).toHaveTextContent('Finishing setup… Keep your other device open for a moment.');
+
+    protection.value = 'on';
+    rerender(<VerificationDialog />);
+    expect(screen.queryByTestId('verification-finishing')).not.toBeInTheDocument();
+    expect(screen.getByTestId('verification-finished')).toHaveTextContent('Setup finished. Your history unlocks here.');
   });
 
   it('declines a sign-in that is not the user', async () => {
@@ -129,13 +149,42 @@ describe('VerificationDialog', () => {
     await waitFor(() => expect(flow.cancel.mock.calls.map(([id]) => id).sort()).toEqual(['@ben:messenger|a', '@ben:messenger|b']));
   });
 
-  it('shows the code on the trusted device and offers emoji instead', async () => {
+  it('shows the code first on a trusted desktop without a camera and offers emoji instead', async () => {
+    Object.assign(device, { phone: false, camera: false });
     setViews([view({ stage: 'qr-show', qrCode: '1'.repeat(25) })]);
     render(<VerificationDialog />);
     expect(screen.getByRole('img', { name: 'Verification code. Scan it with your new device' })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Scan this code with your new device.');
+    expect(screen.queryByRole('button', { name: 'Scan a code instead' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Use emoji instead' }));
     await waitFor(() => expect(flow.useEmoji).toHaveBeenCalledWith('@u:messenger|flow'));
+  });
+
+  it('opens the scanner first on a trusted phone and switches to its code', async () => {
+    setViews([view({ stage: 'qr-show', qrCode: '1'.repeat(25) })]);
+    render(<VerificationDialog />);
+    expect(screen.getByRole('button', { name: 'Fake scan' })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'Verification code. Scan it with your new device' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show a code instead' }));
+    expect(await screen.findByRole('img', { name: 'Verification code. Scan it with your new device' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Scan a code instead' }));
+    expect(screen.getByRole('button', { name: 'Fake scan' })).toBeInTheDocument();
+  });
+
+  it('shows the code first on a new desktop without a click, and scans instead with its camera', async () => {
+    Object.assign(device, { phone: false, camera: true });
+    setViews([view({ weStarted: true, stage: 'ready' })]);
+    render(<VerificationDialog />);
+    await waitFor(() => expect(flow.showQrCode).toHaveBeenCalledWith('@u:messenger|flow'));
+    expect(screen.queryByRole('button', { name: 'Fake scan' })).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Starting the comparison…');
+
+    act(() => setViews([view({ weStarted: true, stage: 'qr-show', qrCode: '1'.repeat(25) })]));
+    expect(screen.getByRole('img', { name: 'Verification code. Scan it with your other device' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Scan this code with your other device. If it shows a code too, choose “Scan a code instead” there.');
+    fireEvent.click(screen.getByRole('button', { name: 'Scan a code instead' }));
+    expect(screen.getByRole('button', { name: 'Fake scan' })).toBeInTheDocument();
+    expect(flow.showQrCode).toHaveBeenCalledTimes(1);
   });
 
   it('scans on the new device, refuses a foreign code and shows the check mark after a good one', async () => {

@@ -77,7 +77,11 @@ export const createVerificationFlow = (runtime: Runtime, api: Api): Verification
 
   const advance = () => serial(async () => {
     if (!ready()) return;
-    await send(await runtime.use((engine) => engine.advanceVerifications()));
+    const { requests, current } = await runtime.use(async (engine) => ({
+      requests: await engine.advanceVerifications(), current: await engine.verifications(),
+    }));
+    publish(current);
+    await send(requests);
     runtime.flushSoon();
     await takeBackupKey();
     publish(await runtime.use((engine) => engine.verifications()));

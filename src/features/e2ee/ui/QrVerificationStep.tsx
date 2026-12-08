@@ -1,21 +1,22 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CircleCheck } from 'lucide-react';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
-import { useCanScanQr } from '@/shared/hooks/useCanScanQr';
 import type { CameraProblem } from '@/shared/lib/qrCamera';
 import { Button } from '@/shared/ui/button';
 import type { VerificationView } from '../model/verification';
 import type { VerificationFlow } from '../model/verificationFlow';
 import { QrCodeCanvas } from './QrCodeCanvas';
 import { QrCodeScanner } from './QrCodeScanner';
+import { useQrDevice } from './useQrDevice';
 
 export const QrVerificationStep = ({ view, flow, busy, act }: {
   view: VerificationView; flow: VerificationFlow; busy: boolean; act: (task: () => Promise<void>) => Promise<void>;
 }) => {
   const { translations } = useLanguage();
   const t = translations.verification;
-  const camera = useCanScanQr();
-  const [scanning, setScanning] = useState(view.weStarted && view.canScanQr && camera);
+  const { phone, camera } = useQrDevice();
+  const scanFirst = phone && view.canScanQr;
+  const [scanning, setScanning] = useState(scanFirst);
   const [problem, setProblem] = useState<CameraProblem | null>(null);
   const [cameraReady, setCameraReady] = useState(false);
   const [invalid, setInvalid] = useState(false);
@@ -25,6 +26,13 @@ export const QrVerificationStep = ({ view, flow, busy, act }: {
     setProblem(null);
     void act(() => flow.showQrCode(view.id));
   };
+  const shownFor = useRef<string | null>(null);
+  const showFirst = !scanFirst && view.weStarted && view.stage === 'ready' && view.canShowQr;
+  useEffect(() => {
+    if (!showFirst || shownFor.current === view.id) return;
+    shownFor.current = view.id;
+    void act(() => flow.showQrCode(view.id));
+  }, [showFirst, act, flow, view.id]);
   const useEmoji = () => void act(() => flow.useEmoji(view.id));
   const onCode = async (bytes: Uint8ClampedArray) => {
     try {
@@ -45,7 +53,7 @@ export const QrVerificationStep = ({ view, flow, busy, act }: {
       : problem && choosing ? cameraText
         : scanner ? (invalid ? t.notOurCode : cameraReady ? t.scanHint : translations.qrLogin.startingCamera)
           : view.stage === 'qr-show' ? (view.weStarted ? t.qrShowNewHint : t.qrShowHint)
-            : view.weStarted ? t.chooseMethod : t.starting;
+            : view.weStarted && !showFirst ? t.chooseMethod : t.starting;
 
   return <>
     {view.stage === 'qr-scanned' && <CircleCheck aria-hidden="true" data-testid="verification-check" className="mx-auto mb-3 h-20 w-20 text-success" />}

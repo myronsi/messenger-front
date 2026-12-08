@@ -74,22 +74,20 @@ export const createCryptoRuntime = (deps: RuntimeDeps) => {
     }
   };
 
-  const drain = async (current: Session) => {
+  const drainStep = async (current: Session) => {
     const engine = current.opened?.engine;
-    if (!engine) return;
-    while (!current.stopped && (current.syncWanted || current.flushWanted)) {
-      if (current.syncWanted) {
-        current.syncWanted = false;
-        await applySync(current, engine, await deps.api.sync(current.since));
-      }
-      if (current.flushWanted && !current.stopped) {
-        current.flushWanted = false;
-        await flush(engine);
-        if (await engine.replayHeldRequests() > 0) {
-          keysChanged();
-          current.flushWanted = true;
-        }
-      }
+    if (!engine || current.stopped) return;
+    if (current.syncWanted) {
+      current.syncWanted = false;
+      await applySync(current, engine, await deps.api.sync(current.since));
+      return;
+    }
+    if (!current.flushWanted) return;
+    current.flushWanted = false;
+    await flush(engine);
+    if (await engine.replayHeldRequests() > 0) {
+      keysChanged();
+      current.flushWanted = true;
     }
   };
 
@@ -117,10 +115,11 @@ export const createCryptoRuntime = (deps: RuntimeDeps) => {
     current.drainQueued = true;
     void exclusive(current, async () => {
       current.drainQueued = false;
-      await drain(current);
+      await drainStep(current);
     }).then(() => {
       current.attempt = 0;
       if (state.status === 'retrying') setState(current, { status: 'ready' });
+      if (current.syncWanted || current.flushWanted) kick(current);
     }, (error: unknown) => {
       if (current.stopped) return;
       if (error instanceof DeviceKeysLost) {

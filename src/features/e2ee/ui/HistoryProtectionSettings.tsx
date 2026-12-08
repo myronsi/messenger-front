@@ -132,7 +132,7 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
       : state.status === 'integrity-failed' ? t.statusIntegrityFailed
       : state.status === 'waiting' ? t.statusWaiting
         : !ready || !status ? t.statusStarting
-          : status === 'on' ? t.statusOn : status === 'other-device' ? t.statusOtherDevice : t.statusOff;
+          : status === 'on' ? t.statusOn : status === 'finishing' ? t.statusFinishing : status === 'other-device' ? t.statusOtherDevice : t.statusOff;
 
   const stepText = (step: SetupStep) => (step === 'cross-signing' ? t.stepCrossSigning : step === 'backup' ? t.stepBackup : t.stepSecretStorage);
 
@@ -147,7 +147,10 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
     </div>
 
     {phase.kind === 'status' && <>
-      <p role="status" className="text-sm text-subtle-foreground">{phase.notice ?? (ready && interrupted ? t.interrupted : statusText)}</p>
+      <p role="status" className="flex items-center gap-2 text-sm text-subtle-foreground">
+        {!phase.notice && ready && !interrupted && status === 'finishing' && <Loader2 data-testid="e2ee-finishing" aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin" />}
+        {phase.notice ?? (ready && interrupted ? t.interrupted : statusText)}
+      </p>
       {ready && paused && <p data-testid="e2ee-setup-paused" className="text-sm text-subtle-foreground">{t.paused}</p>}
       {ready && interrupted && !paused && <Button className="h-11 self-start font-semibold" onClick={() => setPhase({ kind: 'finish', marker: interrupted })}>
         {t.finishSetup}
@@ -156,11 +159,14 @@ export const HistoryProtectionSettings = ({ username, onRecoveryKeyChanged, onDi
         <Button className="h-11 font-semibold" onClick={() => void verifyHere()}>{t.verifyWithDevice}</Button>
         <Button variant="outline" className="h-11" onClick={() => setPhase({ kind: 'unlock' })}>{t.useRecoveryKey}</Button>
       </div>}
+      {ready && status === 'finishing' && !interrupted && <Button variant="outline" className="h-11 self-start" onClick={() => setPhase({ kind: 'unlock' })}>
+        {t.useRecoveryKey}
+      </Button>}
       {ready && status === 'other-device' && !interrupted && <UnlockWithPasskey runtime={session.runtime}
         onDone={() => setPhase({ kind: 'status', notice: t.unlocked })} />}
       {verifyError && <p role="alert" className="text-sm text-destructive">{verifyError}</p>}
       {ready && status && !paused && <Button className="h-11 self-start font-semibold" variant={status === 'off' && !interrupted ? 'default' : 'outline'}
-        onClick={() => setPhase(status === 'other-device' ? { kind: 'replace' } : { kind: 'key', key: createRecoveryKey() })}>
+        onClick={() => setPhase(status === 'other-device' || status === 'finishing' ? { kind: 'replace' } : { kind: 'key', key: createRecoveryKey() })}>
         {status === 'off' ? t.turnOn : t.setUpAgain}
       </Button>}
       {ready && status === 'on' && <PasskeyUnlockSettings runtime={session.runtime} />}
