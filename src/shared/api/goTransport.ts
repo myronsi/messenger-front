@@ -200,7 +200,10 @@ export const withGoTransport = (nativeFetch: typeof fetch, baseUrl: string): typ
     });
     if (!response.ok) return response;
     if (read) return jsonResponse({ chat_id: read[1], read_message_ids: readIds, unread_count: 0, read_at: new Date().toISOString() }, response);
-    if (response.status === 204) return jsonResponse({ message: 'Success' }, response);
+    if (response.status === 204) {
+      await response.arrayBuffer();
+      return new Response(null, { status: 204, statusText: response.statusText, headers: response.headers });
+    }
     if (!response.headers.get('Content-Type')?.includes('json')) return response;
     const result = await response.clone().json();
     if (path === '/me/privacy' || path.includes('/privacy/exceptions/')) {

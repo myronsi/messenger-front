@@ -2,11 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { FakeKeyServer } from '../test/fakeKeyServer';
 import { device, sessionId, userId } from '../test/setupDevice';
 import { protectedDevice, stageOf, useVerificationFlows, WAIT } from '../test/verificationHarness';
+import { encryptText } from './encryptedChats';
+import { isIdentityChanged } from './roomCrypto';
 import { sendKeyRequests } from './sendKeyRequests';
 
 const bobId = '@5c1e9a7d-2b4f-4e8a-8d3c-7f6a5b4c3d21:messenger';
 const bobSession = 'd4b7f5e9-3bae-4ebd-8f60-9b8c7d6e5f43';
 const bobNewSession = 'e5c8a6fa-4cbf-4fce-9a71-ac9d8e7f6a54';
+const chatId = '6a1d0b3f-8c4e-4f2a-b7d9-0e3c5f7a9b24';
 const localOf = (matrixId: string) => matrixId.slice(1, matrixId.indexOf(':'));
 
 describe('verifying a contact', () => {
@@ -55,11 +58,12 @@ describe('verifying a contact', () => {
       anna.runtime.requestSync();
       expect(await annaFlow.contactTrust(localOf(bobId))).toBe('verified-changed');
     }, WAIT);
+    const send = (body: string) => encryptText(anna.runtime, anna.api.send, chatId, [localOf(bobId)], { body });
+    expect(isIdentityChanged(await send('paused').then(() => null, (error: unknown) => error))).toBe(true);
 
     await annaFlow.approveIdentity(localOf(bobId));
-    const after = await annaFlow.contactTrust(localOf(bobId));
-    if (after === 'changed') await annaFlow.approveIdentity(localOf(bobId));
     expect(await annaFlow.contactTrust(localOf(bobId))).toBe('unverified');
+    await expect(send('resumed')).resolves.toMatchObject({ envelope: { algorithm: 'm.megolm.v1.aes-sha2' } });
   }, 60_000);
 
   it('finds no device to compare with for a user without keys', async () => {
