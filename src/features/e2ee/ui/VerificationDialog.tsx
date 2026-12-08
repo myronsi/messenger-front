@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
+import { Loader2, ShieldCheck } from 'lucide-react';
 import { useGetUserByIdQuery } from '@/entities/user';
 import { useLanguage } from '@/shared/contexts/LanguageContext';
 import { useOpenEncryptionSetup } from '@/shared/lib/useOpenEncryptionSetup';
@@ -7,6 +7,7 @@ import { Button } from '@/shared/ui/button';
 import { ModalSurface } from '@/shared/ui/ModalSurface';
 import type { VerificationView } from '../model/verification';
 import type { VerificationFlow } from '../model/verificationFlow';
+import { useProtection } from '../model/useProtection';
 import { isFinished, isQrStep, localUserId, useVerifications } from '../model/useVerifications';
 import { QrVerificationStep } from './QrVerificationStep';
 
@@ -37,6 +38,8 @@ const VerificationPanel = ({ view, siblings, flow, onClose }: {
   const name = usePeerName(view);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const verifiedHere = view.own && view.weStarted && view.stage === 'done';
+  const protection = useProtection(verifiedHere);
   const fill = (text: string) => text.replace('{user}', name).replace('{device}', view.deviceId?.slice(0, 8) ?? '');
 
   const act = async (task: () => Promise<void>) => {
@@ -78,6 +81,11 @@ const VerificationPanel = ({ view, siblings, flow, onClose }: {
       <h3 className="mb-3 text-lg font-semibold leading-snug tracking-tight">{title}</h3>
       {qrStep ? <QrVerificationStep view={view} flow={flow} busy={busy} act={act} />
         : <p role="status" className="mb-4 text-sm text-muted-foreground">{text}</p>}
+      {verifiedHere && protection === 'finishing' && <p data-testid="verification-finishing" role="status"
+        className="mb-4 flex items-center gap-2 text-sm text-muted-foreground">
+        <Loader2 aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin" />{t.finishing}
+      </p>}
+      {verifiedHere && protection === 'on' && <p data-testid="verification-finished" role="status" className="mb-4 text-sm text-muted-foreground">{t.finished}</p>}
       {view.stage === 'emoji' && view.emoji && <ol data-testid="verification-emoji" className="mb-4 grid grid-cols-4 gap-2 sm:grid-cols-7">
         {view.emoji.map((item, index) => <li key={`${index}-${item.description}`} className="flex flex-col items-center gap-1 text-center">
           <span aria-hidden="true" className="text-3xl leading-none">{item.symbol}</span>
