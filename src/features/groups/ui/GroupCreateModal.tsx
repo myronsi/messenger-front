@@ -9,6 +9,7 @@ import GroupAvatarPicker from './GroupAvatarPicker';
 import GroupPeoplePicker from './GroupPeoplePicker';
 import GroupTypeChoice from './GroupTypeChoice';
 import type { GroupMode } from '@/entities/chat';
+import type { SetupCheck } from '../model/useInvitationHint';
 
 interface GroupCreateModalProps {
   currentUsername: string;
@@ -17,10 +18,13 @@ interface GroupCreateModalProps {
   closing?: boolean;
   mode?: GroupMode;
   canEncrypt?: boolean | null;
+  checkSetup?: SetupCheck;
 }
 
-const GroupCreateModal: React.FC<GroupCreateModalProps> = ({ currentUsername, onClose, onCreate, closing = false, mode = 'group', canEncrypt }) => {
-  const form = useGroupCreateForm({ currentUsername, onCreate, mode, canEncrypt });
+const GroupCreateModal: React.FC<GroupCreateModalProps> = ({
+  currentUsername, onClose, onCreate, closing = false, mode = 'group', canEncrypt, checkSetup,
+}) => {
+  const form = useGroupCreateForm({ currentUsername, onCreate, mode, canEncrypt, checkSetup });
   const channel = mode === 'channel';
   const ct = form.translations.channels;
   const groupText = form.translations.groupCreate;
@@ -94,7 +98,7 @@ const GroupCreateModal: React.FC<GroupCreateModalProps> = ({ currentUsername, on
 
           {form.encryptionChoice && (
             <GroupTypeChoice text={groupText} encrypted={form.encrypted} canEncrypt={canEncrypt === true} checking={canEncrypt === null}
-              invited={form.encrypted && form.selectedUsers.length > 0} onChange={form.setEncrypted} />
+              invited={form.invitationHint} onChange={form.setEncrypted} />
           )}
 
           <GroupPeoplePicker

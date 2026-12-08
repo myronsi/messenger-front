@@ -21,6 +21,14 @@ describe('goServerEvent errors', () => {
     expect(goServerEvent(error('c-1'), '5')).toEqual({ type: 'error', message: 'data does not match the typing event', message_id: 'c-1', code: 'validation_failed' });
     expect(goServerEvent(error('op:1'), '5')).toEqual({ type: 'error', message: 'data does not match the typing event', operation_error: true, code: 'validation_failed' });
   });
+
+  it('names the refused operation from the id it was sent with', () => {
+    const sent = goClientEvent({ type: 'reaction_add', message_id: 9, reaction: '👍' }, '5');
+    const id = 'client_temp_id' in sent ? String(sent.client_temp_id) : '';
+    expect(id).toMatch(/^op:reaction_add:[0-9a-f-]{36}$/);
+    expect(id.length).toBeLessThanOrEqual(64);
+    expect(goServerEvent(error(id), '5')).toMatchObject({ type: 'error', operation_error: true, operation: 'reaction_add' });
+  });
 });
 
 describe('goServerEvent poll updates', () => {
